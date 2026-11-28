@@ -35,7 +35,8 @@
     copies: kind === 'collection' ? Math.max(1, Math.min(2, Math.round(num('copies', 1)))) : 1, cx: num('copy_left'), cy: num('copy_top'),
     fs: num('font_size_pt', 6), font: (form.elements['setup[font]'] || {}).value || 'mono_bold', cpi: parseInt((form.elements['setup[cpi]'] || {}).value || '0', 10) || 0,
   });
-  const squeeze = (mm, fs) => (mm.cpi > 0 && fs > 0) ? Math.min(2, Math.max(0.3, ((mm.font === 'sans' ? 129.5 : 120) / fs) / mm.cpi)) : 1;
+  const isSans = (font) => String(font || '').indexOf('sans') === 0;
+  const squeeze = (mm, fs) => (mm.cpi > 0 && fs > 0) ? Math.min(2, Math.max(0.3, ((isSans(mm.font) ? 129.5 : 120) / fs) / mm.cpi)) : 1;
 
   // ------------------------------------------------------------------ the entries (from the tables)
   const rows = (sec) => $$('tbody[data-items="' + sec + '"] > tr[data-item]', form);
@@ -111,16 +112,25 @@
     }, text === '' ? '[' + (((catalog[sec] || {})[it.f] || {}).label || it.f) + ']' : text);
     if (text === '') d.classList.add('is-empty');
     if (it.w > 0) { d.style.width = (it.w * s) + 'px'; d.style.textAlign = it.a === 'r' ? 'right' : (it.a === 'c' ? 'center' : 'left'); d.style.overflow = 'visible'; }
-    const k = text === '' ? 1 : squeeze(mm, it.fs || mm.fs);
-    if (k !== 1) { d.style.transform = 'scaleX(' + k.toFixed(4) + ')'; d.style.transformOrigin = (it.w > 0 && it.a === 'r' ? 'right' : (it.w > 0 && it.a === 'c' ? 'center' : 'left')) + ' top'; }
+    let k = text === '' ? 1 : squeeze(mm, it.fs || mm.fs);
+    let fitted = false;
     if (tr && live) d._tr = tr;
     page.appendChild(d);
+    // an entry with a Width never prints past it: a longer value is condensed to fit, from its Left (as the receipt prints it)
+    if (it.w > 0 && text !== '') {
+      d.style.width = 'auto';
+      const natural = d.offsetWidth;
+      const have = it.w * s;
+      if (natural * k > have + 0.5) { k = Math.max(0.35, have / natural); d.style.width = natural + 'px'; d.style.textAlign = 'left'; fitted = true; }
+      else { d.style.width = have + 'px'; }
+    }
+    if (k !== 1) { d.style.transform = 'scaleX(' + k.toFixed(4) + ')'; d.style.transformOrigin = (!fitted && it.w > 0 && it.a === 'r' ? 'right' : (!fitted && it.w > 0 && it.a === 'c' ? 'center' : 'left')) + ' top'; }
   }
   function render() {
     const mm = m();
     const s = scale(mm);
     stage.innerHTML = '';
-    const page = el('rl-paper' + (mm.font === 'sans' ? ' is-sans' : '') + (mm.font === 'mono_bold' ? ' is-bold' : ''), { width: (mm.pw * s) + 'px', height: (mm.ph * s) + 'px' });
+    const page = el('rl-paper' + (isSans(mm.font) ? ' is-sans' : '') + (mm.font === 'mono_bold' || mm.font === 'sans_bold' ? ' is-bold' : ''), { width: (mm.pw * s) + 'px', height: (mm.ph * s) + 'px' });
     stage.appendChild(page);
     page.appendChild(el('rl-margin', { left: (mm.ml * s) + 'px', top: (mm.mt * s) + 'px', width: Math.max(0, (mm.pw - mm.ml - mm.mr) * s) + 'px', height: Math.max(0, (mm.ph - mm.mt - mm.mb) * s) + 'px' }));
     const vals = sample.values || {};

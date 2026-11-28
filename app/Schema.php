@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class Schema
 {
-    private const FLAG = 'schema_ok_2027_05_09';
+    private const FLAG = 'schema_ok_2027_05_16';
 
     /**
      * file => one cheap probe.
@@ -217,6 +217,10 @@ final class Schema
                     + 0 * (SELECT COUNT(*) FROM pos_cash_counts WHERE 1 = 0)
                     + 0 * (SELECT COUNT(transaction_id) + COUNT(stage_key) FROM txn_attachments WHERE 1 = 0)
                     + 0 * (SELECT COUNT(*) FROM txn_attachment_chunks WHERE 1 = 0)", 3],
+        // version 61 (workbook v25): the water bill prints Pre-Printed on the water bill form (a setting changed once,
+        // recorded by water_bill_form_since)
+        'database/migrations/2027_05_16_water_bill_receipt_form.sql' => [
+            "SELECT COUNT(*) FROM settings WHERE setting_key = 'water_bill_form_since'", 1],
     ];
 
     private static ?array $pending = null;

@@ -16,7 +16,9 @@
     fit.style.width = '';
     fit.style.height = '';
     const w = page.offsetWidth, h = page.offsetHeight;
-    const scale = Math.min(1, Math.max(0.2, (stage.clientWidth - 8) / w));
+    const cs = window.getComputedStyle(stage);
+    const room = stage.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 2;   // inside the padding
+    const scale = Math.min(1, Math.max(0.2, room / w));
     fit.style.transform = 'scale(' + scale + ')';
     fit.style.width = (w * scale) + 'px';
     fit.style.height = (h * scale) + 'px';

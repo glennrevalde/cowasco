@@ -329,11 +329,12 @@ test('Version 57: Chart of Accounts > Import reads the chart\'s own Export back 
 // ======================================================================================== the receipts
 
 test('Version 57: the water bill / collection receipt prints on Letter bond paper, portrait, two copies one above the other, black and bold, with no header or footer of the browser', function () {
-    $col = WaterReceiptLayout::defaultLayout('collection');
+    // the default from version 57 to 60 (the water bill form of version 61 is in cases_v61.php)
+    $col = WaterReceiptLayout::letterCollectionLayout();
     eq([$col['setup']['page_width'], $col['setup']['page_height'], $col['setup']['copies'], $col['setup']['copy_left'], $col['setup']['copy_top']], [12240, 15840, 2, 0, 7920],
         'the pre-printed water bill: Letter 8.5 x 11 in, portrait, the second copy 5.5 in below the first');
     eq([$col['setup']['font'], $col['setup']['font_size_pt'], $col['setup']['margin_top'], $col['setup']['margin_left']], ['mono_bold', '11.0', 0, 0], 'in bold Courier New, 11 pt');
-    eq(WaterReceiptLayout::warnings('collection', $col), [], 'nothing to warn about');
+    eq(count(WaterReceiptLayout::warnings('collection', $col)), 1, 'kept as a layout of its own, it is told that the default is now the water bill form');
     $s = WaterReceiptLayout::sample('collection');
     $html = WaterReceiptLayout::render('collection', $col, $s['values'], $s['lines']);
     check(str_contains($html, 'wrl-bold') && substr_count($html, 'data-f="account"') === 2, 'the entries in bold, on both copies');
@@ -347,7 +348,7 @@ test('Version 57: the water bill / collection receipt prints on Letter bond pape
     $mine['setup']['margin_top'] = 144;
     Settings::set('water_receipt_layout_collection', json_encode($mine));
     check(WaterReceiptLayout::isCustom('collection') && WaterReceiptLayout::get('collection')['setup']['page_width'] === 12474, 'a layout the cooperative changed stays as it is');
-    check((bool)array_filter(WaterReceiptLayout::warnings('collection', WaterReceiptLayout::get('collection')), fn($w) => str_contains($w, 'former 22 x 10 cm form')), '...with a word that the default now prints on Letter paper');
+    check((bool)array_filter(WaterReceiptLayout::warnings('collection', WaterReceiptLayout::get('collection')), fn($w) => str_contains($w, 'former 22 x 10 cm form')), '...with a word that the default now prints on the water bill form');
     Settings::set('water_receipt_layout_collection', '');
     eq(WaterReceiptLayout::clean('collection', ['setup' => ['font' => 'mono_bold'], 'header' => [], 'body' => [], 'footer' => []])['setup']['font'], 'mono_bold', 'the bold dot-matrix font is a font of the layouts');
     // the plain-paper receipt: its page has no margins of the browser and its text is black

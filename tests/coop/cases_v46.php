@@ -192,18 +192,19 @@ test('Incremental searching of the water-service accounts: every word typed is f
 
 test('Pre-printed receipts: the layout is kept clean, saved and put back to the default; the entries are formatted and placed; the lines that do not fit are added together', function () {
     $page = 'water.receipt_layouts';
-    // the receipt type of Company, Security & Closing Date (Printed by default)
-    eq([WaterReceiptLayout::type('collection'), WaterReceiptLayout::type('official')], ['printed', 'printed'], 'Printed until Pre-Printed is chosen');
-    Settings::set('water_collection_receipt_type', 'preprinted');
-    eq(WaterReceiptLayout::type('collection'), 'preprinted', 'Pre-Printed once chosen');
-    Settings::set('water_collection_receipt_type', 'other');
-    eq(WaterReceiptLayout::type('collection'), 'printed', 'anything else prints the whole receipt');
-    Settings::set('water_collection_receipt_type', 'printed');
+    // the receipt type of Company, Security & Closing Date (the water bill Pre-Printed since version 61, the official
+    // receipt Printed until Pre-Printed is chosen)
+    eq([WaterReceiptLayout::type('collection'), WaterReceiptLayout::type('official')], ['preprinted', 'printed'], 'the water bill Pre-Printed (version 61), the official receipt Printed');
+    Settings::set('water_official_receipt_type', 'preprinted');
+    eq(WaterReceiptLayout::type('official'), 'preprinted', 'Pre-Printed once chosen');
+    Settings::set('water_official_receipt_type', 'other');
+    eq(WaterReceiptLayout::type('official'), 'printed', 'anything else prints as the default');
+    Settings::set('water_official_receipt_type', 'printed');
 
     // the default layouts: the forms of the cooperative, two copies of the water bill side by side
     $col = WaterReceiptLayout::defaultLayout('collection');
-    eq([$col['setup']['page_width'], $col['setup']['page_height'], $col['setup']['copies'], $col['setup']['copy_left'], $col['setup']['copy_top']], [12240, 15840, 2, 0, 7920],
-        'the water bill: Letter, portrait, two copies one above the other (version 57; 22 x 10 cm side by side before)');
+    eq([$col['setup']['page_width'], $col['setup']['page_height'], $col['setup']['copies'], $col['setup']['copy_left'], $col['setup']['copy_top']], [12240, 5760, 2, 6026, 0],
+        'the water bill: the water bill form 8.5 x 4 in, two copies side by side (version 61; Letter before, 22 x 10 cm before version 57)');
     eq(WaterReceiptLayout::warnings('collection', $col), [], 'the default layout has nothing to warn about');
     $or = WaterReceiptLayout::defaultLayout('official');
     eq([$or['setup']['page_width'], $or['setup']['page_height'], $or['setup']['max_lines']], [12960, 7920, 11], 'the official receipt: 9 x 5.5 in, 11 lines');

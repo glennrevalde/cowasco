@@ -9,8 +9,11 @@ declare(strict_types=1);
  *                  before;
  *   - Pre-Printed: only the entries are printed, each where the pre-printed form has room for it.
  * The receipts are the water bill / collection receipt (Collections, Payment History: two copies, the Cooperative's
- * and the Consumer's, one above the other on Letter bond paper since version 57) and the official receipt (Generate
- * Official Receipt).
+ * and the Consumer's) and the official receipt (Generate Official Receipt). Since version 61 the water bill prints
+ * Pre-Printed by default, on the cooperative's water bill form: a sheet of 8.5 x 8 inches with four forms of about
+ * 4.25 x 4 inches, two receipts of two copies; each receipt prints on one row of 8.5 x 4 inches, the COWASSCO's copy
+ * on the left and the Consumer's copy on the right, in black Arial Bold for a ribbon (dot-matrix) printer such as the
+ * Epson LX-310.
  *
  * The layout of the pre-printed form is set on Water Billing > Setup > Receipt Layout Setup, as a passbook is on
  * Passbook Types: the paper, the top, right, bottom and left margins, and for each part of the receipt (the header, the
@@ -67,10 +70,11 @@ final class WaterReceiptLayout
     ];
     public const ZERO = ['' => 'blank', '-' => 'a dash', '0' => '0.00'];
     public const ALIGN = ['l' => 'Left', 'r' => 'Right', 'c' => 'Centre'];
-    public const FONTS = ['mono_bold' => 'Dot matrix, bold (Courier New Bold)', 'mono' => 'Dot matrix (Courier New)', 'sans' => 'Arial'];
+    public const FONTS = ['sans_bold' => 'Arial Bold', 'mono_bold' => 'Dot matrix, bold (Courier New Bold)', 'mono' => 'Dot matrix (Courier New)', 'sans' => 'Arial'];
     public const CPI = [0 => 'As the font size', 10 => '10 (pica)', 12 => '12 (elite)', 15 => '15', 17 => '17 (condensed)', 20 => '20 (condensed elite)'];
     public const PAGE_SIZES = [
-        '12240x15840' => 'Letter 8.5 x 11 in, portrait (the water bill: two copies, one above the other)',
+        '12240x5760'  => 'Water bill form 8.5 x 4 in (two copies side by side; two receipts on a sheet of 8.5 x 8 in)',
+        '12240x15840' => 'Letter 8.5 x 11 in, portrait (the water bill before version 61: two copies, one above the other)',
         '12960x7920'  => 'Official receipt 9 x 5.5 in',
         '12240x7920'  => 'Half letter 8.5 x 5.5 in (one copy of the water bill)',
         '12474x5670'  => 'Former water bill form 22 x 10 cm (two copies side by side)',
@@ -89,16 +93,27 @@ final class WaterReceiptLayout
 
     // ================================================================================== the setting
 
-    /** Printed or Pre-Printed for a receipt (the company setting) */
+    /**
+     * Printed or Pre-Printed for a receipt (the company setting). The water bill / collection receipt is Pre-Printed
+     * unless Printed is chosen (version 61); the official receipt Printed unless Pre-Printed is chosen.
+     */
     public static function type(string $kind): string
     {
-        $v = Settings::get(self::TYPE_SETTING[$kind] ?? '', 'printed');
-        return isset(self::TYPES[$v]) ? $v : 'printed';
+        $def = $kind === 'collection' ? 'preprinted' : 'printed';
+        $v = Settings::get(self::TYPE_SETTING[$kind] ?? '', $def);
+        return isset(self::TYPES[$v]) ? $v : $def;
+    }
+
+    /** A saved layout of the water bill that is one of its former defaults (as saved without a change) */
+    private static function isFormerDefault(string $kind, array $clean): bool
+    {
+        return $kind === 'collection'
+            && ($clean === self::clean('collection', self::formerCollectionLayout()) || $clean === self::clean('collection', self::letterCollectionLayout()));
     }
 
     /**
-     * The saved layout of a receipt, or its default. A saved layout that is still the former default of the water bill
-     * (22 x 10 cm, two copies side by side: saved without a change before version 57) is the default of now.
+     * The saved layout of a receipt, or its default. A saved layout that is still a former default of the water bill
+     * (22 x 10 cm before version 57, Letter bond paper before version 61: saved without a change) is the default of now.
      */
     public static function get(string $kind): array
     {
@@ -107,7 +122,7 @@ final class WaterReceiptLayout
             return self::defaultLayout($kind);
         }
         $l = self::clean($kind, $j);
-        return $kind === 'collection' && $l === self::clean('collection', self::formerCollectionLayout()) ? self::defaultLayout($kind) : $l;
+        return self::isFormerDefault($kind, $l) ? self::defaultLayout($kind) : $l;
     }
 
     public static function isCustom(string $kind): bool
@@ -116,7 +131,7 @@ final class WaterReceiptLayout
         if (!is_array($j) || !isset($j['setup'])) {
             return false;
         }
-        return !($kind === 'collection' && isset($j['body']) && self::clean('collection', $j) === self::clean('collection', self::formerCollectionLayout()));
+        return !(isset($j['body']) && self::isFormerDefault($kind, self::clean($kind, $j)));
     }
 
     public static function save(string $kind, array $layout, string $pageKey, string $reason = ''): void
@@ -145,9 +160,12 @@ final class WaterReceiptLayout
     }
 
     /**
-     * Where the Printed receipts put each entry (measured on them): the water bill is a Letter sheet, portrait, with the
-     * Cooperative's copy on the upper half and the Consumer's copy 7,920 tups (5.5 in) below it (version 57); the
-     * official receipt is 9 x 5.5 inches.
+     * The default layouts. The water bill / collection receipt (version 61): the cooperative's water bill form, one
+     * row of the sheet, 8.5 x 4 inches; the COWASSCO's copy on the left and the Consumer's copy 6,026 tups (4.18 in)
+     * to its right; each entry in the box of the form made for it, measured on the form (a scan at 200 dpi), in black
+     * Arial Bold for a ribbon. The entries keep within 0.25 in and 8.25 in of the row: the 8 inches an Epson LX-310
+     * prints across. The form has no box for the charges' names, the cash or the change: WATER FEE, ARREARS,
+     * CASH TENDERED and CHANGE are printed as text beside their amounts. The official receipt is 9 x 5.5 inches.
      */
     public static function defaultLayout(string $kind): array
     {
@@ -163,8 +181,42 @@ final class WaterReceiptLayout
                     $it('total_amount_due', 9558, 3528, 1902, 'r', 'comma'), $it('exempt_sales', 9558, 4305, 1902, 'r', 'comma')],
             ];
         }
-        // Letter bond paper, portrait: the Cooperative's copy on the upper half, the Consumer's copy 5.5 in (7,920 tups)
-        // below it; each entry where the plain-paper receipt prints it (water/views/collection_receipt.php, version 57)
+        // the water bill form: Account # / Concessionaire's Name / Number, Address, Rate Code; the dates on the left of
+        // Date / Meter Reading (Previous Rdng, Present Rdng, Due Date, Disconnection: the form's Penalty Date stays
+        // blank, a penalty is entered by hand); Present / Previous / Usage; the charges in the box under them (the water
+        // fee, the arrears, then at most two lines of the other charges); Date - Time of Payment, Received by (the
+        // cashier), Total Amount Due; Amt in Words; the cash and the change in the free space beside the note
+        return [
+            'setup' => ['page_width' => 12240, 'page_height' => 5760, 'margin_top' => 0, 'margin_right' => 0, 'margin_bottom' => 0, 'margin_left' => 0,
+                'header_top' => 0, 'header_left' => 0, 'body_top' => 3023, 'body_left' => 0, 'body_interval' => 202, 'max_lines' => 2,
+                'footer_top' => 0, 'footer_left' => 0, 'copies' => 2, 'copy_left' => 6026, 'copy_top' => 0, 'font' => 'sans_bold', 'cpi' => 0, 'font_size_pt' => '9.0'],
+            'header' => [
+                $it('account', 274, 1356, 1080, 'c', '', 10), $it('name', 1440, 1356, 2772, 'l', '', 10), $it('number', 4262, 1386, 1588, 'r', '', 8),
+                $it('address', 1440, 1637, 4410, 'l', '', 9), $it('rate_code', 1440, 1813, 0, 'l', '', 10),
+                $it('prev_date', 1152, 2314, 1238, 'l', '', 9), $it('pres_date', 1152, 2555, 1238, 'l', '', 9), $it('due_date', 1152, 2782, 1238, 'l', '', 9),
+                $it('disconnection', 1152, 3254, 1238, 'l', '', 9),
+                $it('present', 2448, 2281, 1152, 'c', '', 11), $it('previous', 3629, 2281, 1152, 'c', '', 11), $it('usage', 4810, 2281, 1116, 'c', '', 11),
+                $it('text', 2534, 2620, 2016, 'l', '', 9, 'WATER FEE'), $it('water_fee', 4608, 2620, 1242, 'r', 'comma', 9, '', '0'),
+                $it('text', 2534, 2822, 2016, 'l', '', 9, 'ARREARS'), $it('arrears', 4608, 2822, 1242, 'r', 'comma', 9, '', '0'),
+            ],
+            'body' => [$it('description', 2534, 0, 2016, 'l', '', 9), $it('amount', 4608, 0, 1242, 'r', 'comma', 9)],
+            'footer' => [
+                $it('paid_at', 365, 3527, 2061, 'l', '', 9), $it('cashier', 2462, 3539, 1714, 'c', '', 8), $it('amount_due', 4248, 3479, 1602, 'r', 'comma', 12),
+                $it('words', 1138, 4019, 4712, 'l', '', 8.5),
+                $it('text', 3384, 4246, 0, 'l', '', 8.5, 'CASH TENDERED'), $it('cash', 4608, 4246, 1242, 'r', 'comma', 8.5, '', '0'),
+                $it('text', 3384, 4433, 0, 'l', '', 8.5, 'CHANGE'), $it('change', 4608, 4433, 1242, 'r', 'comma', 8.5, '', '0'),
+            ],
+        ];
+    }
+
+    /**
+     * The default of the water bill from version 57 to 60: Letter bond paper, portrait, the Cooperative's copy on the
+     * upper half and the Consumer's copy 5.5 in (7,920 tups) below it, each entry where the plain-paper receipt prints
+     * it. A layout saved as it was is read as the default of now; "Letter" on Paper size still sets the paper.
+     */
+    public static function letterCollectionLayout(): array
+    {
+        $it = [self::class, 'it'];
         return [
             'setup' => ['page_width' => 12240, 'page_height' => 15840, 'margin_top' => 0, 'margin_right' => 0, 'margin_bottom' => 0, 'margin_left' => 0,
                 'header_top' => 0, 'header_left' => 0, 'body_top' => 4244, 'body_left' => 0, 'body_interval' => 288, 'max_lines' => 3,
@@ -270,7 +322,10 @@ final class WaterReceiptLayout
             $out[] = 'The second copy prints over the first one: set its Left or Top.';
         }
         if ($kind === 'collection' && $s['page_width'] === 12474 && $s['page_height'] === 5670) {
-            $out[] = 'This layout is for the former 22 x 10 cm form. "Back to the default layout" prints on Letter bond paper, portrait, the two copies one above the other.';
+            $out[] = 'This layout is for the former 22 x 10 cm form. "Back to the default layout" prints on the water bill form, 8.5 x 4 in, the two copies side by side.';
+        }
+        if ($kind === 'collection' && $s['page_width'] === 12240 && $s['page_height'] === 15840) {
+            $out[] = 'This layout is for Letter bond paper (the water bill before version 61). "Back to the default layout" prints on the water bill form, 8.5 x 4 in, the two copies side by side.';
         }
         return $out;
     }
@@ -396,8 +451,36 @@ final class WaterReceiptLayout
         if ($cpi <= 0 || $fs <= 0) {
             return 1.0;
         }
-        $natural = (($setup['font'] ?? 'mono') === 'sans' ? 129.5 : 120) / $fs;
+        $natural = (str_starts_with((string)($setup['font'] ?? 'mono'), 'sans') ? 129.5 : 120) / $fs;
         return round(min(2.0, max(0.3, $natural / $cpi)), 4);
+    }
+
+    /**
+     * The widths of the characters of Arial and Arial Bold, in thousandths of the font size (the same as Helvetica's,
+     * which Arial matches), one for each character of SANS_CHARS; Courier New is 600 for every character. A character
+     * not listed counts as a capital.
+     */
+    private const SANS_CHARS = ' !"#$%&\'()*+,-./0123456789:;?@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+    private const SANS_W = '278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500';
+    private const SANS_BOLD_W = '278 333 474 556 556 889 722 238 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 333 333 611 975 722 722 722 722 667 611 778 722 278 556 722 611 833 722 778 667 778 722 667 611 722 667 944 667 667 611 556 611 556 611 556 333 611 611 278 278 556 278 889 611 611 611 611 389 556 333 611 556 778 556 556 500';
+
+    /** The width of a text as printed in a font, in points, before any squeeze */
+    public static function textWidth(string $font, float $fs, string $text): float
+    {
+        $chars = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (!str_starts_with($font, 'sans')) {
+            return count($chars) * 0.6 * $fs;
+        }
+        static $tables = [];
+        if (!isset($tables[$font])) {
+            $tables[$font] = array_combine(str_split(self::SANS_CHARS), array_map('intval', explode(' ', $font === 'sans_bold' ? self::SANS_BOLD_W : self::SANS_W)));
+        }
+        $t = $tables[$font];
+        $sum = 0;
+        foreach ($chars as $ch) {
+            $sum += $t[$ch] ?? ($font === 'sans_bold' ? 722 : 667);
+        }
+        return $sum * $fs / 1000;
     }
 
     private static function place(string $kind, array $l, string $sec, array $item, array $vals, int $x0, int $y0, array $data): string
@@ -413,12 +496,26 @@ final class WaterReceiptLayout
             $style .= ';font-size:' . $fs . 'pt';
         }
         $k = self::squeeze($s, $fs);
+        // an entry with a Width never prints past it (version 61): a longer value is condensed to fit, from its Left, so
+        // it does not run into the next box of the form or the other copy
+        $fitted = false;
+        if ((int)$item['w'] > 0 && $v !== '') {
+            $natural = self::textWidth((string)$s['font'], $fs, $v);   // points, as the font draws it
+            $have = (int)$item['w'] / 20;                                // points (20 tups a point)
+            if ($natural * $k > $have + 0.25) {
+                $k = round(max(0.35, $have / $natural), 4);
+                $style = 'left:' . self::inch($x0 + (int)$item['x']) . ';top:' . self::inch($y0 + (int)$item['y'])
+                    . ';width:' . rtrim(rtrim(number_format($natural / 72, 4, '.', ''), '0'), '.') . 'in;text-align:left'
+                    . ((float)$item['fs'] > 0 ? ';font-size:' . $fs . 'pt' : '');
+                $fitted = true;
+            }
+        }
         if ($k !== 1.0) {
             $style .= ';transform:scaleX(' . rtrim(rtrim(number_format($k, 4, '.', ''), '0'), '.') . ');transform-origin:'
-                . ((int)$item['w'] > 0 && $item['a'] === 'r' ? 'right' : ((int)$item['w'] > 0 && $item['a'] === 'c' ? 'center' : 'left')) . ' top';
+                . (!$fitted && (int)$item['w'] > 0 && $item['a'] === 'r' ? 'right' : (!$fitted && (int)$item['w'] > 0 && $item['a'] === 'c' ? 'center' : 'left')) . ' top';
         }
         $kd = self::FIELDS[$kind][$sec][$item['f']][1] ?? 'text';
-        $attrs = ' data-f="' . h((string)$item['f']) . '" data-kind="' . h($kd) . '" data-fmt="' . h((string)$item['fmt']) . '" data-z="' . h((string)$item['z']) . '"';
+        $attrs = ' data-f="' . h((string)$item['f']) . '" data-kind="' . h($kd) . '" data-fmt="' . h((string)$item['fmt']) . '" data-z="' . h((string)$item['z']) . '"' . ($fitted ? ' data-fit="1"' : '');
         foreach ($data as $dk => $dv) {
             $attrs .= ' data-' . $dk . '="' . h((string)$dv) . '"';
         }
@@ -435,7 +532,7 @@ final class WaterReceiptLayout
         $s = $l['setup'];
         $area = 'left:' . self::inch($s['margin_left']) . ';top:' . self::inch($s['margin_top'])
             . ';width:' . self::inch(max(0, $s['page_width'] - $s['margin_left'] - $s['margin_right'])) . ';height:' . self::inch(max(0, $s['page_height'] - $s['margin_top'] - $s['margin_bottom']));
-        $html = '<div class="wrl-page' . ($s['font'] === 'sans' ? ' wrl-sans' : '') . ($s['font'] === 'mono_bold' ? ' wrl-bold' : '') . '" data-wrl="' . h($kind) . '" style="width:' . self::inch($s['page_width']) . ';height:' . self::inch($s['page_height'])
+        $html = '<div class="wrl-page' . (str_starts_with((string)$s['font'], 'sans') ? ' wrl-sans' : '') . (in_array($s['font'], ['mono_bold', 'sans_bold'], true) ? ' wrl-bold' : '') . '" data-wrl="' . h($kind) . '" style="width:' . self::inch($s['page_width']) . ';height:' . self::inch($s['page_height'])
             . ';font-size:' . (float)$s['font_size_pt'] . 'pt"><div class="wrl-area" style="' . $area . '">';
         $fit = self::fitLines($lines, (int)$s['max_lines'], $restLabel);
         for ($c = 0; $c < ($kind === 'collection' ? (int)$s['copies'] : 1); $c++) {
@@ -463,10 +560,10 @@ final class WaterReceiptLayout
     {
         $s = $l['setup'];
         $css = '.wrl-page{position:relative;background:#fff;color:#000;overflow:hidden;font-family:"Courier New",Courier,monospace;line-height:1.15;box-sizing:border-box;print-color-adjust:exact;-webkit-print-color-adjust:exact}'
-            . '.wrl-page.wrl-sans{font-family:Arial,Helvetica,sans-serif}'
+            . '.wrl-page.wrl-sans{font-family:Arial,Helvetica,"Liberation Sans",sans-serif}'
             . '.wrl-page.wrl-bold{font-weight:700}'
             . '.wrl-area{position:absolute;overflow:hidden}'
-            . '.wrl-f{position:absolute;white-space:nowrap}'
+            . '.wrl-f{position:absolute;white-space:nowrap;color:#000}'
             . '@media screen{.wrl-page{box-shadow:0 10px 28px rgba(15,23,42,.16);outline:1px dashed #cbd5e1;outline-offset:-1px}.wrl-area{outline:1px dotted #e2e8f0}}'
             . '@page{size:' . self::inch($s['page_width']) . ' ' . self::inch($s['page_height']) . ';margin:0}';
         return $css;

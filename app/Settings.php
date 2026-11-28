@@ -71,8 +71,9 @@ final class Settings
         'logo_targets'              => '',
         // Water Billing (version 46): the water bill / collection receipt and the official receipt are Printed (the whole
         // form on plain paper) or Pre-Printed (only the entries, on the cooperative's own forms); the layouts of the
-        // pre-printed forms (Receipt Layout Setup, app/WaterReceiptLayout.php) are JSON, empty = the default layout
-        'water_collection_receipt_type'   => 'printed',
+        // pre-printed forms (Receipt Layout Setup, app/WaterReceiptLayout.php) are JSON, empty = the default layout.
+        // The water bill is Pre-Printed on the water bill form of 8.5 x 4 in since version 61.
+        'water_collection_receipt_type'   => 'preprinted',
         'water_official_receipt_type'     => 'printed',
         'water_receipt_layout_collection' => '',
         'water_receipt_layout_official'   => '',

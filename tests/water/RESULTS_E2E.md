@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-11-15 21:22:28 (8.7 s)
+- **Run:** 2026-11-28 16:46:06 (11.5 s)
 - **Server:** http://127.0.0.1:8097
-- **Database:** coop_e2e60 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e61 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 10.11.14-MariaDB-0ubuntu0.24.04.1
-- **Result:** 594 passed, 0 failed, 594 checks
+- **Result:** 602 passed, 0 failed, 602 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261115-212220-93CC | COL-20261115-212220-93CC | PASS |
+| payment number = official receipt number | COL-20261128-164555-4186 | COL-20261128-164555-4186 | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261115-212220-93CC | COL-20261115-212220-93CC | PASS |
+| retry of the same request returns the same receipt | COL-20261128-164555-4186 | COL-20261128-164555-4186 | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -261,7 +261,7 @@
 | ...and both carry the class chosen | 0 | 0 | PASS |
 | no charge ticked: nothing is issued | 3 | 3 | PASS |
 | the charge category of the bill changed | 5 | 5 | PASS |
-| ...and its date issued | 2026-11-14 | 2026-11-14 | PASS |
+| ...and its date issued | 2026-11-27 | 2026-11-27 | PASS |
 | ...its amount follows the new category (a material at its sales price) | 1,200.00 | 1,200.00 | PASS |
 | the first invoice is voided as replaced, not deleted | replaced | replaced | PASS |
 | the corrected invoice -R1 is posted on the new date issued | yes | yes | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok cd847 B | E2E Purok cd847 B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok 47b16 B | E2E Purok 47b16 B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -535,7 +535,7 @@
 |---|---|---|---|
 | the cashier page has the Loan Due panel (shown once an account is chosen) | yes | yes | PASS |
 | the cashier gets the loans due of a member's water-service account | yes | yes | PASS |
-| a date that is no date is today | 2026-11-15 | 2026-11-15 | PASS |
+| a date that is no date is today | 2026-11-28 | 2026-11-28 | PASS |
 | a non-member's account: no member, no loans (the panel stays hidden) | yes | yes | PASS |
 | not signed in: refused | yes | yes | PASS |
 | Sales by Customer Detail: the Member type filter (All members, the member types, Non-members) | yes | yes | PASS |
@@ -570,7 +570,7 @@
 | ...a material's balance moves no stock | 5.00 | 5.00 | PASS |
 | ...account A, not enrolled in the plan: its recurring balance on an ended subscription | ended | ended | PASS |
 | ...account F, enrolled: on its active subscription | active | active | PASS |
-| ...account B: three monthly installments of 300.00 from the due date | [["2026-11-27","300.00"],["2026-12-27","300.00"],["2027-01-27","300.00"]] | [["2026-11-27","300.00"],["2026-12-27","300.00"],["2027-01-27","300.00"]] | PASS |
+| ...account B: three monthly installments of 300.00 from the due date | [["2026-12-10","300.00"],["2027-01-10","300.00"],["2027-02-10","300.00"]] | [["2026-12-10","300.00"],["2027-01-10","300.00"],["2027-02-10","300.00"]] | PASS |
 | the upload listed with its lines, the bill each made and what is still unpaid | yes | yes | PASS |
 | the same file read again: every balance recorded is in red (uploaded already), with the two lines of before | 8 | 8 | PASS |
 | ...naming the upload | yes | yes | PASS |
@@ -650,7 +650,7 @@
 | ...the chosen one renamed from the box: the member and its water-service account take the new name | yes | yes | PASS |
 | the water bill / collection receipt on plain paper: Letter, portrait, the two copies one above the other | yes | yes | PASS |
 | ...printed with no margins of the browser (no header or footer), black text, bold Courier New | yes | yes | PASS |
-| ...on a pre-printed form: Letter, portrait, the entries in bold | yes | yes | PASS |
+| ...on a pre-printed form (version 61): the water bill form 8.5 x 4 in, the entries in black Arial Bold | yes | yes | PASS |
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
 
 ## v58 Consolidated Import: the cut-off date of each row, time deposits in the file
@@ -665,12 +665,12 @@
 | ...the member whose cut-off date is not a date: in red, its cell | yes | yes | PASS |
 | ...corrected in the review: no line in red | 0 | 0 | PASS |
 | the time deposit line: its principal, accrued interest, date deposited, term and rate; dated by the member's cut-off date | yes | yes | PASS |
-| ...the savings line of the row under the member with a cut-off date of its own | [null,"2026-11-03",null] | [null,"2026-11-03",null] | PASS |
+| ...the savings line of the row under the member with a cut-off date of its own | [null,"2026-11-16",null] | [null,"2026-11-16",null] | PASS |
 | ...checked again: ready | yes | yes | PASS |
 | Save: both members saved | yes | yes | PASS |
-| the balances entered on their cut-off dates: the member's, the row's own, the date corrected | [["E58-001","time_deposit","2026-10-26","20000.00"],["E58-001","share_capital","2026-10-26","1000.00"],["E58-001","share | [["E58-001","time_deposit","2026-10-26","20000.00"],["E58-001","share_capital","2026-10-26","1000.00"],["E58-001","share_capital","2026-11-03","500.00"],["E58-0 | PASS |
-| the time deposit placed Active: principal, rate, term, date deposited, maturity date, accrued interest | ["20000.00","4.5000",180,"2026-09-26","2027-03-25","active","55.25"] | ["20000.00","4.5000",180,"2026-09-26","2027-03-25","active","55.25"] | PASS |
-| ...its accrued interest booked on the cut-off date | ["2026-10-26","55.25"] | ["2026-10-26","55.25"] | PASS |
+| the balances entered on their cut-off dates: the member's, the row's own, the date corrected | [["E58-001","time_deposit","2026-11-08","20000.00"],["E58-001","share_capital","2026-11-08","1000.00"],["E58-001","share | [["E58-001","time_deposit","2026-11-08","20000.00"],["E58-001","share_capital","2026-11-08","1000.00"],["E58-001","share_capital","2026-11-16","500.00"],["E58-0 | PASS |
+| the time deposit placed Active: principal, rate, term, date deposited, maturity date, accrued interest | ["20000.00","4.5000",180,"2026-10-09","2027-04-07","active","55.25"] | ["20000.00","4.5000",180,"2026-10-09","2027-04-07","active","55.25"] | PASS |
+| ...its accrued interest booked on the cut-off date | ["2026-11-08","55.25"] | ["2026-11-08","55.25"] | PASS |
 | ...every voucher balanced | yes | yes | PASS |
 | the page of the file: Saved, with its time deposit, a link to the Time Deposit Center | yes | yes | PASS |
 | ...the time deposit line with its certificate | yes | yes | PASS |
@@ -728,6 +728,19 @@
 | Disassemble / Process Items: the 2% rule on the form | yes | yes | PASS |
 | the three settings of the costs | yes | yes | PASS |
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
+
+## v61 The water bill form (workbook v25)
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| a fresh install prints the water bill Pre-Printed, recorded once | ["preprinted",1] | ["preprinted",1] | PASS |
+| Print Receipt (Collections opens it with autoprint=1): the water bill form 8.5 x 4 in, printing at once, with no margins of the browser | yes | yes | PASS |
+| ...only the entries, in black Arial Bold: no frame, no title, no label of the form | yes | yes | PASS |
+| ...two copies side by side on one row: the COWASSCO's copy on the left, the Consumer's 4.18 in to its right, at the same height | yes | yes | PASS |
+| ...WATER FEE, ARREARS, CASH TENDERED and CHANGE beside their amounts; the total on both copies | yes | yes | PASS |
+| ...the whole receipt on plain paper one click away | yes | yes | PASS |
+| Receipt Layout Setup: the water bill form on Paper, Arial Bold on Font, the default layout | yes | yes | PASS |
+| ...its test page: the sample on the water bill form | yes | yes | PASS |
 
 ## 7.4c Period close
 

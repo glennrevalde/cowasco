@@ -1747,9 +1747,9 @@ $admin->postJson('water/process/addressSubgroups.php', ['action' => 'save', 'id'
 Checks::true('...the chosen one renamed from the box: the member and its water-service account take the new name', ($admin->json['success'] ?? false) === true
     && (string)$q('SELECT address_subgroup FROM members WHERE id = :m', ['m' => $sgMember]) === 'E57 Purok 1' && (string)$q('SELECT address_subgroup FROM water_accounts WHERE pkey = :w', ['w' => $sgWater]) === 'E57 Purok 1');
 
-// the water bill / collection receipt: Letter, portrait, no header or footer, black
+// the water bill / collection receipt on plain paper (Printed): Letter, portrait, no header or footer, black
 if ($rF !== '') {
-    $admin->get('water/views/collection_receipt.php?receipt_no=' . rawurlencode($rF));
+    $admin->get('water/views/collection_receipt.php?receipt_no=' . rawurlencode($rF) . '&type=printed');
     Checks::true('the water bill / collection receipt on plain paper: Letter, portrait, the two copies one above the other', $admin->status === 200 && substr_count($admin->body, '<section class="wb-copy"') === 2
         && str_contains($admin->body, 'Letter 8.5 &times; 11 in, portrait, two copies') && str_contains($admin->body, 'Cooperative&#039;s Copy') && str_contains($admin->body, 'Consumer&#039;s Copy'));
     preg_match('/href="\.\.\/resources\/css\/(cowassco_measured_receipt\.css[^"]*)"/', $admin->body, $rcss);
@@ -1757,8 +1757,8 @@ if ($rF !== '') {
     Checks::true('...printed with no margins of the browser (no header or footer), black text, bold Courier New', str_contains($admin->body, '@page { size: 8.5in 11in; margin: 0; }') && str_contains($admin->body, '--wb-ink: #000')
         && str_contains($admin->body, '"Courier New"') && str_contains($admin->body, 'font-weight: 700'));
     $admin->get('water/views/collection_receipt.php?receipt_no=' . rawurlencode($rF) . '&type=preprinted');
-    Checks::true('...on a pre-printed form: Letter, portrait, the entries in bold', $admin->status === 200 && str_contains($admin->body, '@page{size:8.5in 11in;margin:0}') && str_contains($admin->body, 'wrl-bold')
-        && substr_count($admin->body, 'data-f="account"') === 2 && str_contains($admin->body, 'pre-printed form 8.5 &times; 11 in'));
+    Checks::true('...on a pre-printed form (version 61): the water bill form 8.5 x 4 in, the entries in black Arial Bold', $admin->status === 200 && str_contains($admin->body, '@page{size:8.5in 4in;margin:0}')
+        && str_contains($admin->body, 'wrl-sans wrl-bold') && substr_count($admin->body, 'data-f="account"') === 2 && str_contains($admin->body, 'on the water bill form, 8.5 &times; 4 in'));
 }
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
 
@@ -1984,6 +1984,29 @@ Checks::true('Disassemble / Process Items: the 2% rule on the form', str_contain
 $admin->get('index.php?p=admin.settings');
 Checks::true('the three settings of the costs', str_contains($admin->body, 'name="processing_cost_tolerance"') && str_contains($admin->body, 'name="auto_recost_scope"') && str_contains($admin->body, 'name="auto_recost_limit"'));
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
+
+// ======================================================================================== v61
+Checks::section('v61 The water bill form (workbook v25)');
+Checks::eq('a fresh install prints the water bill Pre-Printed, recorded once', ['preprinted', 1],
+    [(string)$q("SELECT setting_value FROM settings WHERE setting_key = 'water_collection_receipt_type'"), (int)$q("SELECT COUNT(*) FROM settings WHERE setting_key = 'water_bill_form_since'")]);
+if ($rF !== '') {
+    $admin->get('water/views/collection_receipt.php?receipt_no=' . rawurlencode($rF) . '&autoprint=1');
+    Checks::true('Print Receipt (Collections opens it with autoprint=1): the water bill form 8.5 x 4 in, printing at once, with no margins of the browser', $admin->status === 200
+        && str_contains($admin->body, 'data-autoprint="1"') && str_contains($admin->body, '@page{size:8.5in 4in;margin:0}') && str_contains($admin->body, 'receipt-print.js'), $admin->url);
+    Checks::true('...only the entries, in black Arial Bold: no frame, no title, no label of the form', str_contains($admin->body, 'wrl-page wrl-sans wrl-bold') && str_contains($admin->body, '.wrl-f{position:absolute;white-space:nowrap;color:#000}')
+        && !str_contains($admin->body, 'Concessionaire') && !str_contains($admin->body, 'class="wb-copy"'));
+    preg_match_all('/data-f="account"[^>]*data-copy="(\d)"[^>]*style="left:([0-9.]+)in;top:([0-9.]+)in/', $admin->body, $acc);
+    Checks::true('...two copies side by side on one row: the COWASSCO\'s copy on the left, the Consumer\'s 4.18 in to its right, at the same height', count($acc[1]) === 2
+        && $acc[1] === ['0', '1'] && abs(((float)$acc[2][1] - (float)$acc[2][0]) - 6026 / 1440) < 0.001 && $acc[3][0] === $acc[3][1], json_encode($acc));
+    Checks::true('...WATER FEE, ARREARS, CASH TENDERED and CHANGE beside their amounts; the total on both copies', substr_count($admin->body, '>WATER FEE<') === 2 && substr_count($admin->body, '>CASH TENDERED<') === 2
+        && substr_count($admin->body, 'data-f="amount_due"') === 2);
+    Checks::true('...the whole receipt on plain paper one click away', str_contains($admin->body, 'type=printed') && str_contains($admin->body, 'Print on plain paper'));
+}
+$admin->get('water/views/receipt_layouts.php?kind=collection');
+Checks::true('Receipt Layout Setup: the water bill form on Paper, Arial Bold on Font, the default layout', $admin->status === 200 && str_contains($admin->body, 'Water bill form 8.5 x 4 in')
+    && str_contains($admin->body, '>Arial Bold</option>') && str_contains($admin->body, 'default layout') && str_contains($admin->body, 'receipt-designer.js'));
+$admin->get('water/views/receipt_layouts.php?kind=collection&a=test');
+Checks::true('...its test page: the sample on the water bill form', $admin->status === 200 && str_contains($admin->body, '@page{size:8.5in 4in;margin:0}') && substr_count($admin->body, 'data-f="account"') === 2);
 
 // ======================================================================================== period close
 Checks::section('7.4c Period close');

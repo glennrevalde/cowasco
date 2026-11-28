@@ -1,8 +1,8 @@
 -- =====================================================================
 --  G-SMaRT Integrated Cooperative System - clean database (set-up lists and users, no transactions)
---  Generated 2026-11-15 21:19:18 +08:00
+--  Generated 2026-11-28 16:40:21 +08:00
 --  244 tables (156 cooperative, 88 water billing) and 2 views,
---  2,951 rows (0 ledger documents, 0 water-service accounts)
+--  2,954 rows (0 ledger documents, 0 water-service accounts)
 --
 --  Import:  phpMyAdmin > Import > choose this file > Go
 --      or:  mysql -u root -p < accounting_system_clean.sql
@@ -5032,7 +5032,7 @@ SELECT u.id AS pkey, u.username AS name, CAST('' AS CHAR(1) CHARACTER SET utf8mb
 --  3. DATA
 -- ---------------------------------------------------------------------
 
--- settings (101 rows)
+-- settings (103 rows)
 INSERT INTO `settings` (`setting_key`,`setting_value`,`updated_at`) VALUES
 ('allow_negative_stock','1','2026-10-19 00:49:43'),
 ('audit_retention_years','10','2026-10-19 00:49:43'),
@@ -5129,12 +5129,14 @@ INSERT INTO `settings` (`setting_key`,`setting_value`,`updated_at`) VALUES
 ('pw_require_symbol','1','2026-10-19 00:49:43'),
 ('pw_require_upper','1','2026-10-19 00:49:43'),
 ('session_timeout_minutes','30','2026-10-19 00:49:43'),
+('water_bill_form_since','2026-11-28 08:40:21','2026-11-28 16:40:21'),
 ('water_business_unit_id','3','2026-10-19 00:49:44'),
+('water_collection_receipt_type','preprinted','2026-11-28 16:40:21'),
 ('water_cutover_date','','2026-10-19 00:49:44'),
-('water_legacy_posting_locked','1','2026-10-19 00:49:44'),
-('water_penalty_as_finance_charge','1','2026-10-19 00:49:44'),
-('water_source_db','','2026-10-19 00:49:44');
+('water_legacy_posting_locked','1','2026-10-19 00:49:44');
 INSERT INTO `settings` (`setting_key`,`setting_value`,`updated_at`) VALUES
+('water_penalty_as_finance_charge','1','2026-10-19 00:49:44'),
+('water_source_db','','2026-10-19 00:49:44'),
 ('withholding_agent','1','2026-10-19 00:49:43');
 
 -- users (9 rows)
@@ -7157,7 +7159,7 @@ INSERT INTO `role_special_permissions` (`role_id`,`perm_key`,`perm_value`) VALUE
 (17,'max_amount',''),
 (17,'party_merge','1');
 
--- audit_trail (7 rows)
+-- audit_trail (8 rows)
 INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`ip_address`,`workstation`,`site_id`,`terminal_id`,`module`,`page_key`,`action`,`record_type`,`record_id`,`record_ref`,`amount`,`changes`,`snapshot`,`reason`,`approved_by`) VALUES
 (1,'2026-10-19 00:49:43',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Cooperative Management modules',NULL,NULL,NULL,'Migration 2026_11_01: Cooperative, Savings & Deposits, Loans, Teller, Year-end Distribution and CDA Compliance modules added with their tables, accounts, roles and settings',NULL),
 (2,'2026-11-07 21:26:48',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Accounting update (version 53)',NULL,NULL,NULL,'Migration 2027_04_04: item groups, Receive Items lists, settle ticks, average cost on the books; 14 reports (POS ending inventory, item group sales, comparative statements, average cost changes, class reports)',NULL),
@@ -7165,7 +7167,8 @@ INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`
 (4,'2026-11-08 19:44:11',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Upload Bill Balances',NULL,NULL,NULL,'Migration 2027_04_18: the uploads of bill balances and the page, given to the roles that have One-Time Billing',NULL),
 (5,'2026-11-08 21:17:31',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Consolidated Import',NULL,NULL,NULL,'Migration 2027_04_25: the consolidated import of members, savings, loans and bill balances, given to the roles that have Member Center',NULL),
 (6,'2026-11-08 23:54:46',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Bill Accounts Center',NULL,NULL,NULL,'Migration 2027_05_02: the Bill Accounts Center of Water Billing, given to the roles that have Billing List, Generate SOA / Post Billing or Collections (Cashier)',NULL),
-(7,'2026-11-15 21:19:18',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'FB POS; FB POS Menu & Groups; Cash Count Sheet; Attachments',NULL,NULL,NULL,'Migration 2027_05_09 (version 60, the accounting update to G-SMaRT Accounting version 40): FB POS columns on items, tables fb_pos_groups, pos_cash_counts, txn_attachments and txn_attachment_chunks; pages FB POS, FB POS Menu & Groups and Cash Count Sheet',NULL);
+(7,'2026-11-15 21:19:18',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'FB POS; FB POS Menu & Groups; Cash Count Sheet; Attachments',NULL,NULL,NULL,'Migration 2027_05_09 (version 60, the accounting update to G-SMaRT Accounting version 40): FB POS columns on items, tables fb_pos_groups, pos_cash_counts, txn_attachments and txn_attachment_chunks; pages FB POS, FB POS Menu & Groups and Cash Count Sheet',NULL),
+(8,'2026-11-28 16:40:21',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'water','water.receipt_layouts','edit','setting',NULL,'Receipt layout: Water bill / collection receipt',NULL,NULL,NULL,'Migration 2027_05_16 (version 61): the water bill prints Pre-Printed on the water bill form 8.5 x 4 in, two copies side by side; a layout for Letter or 22 x 10 cm put aside (copy: water_receipt_layout_collection_before_v61)',NULL);
 
 -- sequences (43 rows)
 INSERT INTO `sequences` (`seq_key`,`prefix`,`next_no`,`pad`) VALUES

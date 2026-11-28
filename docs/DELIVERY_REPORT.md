@@ -572,3 +572,26 @@ accounting's three migrations are one script, `database/migrations/2027_05_09_ac
 again, MySQL 5.5), registered in the update check, the installer and the tests; the two bundled databases were upgraded
 with it and written again. The accounting's own upgrade notes are in `docs/accounting/ACCOUNTING_UPGRADE_v35.txt` to
 `v40.txt`. See `UPGRADE_v60.txt`.
+
+## 37. Version 61: the water bill printed on the cooperative's pre-printed form (workbook v25)
+
+`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v25.xlsx` asked for the Print Receipt of the collection receipt to fit the
+cooperative's pre-printed water bill form (a scan of it was in the workbook), two copies of the same print (the
+customer's and the company's), no header or footer, printed at once on an Epson LX-310, as the new default; the chat
+added black text in a size and style a ribbon prints clearly, and that the sheet is 8.5 x 8 in with four forms, one
+collection printing two side by side. Mapped in `docs/ADDITIONAL_MODULE_V25_CHECKLIST.md`.
+
+The water bill now prints Pre-Printed by default on one row of the form, 8.5 x 4 in: the COWASSCO's copy on the left
+and the Consumer's copy 4.18 in to its right, every entry in the box of the form made for it (measured on the scan),
+in black Arial Bold of 8 to 12 points; a value too long for its box is narrowed to fit; the page has no browser
+margins, so nothing but the entries prints. The form's charges box and the space under the amount in words have no
+labels, so WATER FEE, ARREARS, CASH TENDERED and CHANGE print beside their amounts. The entries keep within the 8
+inches the LX-310 prints across. Receipt Layout Setup has the new paper and the new font, and every entry can still be
+moved there. "Print on plain paper" still prints the whole receipt on Letter paper. The members' links to the
+documents and to water billing are unchanged.
+
+One update script, `database/migrations/2027_05_16_water_bill_receipt_form.sql` (two company settings, run once):
+Pre-Printed for the water bill, and a layout saved for Letter paper or the former 22 x 10 cm form put aside with a
+copy kept. `UPGRADE_v61.txt` sets the LX-310 up (a Windows paper of 8.5 x 4 in, Tractor, High quality) and shows how
+to print with no print window (kiosk printing). The bundled databases, both manuals and the water manual's Word and
+PDF downloads were brought up to date.

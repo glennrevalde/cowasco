@@ -66,6 +66,7 @@ run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_04_18_bill_balance_uplo
 run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_04_25_consolidated_import.sql');
 run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_02_bill_accounts_center.sql');
 run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_09_accounting_update_v40.sql');
+run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_16_water_bill_receipt_form.sql');
 Settings::flush();
 Accts::reset();
 $adminId = (int)DB::value("SELECT id FROM users WHERE username = 'admin'");
@@ -272,6 +273,7 @@ require __DIR__ . '/cases_v57.php';
 require __DIR__ . '/cases_v58.php';
 require __DIR__ . '/cases_v59.php';
 require __DIR__ . '/cases_v60.php';
+require __DIR__ . '/cases_v61.php';
 
 // ---------------------------------------------------------------------------------------- summary
 $pass = count(array_filter($results, fn($r) => $r['ok']));

@@ -1,0 +1,82 @@
+G-SMaRT Integrated Cooperative System - version 61 (2026-11-28)
+=================================================================
+
+The request of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v25.xlsx: the Print Receipt of the water
+bill / collection receipt fitted to the cooperative's pre-printed water bill form
+(docs/ADDITIONAL_MODULE_V25_CHECKLIST.md). The links of the members to the documents and to water
+billing are not touched: only how the receipt prints changes.
+
+This package holds only the files changed or added since version 60. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 60 must be in place first.
+
+What to run on the database (once)
+----------------------------------
+  database/migrations/2027_05_16_water_bill_receipt_form.sql
+
+  phpMyAdmin: click the database > Import > choose the file > Go
+  or:         mysql -u root -p your_database < database/migrations/2027_05_16_water_bill_receipt_form.sql
+
+Back up the database first. The script changes two company settings only (no table, no amount)
+and is safe to run more than once. Until it is run the program stops with "Database update
+needed" and names this file. On the platform (several companies), Super Admin > Database updates
+runs it on every company.
+
+It makes the Print Receipt of the water bill Pre-Printed (it was Printed, on Letter bond paper),
+and puts aside a layout of the water bill saved on Receipt Layout Setup for Letter paper or for
+the former 22 x 10 cm form, so the receipt prints on the new form (a copy of that layout is kept in
+the setting water_receipt_layout_collection_before_v61). It does this once: what is chosen on
+those pages afterwards stays.
+
+Then press Ctrl+F5 once in the browser.
+
+What is new
+-----------
+Print Receipt (Collections, Payment History) prints on the water bill form
+- The sheet of 8.5 x 8 inches holds four forms of about 4.25 x 4 inches: two receipts of two
+  copies. Each receipt prints on one row of 8.5 x 4 inches: the COWASSCO's copy on the left, the
+  Consumer's copy on the right, the same entries on both. The next receipt prints on the next row.
+- Only the entries print, each in the box of the form made for it (measured on the scan of the
+  form): Account #, Concessionaire's Name, Number (the receipt number), Address, Rate Code; the
+  dates beside Previous Rdng, Present Rdng, Due Date and Disconnection (Penalty Date stays blank:
+  a penalty is entered by hand and prints with the charges); Present, Previous and Usage; the
+  charges in the box under them (WATER FEE, ARREARS, then the other charges; more than two are
+  added together on the last line as OTHER CHARGES); Date - Time of Payment, Received by (the
+  cashier) and Total Amount Due; Amt in Words; CASH TENDERED and CHANGE in the free space beside
+  "This receipt is not valid unless signed by our collector".
+- The text is black Arial Bold of 8 to 12 points, which a ribbon prints clearly. A value too long
+  for its box (a long name, address or amount in words) is narrowed to fit it, so nothing runs into
+  the next box or the other copy.
+- No header or footer: the page has no browser margins, so the browser prints no date, title, web
+  address or page number.
+- Print Receipt on Collections prints at once, as before. "Print on plain paper" on the receipt
+  still prints the whole receipt on Letter bond paper (Company, Security & Closing Date > Water
+  Billing can make that the default again).
+- Receipt Layout Setup: the paper "Water bill form 8.5 x 4 in" and the font "Arial Bold" are new;
+  every entry can still be moved there, and "Print a test page" prints sample entries on a form.
+
+Setting up the Epson LX-310 (once, on each cashier's computer)
+--------------------------------------------------------------
+1. The paper of the form. Windows: Settings > Bluetooth & devices > Printers & scanners > Print
+   server properties (Windows 10: Control Panel > Devices and Printers, click the printer, then
+   Print server properties) > Forms > tick "Create a new form": name it Water bill form, Width
+   8.50 in, Height 4.00 in, the margins 0 > Save Form.
+2. Epson LX-310 > Printing preferences > Paper: Paper Size "Water bill form", Paper Source
+   "Tractor"; Print Quality: High (the darkest). Make the LX-310 the default printer.
+3. In the print window of the browser (the first time): Destination Epson LX-310, Paper size
+   Water bill form, Margins Default, Scale 100 (Actual size).
+4. Loading the forms: the top of a row (the perforation) at the printer's top-of-form line, the
+   left edge of the form at the printer's left margin. The entries take 8 inches of the 8.5-inch
+   row (from 0.25 in to 8.25 in), the width the LX-310 prints across.
+5. Print a test page on a form (Water Billing > Setup > Receipt Layout Setup > Print a test page).
+   If the entries are a little high, low, left or right, move the whole receipt there (the Top and
+   Left margins, or Header, Lines and Totals Left and Top) and print the test page again.
+
+Printing without the print window (optional)
+- Edge or Chrome print straight to the default printer, with no print window, when started with
+  kiosk printing: make a shortcut whose Target ends with --kiosk-printing, for example
+    "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk-printing
+  close every browser window, and open the program from that shortcut. Print Receipt then goes to
+  the LX-310 at once, on its default paper (the water bill form).

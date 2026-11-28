@@ -1,8 +1,8 @@
 -- =====================================================================
 --  G-SMaRT Integrated Cooperative System - sample database (company, cooperative and water utility)
---  Generated 2026-11-15 21:19:15 +08:00
+--  Generated 2026-11-28 16:40:20 +08:00
 --  244 tables (156 cooperative, 88 water billing) and 2 views,
---  8,870 rows (420 ledger documents, 33 water-service accounts)
+--  8,873 rows (420 ledger documents, 33 water-service accounts)
 --
 --  Import:  phpMyAdmin > Import > choose this file > Go
 --      or:  mysql -u root -p < accounting_system.sql
@@ -5044,7 +5044,7 @@ SELECT u.id AS pkey, u.username AS name, CAST('' AS CHAR(1) CHARACTER SET utf8mb
 --  3. DATA
 -- ---------------------------------------------------------------------
 
--- settings (101 rows)
+-- settings (103 rows)
 INSERT INTO `settings` (`setting_key`,`setting_value`,`updated_at`) VALUES
 ('allow_negative_stock','1','2026-10-19 01:06:31'),
 ('audit_retention_years','10','2026-10-19 01:06:31'),
@@ -5141,12 +5141,14 @@ INSERT INTO `settings` (`setting_key`,`setting_value`,`updated_at`) VALUES
 ('pw_require_symbol','1','2026-10-19 01:06:31'),
 ('pw_require_upper','1','2026-10-19 01:06:31'),
 ('session_timeout_minutes','30','2026-10-19 01:06:31'),
+('water_bill_form_since','2026-11-28 08:40:19','2026-11-28 16:40:19'),
 ('water_business_unit_id','3','2026-10-19 01:06:32'),
+('water_collection_receipt_type','preprinted','2026-11-28 16:40:19'),
 ('water_cutover_date','','2026-10-19 01:06:32'),
-('water_legacy_posting_locked','1','2026-10-19 01:06:32'),
-('water_penalty_as_finance_charge','1','2026-10-19 01:06:32'),
-('water_source_db','','2026-10-19 01:06:32');
+('water_legacy_posting_locked','1','2026-10-19 01:06:32');
 INSERT INTO `settings` (`setting_key`,`setting_value`,`updated_at`) VALUES
+('water_penalty_as_finance_charge','1','2026-10-19 01:06:32'),
+('water_source_db','','2026-10-19 01:06:32'),
 ('withholding_agent','1','2026-10-19 01:06:31');
 
 -- users (18 rows)
@@ -7192,7 +7194,7 @@ INSERT INTO `role_special_permissions` (`role_id`,`perm_key`,`perm_value`) VALUE
 (17,'max_amount',''),
 (17,'party_merge','1');
 
--- audit_trail (698 rows)
+-- audit_trail (699 rows)
 INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`ip_address`,`workstation`,`site_id`,`terminal_id`,`module`,`page_key`,`action`,`record_type`,`record_id`,`record_ref`,`amount`,`changes`,`snapshot`,`reason`,`approved_by`) VALUES
 (1,'2026-10-19 01:06:32',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Cooperative Management modules',NULL,NULL,NULL,'Migration 2026_11_01: Cooperative, Savings & Deposits, Loans, Teller, Year-end Distribution and CDA Compliance modules added with their tables, accounts, roles and settings',NULL),
 (2,'2026-10-19 01:06:32',1,'admin','Administrator','cli','CLI',NULL,NULL,'coa','coa.journal','create','transaction',1,'Opening Balance OB-0001','3320000.00',NULL,'{\"txn_type\":\"opening_balance\",\"txn_no\":\"OB-0001\",\"txn_date\":\"2026-07-31\",\"due_date\":null,\"ref_no\":null,\"payee_name\":null,\"site_id\":null,\"site2_id\":null,\"terms_id\":null,\"sales_rep_id\":null,\"memo\":\"Opening balances\",\"subtotal\":\"0.00\",\"tax_total\":\"0.00\",\"discount_amount\":\"0.00\",\"withholding_amount\":\"0.00\",\"total\":\"3320000.00\",\"status\":\"open\",\"is_pending\":0,\"is_voided\":0,\"receipt_no\":null,\"process_type\":null,\"alloc_method\":null,\"process_formula_id\":null,\"process_batches\":null,\"customer\":null,\"vendor\":null,\"account\":null,\"class\":null,\"other_name\":null,\"lines\":[{\"line_kind\":\"journal\",\"item\":null,\"account\":\"1010\",\"description\":\"BDO checking opening balance\",\"qty\":\"0.0000\",\"rate\":\"0.0000\",\"discount_amount\":\"0.00\",\"amount\":\"2500000.00\",\"tax_amount\":\"0.00\",\"site_id\":null,\"is_billable\":0,\"output_role\":null,\"alloc_basis\":\"0.0000\",\"class\":null},{\"line_kind\":\"journal\",\"item\":null,\"account\":\"1020\",\"description\":\"BPI savings opening balance\",\"qty\":\"0.0000\",\"rate\":\"0.0000\",\"discount_amount\":\"0.00\",\"amount\":\"800000.00\",\"tax_amount\":\"0.00\",\"site_id\":null,\"is_billable\":0,\"output_role\":null,\"alloc_basis\":\"0.0000\",\"class\":null},{\"line_kind\":\"journal\",\"item\":null,\"account\":\"1005\",\"description\":\"Petty cash fund\",\"qty\":\"0.0000\",\"rate\":\"0.0000\",\"discount_amount\":\"0.00\",\"amount\":\"10000.00\",\"tax_amount\":\"0.00\",\"site_id\":null,\"is_billable\":0,\"output_role\":null,\"alloc_basis\":\"0.0000\",\"class\":null},{\"line_kind\":\"journal\",\"item\":null,\"account\":\"1001\",\"description\":\"Register cash funds\",\"qty\":\"0.0000\",\"rate\":\"0.0000\",\"discount_amount\":\"0.00\",\"amount\":\"10000.00\",\"tax_amount\":\"0.00\",\"site_id\":null,\"is_billable\":0,\"output_role\":null,\"alloc_basis\":\"0.0000\",\"class\":null},{\"line_kind\":\"journal\",\"item\":null,\"account\":\"3000\",\"description\":\"Owner\'s capital\",\"qty\":\"0.0000\",\"rate\":\"0.0000\",\"discount_amount\":\"0.00\",\"amount\":\"-3320000.00\",\"tax_amount\":\"0.00\",\"site_id\":null,\"is_billable\":0,\"output_role\":null,\"alloc_basis\":\"0.0000\",\"class\":null}]}',NULL,NULL),
@@ -7897,7 +7899,8 @@ INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`
 (695,'2026-11-08 19:44:11',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Upload Bill Balances',NULL,NULL,NULL,'Migration 2027_04_18: the uploads of bill balances and the page, given to the roles that have One-Time Billing',NULL),
 (696,'2026-11-08 21:17:30',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Consolidated Import',NULL,NULL,NULL,'Migration 2027_04_25: the consolidated import of members, savings, loans and bill balances, given to the roles that have Member Center',NULL),
 (697,'2026-11-08 23:54:46',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Bill Accounts Center',NULL,NULL,NULL,'Migration 2027_05_02: the Bill Accounts Center of Water Billing, given to the roles that have Billing List, Generate SOA / Post Billing or Collections (Cashier)',NULL),
-(698,'2026-11-15 21:19:15',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'FB POS; FB POS Menu & Groups; Cash Count Sheet; Attachments',NULL,NULL,NULL,'Migration 2027_05_09 (version 60, the accounting update to G-SMaRT Accounting version 40): FB POS columns on items, tables fb_pos_groups, pos_cash_counts, txn_attachments and txn_attachment_chunks; pages FB POS, FB POS Menu & Groups and Cash Count Sheet',NULL);
+(698,'2026-11-15 21:19:15',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'FB POS; FB POS Menu & Groups; Cash Count Sheet; Attachments',NULL,NULL,NULL,'Migration 2027_05_09 (version 60, the accounting update to G-SMaRT Accounting version 40): FB POS columns on items, tables fb_pos_groups, pos_cash_counts, txn_attachments and txn_attachment_chunks; pages FB POS, FB POS Menu & Groups and Cash Count Sheet',NULL),
+(699,'2026-11-28 16:40:19',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'water','water.receipt_layouts','edit','setting',NULL,'Receipt layout: Water bill / collection receipt',NULL,NULL,NULL,'Migration 2027_05_16 (version 61): the water bill prints Pre-Printed on the water bill form 8.5 x 4 in, two copies side by side; a layout for Letter or 22 x 10 cm put aside (copy: water_receipt_layout_collection_before_v61)',NULL);
 
 -- sequences (43 rows)
 INSERT INTO `sequences` (`seq_key`,`prefix`,`next_no`,`pad`) VALUES

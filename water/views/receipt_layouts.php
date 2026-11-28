@@ -189,7 +189,7 @@ $measureBox = function (string $k, string $label, string $hint = '') use ($setup
         .rl-zoom { display: inline-flex; align-items: center; gap: 6px; }
         .rl-stage { background: #e9edf2; border-radius: var(--radius); padding: 18px; overflow: auto; outline: none; }
         .rl-stage:focus-visible { box-shadow: 0 0 0 3px rgba(29, 78, 216, .3); }
-        .rl-paper { position: relative; background: #fff; box-shadow: 0 8px 22px rgba(15, 23, 42, .16); margin: 0 auto; font-family: "Courier New", Courier, monospace; color: #111; }
+        .rl-paper { position: relative; background: #fff; box-shadow: 0 8px 22px rgba(15, 23, 42, .16); margin: 0 auto; font-family: "Courier New", Courier, monospace; color: #000; }
         .rl-paper.is-sans { font-family: Arial, Helvetica, sans-serif; }
         .rl-paper.is-bold { font-weight: 700; }
         .rl-margin { position: absolute; border: 1px dashed #94a3b8; pointer-events: none; }

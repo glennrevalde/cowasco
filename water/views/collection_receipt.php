@@ -116,7 +116,10 @@ $status = strtoupper((string)($receipt['transaction_status'] ?? 'ACTIVE'));
 $receiptPrintCsrf = csrfToken();
 
 // Printed (the whole form on plain paper) or Pre-Printed (only the entries, on the cooperative's own forms): the
-// company's choice (Company, Security & Closing Date > Water Billing); ?type= prints the other way once (version 46)
+// company's choice (Company, Security & Closing Date > Water Billing); ?type= prints the other way once (version 46).
+// Pre-Printed is the default since version 61: the water bill form, one row of 8.5 x 4 in with the COWASSCO's copy on
+// the left and the Consumer's copy on the right, in black Arial Bold for a ribbon printer (Epson LX-310); Print Receipt
+// on Collections opens it with autoprint=1, so it prints at once, with no header or footer of the browser.
 $printType = WaterReceiptLayout::type('collection');
 if (isset($_GET['type']) && isset(WaterReceiptLayout::TYPES[(string)$_GET['type']])) {
     $printType = (string)$_GET['type'];
@@ -127,6 +130,7 @@ if ($printType === 'preprinted') {
     $ps = $preLayout['setup'];
     $inch = fn(int $tw) => rtrim(rtrim(number_format($tw / 1440, 2, '.', ''), '0'), '.');
     $otherUrl = 'collection_receipt.php?receipt_no=' . urlencode($receiptNo) . '&type=printed';
+    $onForm = (int)$ps['page_width'] === 12240 && (int)$ps['page_height'] === 5760 && (int)$ps['copies'] === 2;
     ?>
 <!doctype html>
 <html lang="en">
@@ -165,7 +169,11 @@ if ($printType === 'preprinted') {
         <a href="payment_history.php">Payment History</a>
         <a href="water_bills_collection.php">Collection</a>
         <a href="<?= re($otherUrl) ?>" title="Print the whole receipt on plain paper this time">Print on plain paper</a>
+        <?php if ($onForm): ?>
+        <span class="receipt-meta">Receipt <?= re($receiptNo) ?> on the water bill form, 8.5 &times; 4 in, the COWASSCO's and the Consumer's copies side by side: only the entries print. Printer Epson LX-310, paper 8.5 &times; 4 in, Actual Size / 100%.</span>
+        <?php else: ?>
         <span class="receipt-meta">Receipt <?= re($receiptNo) ?>, pre-printed form <?= re($inch($ps['page_width'])) ?> &times; <?= re($inch($ps['page_height'])) ?> in: only the entries print. Print at Actual Size / 100%.</span>
+        <?php endif; ?>
         <?php if ($status !== 'ACTIVE'): ?>
             <span class="status-warning"><?= re($status) ?><?= !empty($receipt['reversal_reason']) ? ': ' . re($receipt['reversal_reason']) : '' ?></span>
         <?php endif; ?>

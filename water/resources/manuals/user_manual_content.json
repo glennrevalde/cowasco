@@ -579,7 +579,7 @@
             "notes": [
                 "Excess cash is change; it is not added as an uncontrolled customer credit.",
                 "If a timeout occurs, search Payment History before attempting another submission to avoid duplicate collection attempts.",
-                "When Company, Security & Closing Date > Water Billing has Collection: print receipt type set to Pre-Printed, the receipt prints only its entries, on the cooperative's printed water bill form; \"Print on plain paper\" on the receipt prints the whole receipt once."
+                "Print Receipt prints only the entries, on the cooperative's water bill form: one row of the sheet, 8.5 x 4 inches, the COWASSCO's copy on the left and the Consumer's copy on the right, in black Arial Bold, at once and with no header or footer of the browser (Pre-Printed, the default since version 61, on Company, Security & Closing Date > Water Billing). \"Print on plain paper\" on the receipt prints the whole receipt once, on Letter bond paper."
             ]
         },
         {
@@ -969,7 +969,7 @@
         },
         {
             "question": "How do I print receipts on our pre-printed forms?",
-            "answer": "Choose Pre-Printed on Company, Security & Closing Date > Water Billing, then place the entries on Water Billing > Setup > Receipt Layout Setup and print a test page to check them. The default water bill form is a Letter sheet, portrait, with the two copies one above the other."
+            "answer": "The water bill prints on the cooperative's water bill form by default (Pre-Printed on Company, Security & Closing Date > Water Billing): a sheet of 8.5 x 8 inches holds two receipts, each printed on one row of 8.5 x 4 inches with the COWASSCO's copy on the left and the Consumer's copy on the right. Set the printer (an Epson LX-310) to a paper of 8.5 x 4 inches; if the entries need moving, do it on Water Billing > Setup > Receipt Layout Setup and print a test page to check them."
         },
         {
             "question": "Can one statement list the unpaid bills of several months?",
@@ -981,7 +981,7 @@
         },
         {
             "question": "Why does the receipt print with the date and the web address at the top and bottom?",
-            "answer": "It no longer does: the water bill receipt has no browser margins, so the browser prints no header or footer. If they still show, choose Letter paper and Margins: Default (not Custom) in the print window, or switch off Headers and footers there."
+            "answer": "It no longer does: the water bill receipt has no browser margins, so the browser prints no header or footer. If they still show, choose the paper of the form (8.5 x 4 inches; Letter for plain paper) and Margins: Default (not Custom) in the print window, or switch off Headers and footers there."
         },
         {
             "question": "Where do I see every unpaid bill of the members and customers?",
@@ -1682,11 +1682,13 @@
                         "Printed: the receipt prints whole on plain paper (its frames, titles, labels and entries): Letter bond paper, portrait, the Cooperative's copy on the upper half and the Consumer's copy on the lower half, cut apart on the dashed line.",
                         "Every text of the receipt is black; the entries are in bold Courier New and the labels in bold Arial, at sizes an Epson dot-matrix printer prints clearly.",
                         "The receipt page has no margins of its own in the browser, so the browser prints no header or footer (no date, title, web address or page number).",
-                        "Pre-Printed: only the entries print, each where the cooperative's printed form has room for it. The default water bill form is the same Letter sheet, the second copy 5.5 inches below the first.",
+                        "Pre-Printed (the default of the water bill since version 61): only the entries print, each in the box of the cooperative's water bill form made for it. The sheet of 8.5 x 8 inches holds four forms of about 4.25 x 4 inches; each receipt prints on one row of 8.5 x 4 inches, the COWASSCO's copy on the left and the Consumer's copy on the right, and the next receipt on the next row.",
+                        "On the form the entries are black Arial Bold of 8 to 12 points, which a ribbon prints clearly; an entry too long for its box (a long name or amount in words) is narrowed to fit it. The form has no box for the names of the charges, the cash or the change: WATER FEE, ARREARS, CASH TENDERED and CHANGE print beside their amounts.",
                         "The choice is made on Company, Security & Closing Date > Water Billing, one for the collection receipt and one for the official receipt.",
                         "Each receipt has a link to print it the other way once (\"Print on plain paper\" or \"Print on a pre-printed form\").",
                         "When a receipt has more charges than the form has lines, the last line adds the rest together.",
-                        "Choose the printer's Letter paper, portrait, and print at Actual size / 100%."
+                        "On the form: set the Epson LX-310 to a paper of 8.5 x 4 inches (Windows: Printers > Print server properties > Create a new form, then Printing preferences > Paper size), and print at Actual size / 100%. On plain paper: Letter, portrait.",
+                        "To print without the print window, start the browser with kiosk printing (a shortcut to Chrome or Edge ending in --kiosk-printing): Print Receipt then goes straight to the default printer."
                     ]
                 }
             ]
@@ -1903,11 +1905,12 @@
                     "heading": "Receipt Layout Setup",
                     "steps": [
                         "Open Water Billing > Setup > Receipt Layout Setup and choose the water bill / collection receipt or the official receipt.",
-                        "Paper, margins and printing: the size of the form (the water bill is a Letter sheet, portrait, by default), the top, bottom, left and right margins, the copies on the paper and where the second one starts, the font (Dot matrix, bold by default), its size and the characters per inch.",
+                        "Paper, margins and printing: the size of the form (the water bill form, 8.5 x 4 inches, by default), the top, bottom, left and right margins, the copies on the paper and where the second one starts (4.18 inches to the right), the font (Arial Bold by default), its size and the characters per inch.",
                         "For the header, the lines and the totals: the origin of the part, then each entry with its Left, Top, Width, alignment, format and size. Drag an entry on the drawing, or select it and use the arrow keys (10 tups; with Shift 100).",
                         "Add an entry, remove one, or use the default of a part; give the reason and choose Save layout.",
                         "Print a test page on a form and adjust until every entry falls in place. Put the receipt back to the default layout with Back to the default layout.",
-                        "A layout saved for the former 22 x 10 cm water bill form says so at the top; Back to the default layout prints the water bill on Letter paper, portrait. A layout saved without a change of the former default already prints on Letter paper."
+                        "An entry with a Width never prints past it: a longer value is narrowed to fit it.",
+                        "A layout saved for Letter paper or the former 22 x 10 cm form says so at the top; Back to the default layout prints the water bill on the water bill form. A layout saved without a change of a former default already prints on the form."
                     ]
                 }
             ]
