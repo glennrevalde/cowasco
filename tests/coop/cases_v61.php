@@ -160,8 +160,10 @@ test('Version 61: the water bill prints Pre-Printed on the water bill form, one 
 
 test('Version 61: black Arial Bold for a ribbon; an entry never prints past its Width (a longer value is condensed to it); no header or footer of the browser', function () {
     $l = WaterReceiptLayout::defaultLayout('collection');
-    $css = WaterReceiptLayout::css($l);
-    check(str_contains($css, '@page{size:8.5in 4in;margin:0}'), 'the page is the row of the form, with no margins of the browser (so no header or footer)');
+    $css = WaterReceiptLayout::css($l, false, 'collection');
+    check(str_contains($css, '@page{margin:0}'), 'the row of the form printed Portrait on the printer\'s paper: no page size (8.5 x 4 in would print Landscape, "portrait" would turn the form on its side), no margins of the browser (so no header or footer)');
+    check(str_contains(WaterReceiptLayout::css(WaterReceiptLayout::letterCollectionLayout(), false, 'collection'), '@page{size:8.5in 11in;margin:0}')
+        && str_contains(WaterReceiptLayout::css(WaterReceiptLayout::defaultLayout('official'), false, 'official'), '@page{size:9in 5.5in;margin:0}'), '...a Letter layout keeps its size; the official receipt as it was'); 
     check(str_contains($css, '.wrl-f{position:absolute;white-space:nowrap;color:#000}') && str_contains($css, 'color:#000;overflow:hidden'), 'black text');
     check(str_contains($css, '.wrl-page.wrl-sans{font-family:Arial') && str_contains($css, '.wrl-page.wrl-bold{font-weight:700}'), 'Arial, bold');
     [$vals, $lines] = v61Receipt();

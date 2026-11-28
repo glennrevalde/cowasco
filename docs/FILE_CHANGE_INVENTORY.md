@@ -9,10 +9,10 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 | Cooperative system, changed | 218 |
 | Water system, unchanged (under water/) | 24 |
 | Water system, adapted (under water/) | 214 |
-| New | 414 |
+| New | 415 |
 | Cooperative files not shipped | 1 |
 | Water files not shipped | 61 |
-| **Shipped in total** | **1524** |
+| **Shipped in total** | **1525** |
 
 ## New files
 
@@ -50,6 +50,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `UPGRADE_v59.txt`
 - `UPGRADE_v60.txt`
 - `UPGRADE_v61.txt`
+- `UPGRADE_v62.txt`
 - `app/AccountTypes.php`
 - `app/Attachments.php`
 - `app/BillAccounts.php`

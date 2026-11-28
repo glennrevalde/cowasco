@@ -15,6 +15,17 @@ the supplied databases), the row says so.
 | Data | the supplied former water database (Marigondon NHS and STEC-STHS Multipurpose Cooperative: 6,888 water accounts, 361 legacy members, 7,872 savings transactions) and the supplied cooperative sample database (`database/accounting_system.sql`) |
 | Date | 14 October 2026 |
 
+## Version 62 (28 November 2026): the water bill receipt prints Portrait
+
+Run on PHP 8.3.6, on MariaDB 10.11.14 and on MySQL 8.0.46. See `UPGRADE_v62.txt`.
+
+| Suite | Command | Result | File |
+|---|---|---|---|
+| Cooperative module, MariaDB and MySQL 8 (bcmath, pure PHP) | `DB_NAME=coop_t61 php tests/coop/run.php` (and `--pure-php`, and on MySQL 8) | **205 passed, 0 failed**, 3,210 checks on each; "Version 61: black Arial Bold ..." now checks the water bill page has no page size and no margins (`@page{margin:0}`), and that a Letter layout and the official receipt keep their sizes | `tests/coop/RESULTS*.md` |
+| Water end to end over HTTP, MariaDB and MySQL 8 | `bash tests/water/run_e2e.sh mnssmc_test coop_e2e61 8097` (and on MySQL 8) | **602 passed, 0 failed** on both; v61: the receipt printed Portrait (no page size, no margins) with "Portrait" in its note; the test page of Receipt Layout Setup the same | `tests/water/RESULTS_E2E*.md` |
+| A new company | `bash tests/platform/run.sh` | **46 passed, 0 failed** | — |
+| In the browser | the receipt of Payment History on the sample database, printed to PDF | the page rule `@page { margin: 0px; }`; on Letter paper: one portrait page of 8.5 x 11 in, the receipt at full size along its top; on paper of 8.5 x 4 in (the LX-310's water bill form): one page of 8.5 x 4 in, the two copies at full size, not turned, not shrunk (with "portrait" named, the browser had turned that paper to 4 x 8.5 in); the test page of Receipt Layout Setup on the 8.5 x 4 in paper: one page | — |
+
 ## Version 61 (28 November 2026): the water bill on the cooperative's pre-printed form (workbook v25)
 
 Run on PHP 8.3.6, on MariaDB 10.11.14 and on MySQL 8.0.46. See `docs/ADDITIONAL_MODULE_V25_CHECKLIST.md` and `UPGRADE_v61.txt`.

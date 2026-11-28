@@ -595,3 +595,13 @@ Pre-Printed for the water bill, and a layout saved for Letter paper or the forme
 copy kept. `UPGRADE_v61.txt` sets the LX-310 up (a Windows paper of 8.5 x 4 in, Tractor, High quality) and shows how
 to print with no print window (kiosk printing). The bundled databases, both manuals and the water manual's Word and
 PDF downloads were brought up to date.
+
+## 38. Version 62: the water bill receipt prints Portrait
+
+After version 61 the user's print window showed the receipt Landscape ("It is supposed to be Portrait on the
+printer"). Version 61 gave the page the size of the form, 8.5 x 4 in, and a page wider than it is tall is printed
+Landscape by the browser; naming "portrait" with it would turn the form's paper on its side and shrink the receipt. The
+water bill page now has no size of its own, only no margins: it prints Portrait on the paper set on the printer, at
+full size (one row of the form on the Epson LX-310's "Water bill form" of 8.5 x 4 in; along the top of a portrait
+sheet on Letter paper), still with no header or footer. No database change. See `UPGRADE_v62.txt` and row 8 of
+`docs/ADDITIONAL_MODULE_V25_CHECKLIST.md`.

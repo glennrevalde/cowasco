@@ -1757,7 +1757,7 @@ if ($rF !== '') {
     Checks::true('...printed with no margins of the browser (no header or footer), black text, bold Courier New', str_contains($admin->body, '@page { size: 8.5in 11in; margin: 0; }') && str_contains($admin->body, '--wb-ink: #000')
         && str_contains($admin->body, '"Courier New"') && str_contains($admin->body, 'font-weight: 700'));
     $admin->get('water/views/collection_receipt.php?receipt_no=' . rawurlencode($rF) . '&type=preprinted');
-    Checks::true('...on a pre-printed form (version 61): the water bill form 8.5 x 4 in, the entries in black Arial Bold', $admin->status === 200 && str_contains($admin->body, '@page{size:8.5in 4in;margin:0}')
+    Checks::true('...on a pre-printed form (version 61): the water bill form 8.5 x 4 in, the entries in black Arial Bold', $admin->status === 200 && str_contains($admin->body, '@page{margin:0}')
         && str_contains($admin->body, 'wrl-sans wrl-bold') && substr_count($admin->body, 'data-f="account"') === 2 && str_contains($admin->body, 'on the water bill form, 8.5 &times; 4 in'));
 }
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
@@ -1991,8 +1991,8 @@ Checks::eq('a fresh install prints the water bill Pre-Printed, recorded once', [
     [(string)$q("SELECT setting_value FROM settings WHERE setting_key = 'water_collection_receipt_type'"), (int)$q("SELECT COUNT(*) FROM settings WHERE setting_key = 'water_bill_form_since'")]);
 if ($rF !== '') {
     $admin->get('water/views/collection_receipt.php?receipt_no=' . rawurlencode($rF) . '&autoprint=1');
-    Checks::true('Print Receipt (Collections opens it with autoprint=1): the water bill form 8.5 x 4 in, printing at once, with no margins of the browser', $admin->status === 200
-        && str_contains($admin->body, 'data-autoprint="1"') && str_contains($admin->body, '@page{size:8.5in 4in;margin:0}') && str_contains($admin->body, 'receipt-print.js'), $admin->url);
+    Checks::true('Print Receipt (Collections opens it with autoprint=1): the water bill form 8.5 x 4 in printed Portrait, printing at once, with no margins of the browser', $admin->status === 200
+        && str_contains($admin->body, 'data-autoprint="1"') && str_contains($admin->body, '@page{margin:0}') && str_contains($admin->body, 'Portrait, Actual Size') && str_contains($admin->body, 'receipt-print.js'), $admin->url);
     Checks::true('...only the entries, in black Arial Bold: no frame, no title, no label of the form', str_contains($admin->body, 'wrl-page wrl-sans wrl-bold') && str_contains($admin->body, '.wrl-f{position:absolute;white-space:nowrap;color:#000}')
         && !str_contains($admin->body, 'Concessionaire') && !str_contains($admin->body, 'class="wb-copy"'));
     preg_match_all('/data-f="account"[^>]*data-copy="(\d)"[^>]*style="left:([0-9.]+)in;top:([0-9.]+)in/', $admin->body, $acc);
@@ -2006,7 +2006,7 @@ $admin->get('water/views/receipt_layouts.php?kind=collection');
 Checks::true('Receipt Layout Setup: the water bill form on Paper, Arial Bold on Font, the default layout', $admin->status === 200 && str_contains($admin->body, 'Water bill form 8.5 x 4 in')
     && str_contains($admin->body, '>Arial Bold</option>') && str_contains($admin->body, 'default layout') && str_contains($admin->body, 'receipt-designer.js'));
 $admin->get('water/views/receipt_layouts.php?kind=collection&a=test');
-Checks::true('...its test page: the sample on the water bill form', $admin->status === 200 && str_contains($admin->body, '@page{size:8.5in 4in;margin:0}') && substr_count($admin->body, 'data-f="account"') === 2);
+Checks::true('...its test page: the sample on the water bill form', $admin->status === 200 && str_contains($admin->body, '@page{margin:0}') && substr_count($admin->body, 'data-f="account"') === 2);
 
 // ======================================================================================== period close
 Checks::section('7.4c Period close');

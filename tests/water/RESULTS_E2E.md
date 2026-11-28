@@ -1,6 +1,6 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-11-28 16:46:06 (11.5 s)
+- **Run:** 2026-11-28 17:10:07 (11.8 s)
 - **Server:** http://127.0.0.1:8097
 - **Database:** coop_e2e61 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 10.11.14-MariaDB-0ubuntu0.24.04.1
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261128-164555-4186 | COL-20261128-164555-4186 | PASS |
+| payment number = official receipt number | COL-20261128-170956-4E2D | COL-20261128-170956-4E2D | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261128-164555-4186 | COL-20261128-164555-4186 | PASS |
+| retry of the same request returns the same receipt | COL-20261128-170956-4E2D | COL-20261128-170956-4E2D | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok 47b16 B | E2E Purok 47b16 B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok 50639 B | E2E Purok 50639 B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -734,7 +734,7 @@
 | Check | Expected | Actual | Result |
 |---|---|---|---|
 | a fresh install prints the water bill Pre-Printed, recorded once | ["preprinted",1] | ["preprinted",1] | PASS |
-| Print Receipt (Collections opens it with autoprint=1): the water bill form 8.5 x 4 in, printing at once, with no margins of the browser | yes | yes | PASS |
+| Print Receipt (Collections opens it with autoprint=1): the water bill form 8.5 x 4 in printed Portrait, printing at once, with no margins of the browser | yes | yes | PASS |
 | ...only the entries, in black Arial Bold: no frame, no title, no label of the form | yes | yes | PASS |
 | ...two copies side by side on one row: the COWASSCO's copy on the left, the Consumer's 4.18 in to its right, at the same height | yes | yes | PASS |
 | ...WATER FEE, ARREARS, CASH TENDERED and CHANGE beside their amounts; the total on both copies | yes | yes | PASS |

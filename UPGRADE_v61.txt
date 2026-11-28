@@ -65,8 +65,9 @@ Setting up the Epson LX-310 (once, on each cashier's computer)
    8.50 in, Height 4.00 in, the margins 0 > Save Form.
 2. Epson LX-310 > Printing preferences > Paper: Paper Size "Water bill form", Paper Source
    "Tractor"; Print Quality: High (the darkest). Make the LX-310 the default printer.
-3. In the print window of the browser (the first time): Destination Epson LX-310, Paper size
-   Water bill form, Margins Default, Scale 100 (Actual size).
+3. In the print window of the browser (the first time): Destination Epson LX-310, Layout
+   Portrait, Paper size Water bill form, Margins Default, Scale 100 (Actual size). The form goes
+   through the printer with its 8.5 inches across: that is Portrait (version 62).
 4. Loading the forms: the top of a row (the perforation) at the printer's top-of-form line, the
    left edge of the form at the printer's left margin. The entries take 8 inches of the 8.5-inch
    row (from 0.25 in to 8.25 in), the width the LX-310 prints across.

@@ -148,7 +148,7 @@ if ($printType === 'preprinted') {
         .status-warning { padding: 6px 10px; border-radius: 6px; background: #fef2f2; color: #b91c1c; font-weight: 700; font-size: 13px; }
         .receipt-preview { padding: 26px; overflow: auto; }
         .wrl-fit { transform-origin: top left; }
-        <?= WaterReceiptLayout::css($preLayout) ?>
+        <?= WaterReceiptLayout::css($preLayout, false, 'collection') ?>
         @media print {
             html, body { width: <?= $inch($ps['page_width']) ?>in; height: <?= $inch($ps['page_height']) ?>in; margin: 0 !important; padding: 0 !important; background: #fff; overflow: hidden; }
             .receipt-toolbar { display: none !important; }
@@ -170,7 +170,7 @@ if ($printType === 'preprinted') {
         <a href="water_bills_collection.php">Collection</a>
         <a href="<?= re($otherUrl) ?>" title="Print the whole receipt on plain paper this time">Print on plain paper</a>
         <?php if ($onForm): ?>
-        <span class="receipt-meta">Receipt <?= re($receiptNo) ?> on the water bill form, 8.5 &times; 4 in, the COWASSCO's and the Consumer's copies side by side: only the entries print. Printer Epson LX-310, paper 8.5 &times; 4 in, Actual Size / 100%.</span>
+        <span class="receipt-meta">Receipt <?= re($receiptNo) ?> on the water bill form, 8.5 &times; 4 in, the COWASSCO's and the Consumer's copies side by side: only the entries print. Printer Epson LX-310, paper 8.5 &times; 4 in, Portrait, Actual Size / 100%.</span>
         <?php else: ?>
         <span class="receipt-meta">Receipt <?= re($receiptNo) ?>, pre-printed form <?= re($inch($ps['page_width'])) ?> &times; <?= re($inch($ps['page_height'])) ?> in: only the entries print. Print at Actual Size / 100%.</span>
         <?php endif; ?>

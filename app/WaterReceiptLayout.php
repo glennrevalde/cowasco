@@ -555,17 +555,24 @@ final class WaterReceiptLayout
         return $html . '</div></div>';
     }
 
-    /** The style of a pre-printed receipt page (screen and print) */
-    public static function css(array $l, bool $printOnly = false): string
+    /**
+     * The style of a pre-printed receipt page (screen and print). The water bill form (8.5 x 4 in) is wider than it is
+     * tall: a page of that size is printed Landscape by the browser, and "portrait" with it would turn the form's paper
+     * on its side (4 x 8.5 in). The form goes through the printer with its 8.5 inches across, so the water bill page
+     * names no size (version 61): it prints Portrait, the browser's default, on the paper set on the printer (the
+     * "Water bill form" of 8.5 x 4 in on the Epson LX-310; on Letter paper, at the top of the sheet), at full size.
+     */
+    public static function css(array $l, bool $printOnly = false, string $kind = ''): string
     {
         $s = $l['setup'];
+        $size = $kind === 'collection' && $s['page_width'] > $s['page_height'] ? '' : 'size:' . self::inch($s['page_width']) . ' ' . self::inch($s['page_height']) . ';';
         $css = '.wrl-page{position:relative;background:#fff;color:#000;overflow:hidden;font-family:"Courier New",Courier,monospace;line-height:1.15;box-sizing:border-box;print-color-adjust:exact;-webkit-print-color-adjust:exact}'
             . '.wrl-page.wrl-sans{font-family:Arial,Helvetica,"Liberation Sans",sans-serif}'
             . '.wrl-page.wrl-bold{font-weight:700}'
             . '.wrl-area{position:absolute;overflow:hidden}'
             . '.wrl-f{position:absolute;white-space:nowrap;color:#000}'
             . '@media screen{.wrl-page{box-shadow:0 10px 28px rgba(15,23,42,.16);outline:1px dashed #cbd5e1;outline-offset:-1px}.wrl-area{outline:1px dotted #e2e8f0}}'
-            . '@page{size:' . self::inch($s['page_width']) . ' ' . self::inch($s['page_height']) . ';margin:0}';
+            . '@page{' . $size . 'margin:0}';
         return $css;
     }
 

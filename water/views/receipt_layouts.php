@@ -40,7 +40,7 @@ body{margin:0;background:#eef1f5;font-family:Arial,Helvetica,sans-serif}
 .bar button,.bar a{border:0;border-radius:6px;padding:8px 14px;font-weight:700;font-size:13px;cursor:pointer;text-decoration:none}
 .bar button{background:#fff;color:#111827}.bar a{background:#374151;color:#fff}
 .stage{padding:24px;overflow:auto}
-<?= WaterReceiptLayout::css($layout) ?>
+<?= WaterReceiptLayout::css($layout, false, $kind) ?>
 @media print{body{background:#fff}.bar{display:none}.stage{padding:0}.wrl-page{box-shadow:none;outline:0}.wrl-area{outline:0}}
 </style></head><body>
 <div class="bar"><button type="button" onclick="window.print()">Print the test page</button><a href="receipt_layouts.php?kind=<?= e($kind) ?>">Back to Receipt Layout Setup</a>

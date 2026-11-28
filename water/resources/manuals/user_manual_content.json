@@ -1687,7 +1687,7 @@
                         "The choice is made on Company, Security & Closing Date > Water Billing, one for the collection receipt and one for the official receipt.",
                         "Each receipt has a link to print it the other way once (\"Print on plain paper\" or \"Print on a pre-printed form\").",
                         "When a receipt has more charges than the form has lines, the last line adds the rest together.",
-                        "On the form: set the Epson LX-310 to a paper of 8.5 x 4 inches (Windows: Printers > Print server properties > Create a new form, then Printing preferences > Paper size), and print at Actual size / 100%. On plain paper: Letter, portrait.",
+                        "On the form: set the Epson LX-310 to a paper of 8.5 x 4 inches (Windows: Printers > Print server properties > Create a new form, then Printing preferences > Paper size), and print Portrait at Actual size / 100%: the form goes through the printer with its 8.5 inches across. The receipt takes the paper set on the printer; on Letter paper it prints along the top of the sheet. On plain paper: Letter, portrait.",
                         "To print without the print window, start the browser with kiosk printing (a shortcut to Chrome or Edge ending in --kiosk-printing): Print Receipt then goes straight to the default printer."
                     ]
                 }

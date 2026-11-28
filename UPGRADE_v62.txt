@@ -1,0 +1,31 @@
+G-SMaRT Integrated Cooperative System - version 62 (2026-11-28)
+=================================================================
+
+A correction of version 61: the water bill / collection receipt prints Portrait.
+
+This package holds only the files changed since version 61. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 61 must be in place first (with database/migrations/2027_05_16_water_bill_receipt_form.sql
+run).
+
+What to run on the database
+---------------------------
+Nothing. Press Ctrl+F5 once in the browser afterwards.
+
+What changed
+------------
+Print Receipt printed Landscape
+- Version 61 gave the receipt page the size of the form, 8.5 x 4 inches. A page wider than it is
+  tall is printed Landscape by the browser: on a Letter printer the sheet was turned on its side
+  and the receipt centred on it.
+- The receipt page now has no size of its own, only no margins. It prints Portrait, on the paper
+  set on the printer, at full size:
+    on the Epson LX-310 with the paper "Water bill form" (8.5 x 4 in): exactly one row of the form,
+    the COWASSCO's copy on the left and the Consumer's copy on the right;
+    on a printer with Letter paper: along the top of a portrait sheet.
+- In the print window: Layout Portrait, Paper size Water bill form (on the LX-310), Margins
+  Default, Scale 100. Still no header or footer: the page has no margins to print them in.
+- The receipt page says "Portrait" in its note; UPGRADE_v61.txt and the manuals say so too.
+- The official receipt prints as before.
