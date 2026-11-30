@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-11-28 17:10:07 (11.8 s)
+- **Run:** 2026-11-30 17:32:15 (13.3 s)
 - **Server:** http://127.0.0.1:8097
-- **Database:** coop_e2e61 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e63 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 10.11.14-MariaDB-0ubuntu0.24.04.1
-- **Result:** 602 passed, 0 failed, 602 checks
+- **Result:** 611 passed, 0 failed, 611 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261128-170956-4E2D | COL-20261128-170956-4E2D | PASS |
+| payment number = official receipt number | COL-20261130-173203-8CD9 | COL-20261130-173203-8CD9 | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261128-170956-4E2D | COL-20261128-170956-4E2D | PASS |
+| retry of the same request returns the same receipt | COL-20261130-173203-8CD9 | COL-20261130-173203-8CD9 | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -261,7 +261,7 @@
 | ...and both carry the class chosen | 0 | 0 | PASS |
 | no charge ticked: nothing is issued | 3 | 3 | PASS |
 | the charge category of the bill changed | 5 | 5 | PASS |
-| ...and its date issued | 2026-11-27 | 2026-11-27 | PASS |
+| ...and its date issued | 2026-11-29 | 2026-11-29 | PASS |
 | ...its amount follows the new category (a material at its sales price) | 1,200.00 | 1,200.00 | PASS |
 | the first invoice is voided as replaced, not deleted | replaced | replaced | PASS |
 | the corrected invoice -R1 is posted on the new date issued | yes | yes | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok 50639 B | E2E Purok 50639 B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok 00337 B | E2E Purok 00337 B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -535,7 +535,7 @@
 |---|---|---|---|
 | the cashier page has the Loan Due panel (shown once an account is chosen) | yes | yes | PASS |
 | the cashier gets the loans due of a member's water-service account | yes | yes | PASS |
-| a date that is no date is today | 2026-11-28 | 2026-11-28 | PASS |
+| a date that is no date is today | 2026-11-30 | 2026-11-30 | PASS |
 | a non-member's account: no member, no loans (the panel stays hidden) | yes | yes | PASS |
 | not signed in: refused | yes | yes | PASS |
 | Sales by Customer Detail: the Member type filter (All members, the member types, Non-members) | yes | yes | PASS |
@@ -570,7 +570,7 @@
 | ...a material's balance moves no stock | 5.00 | 5.00 | PASS |
 | ...account A, not enrolled in the plan: its recurring balance on an ended subscription | ended | ended | PASS |
 | ...account F, enrolled: on its active subscription | active | active | PASS |
-| ...account B: three monthly installments of 300.00 from the due date | [["2026-12-10","300.00"],["2027-01-10","300.00"],["2027-02-10","300.00"]] | [["2026-12-10","300.00"],["2027-01-10","300.00"],["2027-02-10","300.00"]] | PASS |
+| ...account B: three monthly installments of 300.00 from the due date | [["2026-12-12","300.00"],["2027-01-12","300.00"],["2027-02-12","300.00"]] | [["2026-12-12","300.00"],["2027-01-12","300.00"],["2027-02-12","300.00"]] | PASS |
 | the upload listed with its lines, the bill each made and what is still unpaid | yes | yes | PASS |
 | the same file read again: every balance recorded is in red (uploaded already), with the two lines of before | 8 | 8 | PASS |
 | ...naming the upload | yes | yes | PASS |
@@ -665,12 +665,12 @@
 | ...the member whose cut-off date is not a date: in red, its cell | yes | yes | PASS |
 | ...corrected in the review: no line in red | 0 | 0 | PASS |
 | the time deposit line: its principal, accrued interest, date deposited, term and rate; dated by the member's cut-off date | yes | yes | PASS |
-| ...the savings line of the row under the member with a cut-off date of its own | [null,"2026-11-16",null] | [null,"2026-11-16",null] | PASS |
+| ...the savings line of the row under the member with a cut-off date of its own | [null,"2026-11-18",null] | [null,"2026-11-18",null] | PASS |
 | ...checked again: ready | yes | yes | PASS |
 | Save: both members saved | yes | yes | PASS |
-| the balances entered on their cut-off dates: the member's, the row's own, the date corrected | [["E58-001","time_deposit","2026-11-08","20000.00"],["E58-001","share_capital","2026-11-08","1000.00"],["E58-001","share | [["E58-001","time_deposit","2026-11-08","20000.00"],["E58-001","share_capital","2026-11-08","1000.00"],["E58-001","share_capital","2026-11-16","500.00"],["E58-0 | PASS |
-| the time deposit placed Active: principal, rate, term, date deposited, maturity date, accrued interest | ["20000.00","4.5000",180,"2026-10-09","2027-04-07","active","55.25"] | ["20000.00","4.5000",180,"2026-10-09","2027-04-07","active","55.25"] | PASS |
-| ...its accrued interest booked on the cut-off date | ["2026-11-08","55.25"] | ["2026-11-08","55.25"] | PASS |
+| the balances entered on their cut-off dates: the member's, the row's own, the date corrected | [["E58-001","time_deposit","2026-11-10","20000.00"],["E58-001","share_capital","2026-11-10","1000.00"],["E58-001","share | [["E58-001","time_deposit","2026-11-10","20000.00"],["E58-001","share_capital","2026-11-10","1000.00"],["E58-001","share_capital","2026-11-18","500.00"],["E58-0 | PASS |
+| the time deposit placed Active: principal, rate, term, date deposited, maturity date, accrued interest | ["20000.00","4.5000",180,"2026-10-11","2027-04-09","active","55.25"] | ["20000.00","4.5000",180,"2026-10-11","2027-04-09","active","55.25"] | PASS |
+| ...its accrued interest booked on the cut-off date | ["2026-11-10","55.25"] | ["2026-11-10","55.25"] | PASS |
 | ...every voucher balanced | yes | yes | PASS |
 | the page of the file: Saved, with its time deposit, a link to the Time Deposit Center | yes | yes | PASS |
 | ...the time deposit line with its certificate | yes | yes | PASS |
@@ -741,6 +741,20 @@
 | ...the whole receipt on plain paper one click away | yes | yes | PASS |
 | Receipt Layout Setup: the water bill form on Paper, Arial Bold on Font, the default layout | yes | yes | PASS |
 | ...its test page: the sample on the water bill form | yes | yes | PASS |
+
+## v63 Consolidated Import: the water rate code and pipe size in the templates
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| the format names the water columns: water_account_no, or water_rate_code and water_pipe_size to open an account | yes | yes | PASS |
+| the CSV template (wide): water_rate_code and water_pipe_size right after water_account_no | ["water_account_no","water_rate_code","water_pipe_size"] | ["water_account_no","water_rate_code","water_pipe_size"] | PASS |
+| the CSV template (long): water_rate_code and water_pipe_size right after water_account_no | ["water_account_no","water_rate_code","water_pipe_size"] | ["water_account_no","water_rate_code","water_pipe_size"] | PASS |
+| ...the second example member (no water account no.) opens a water-service account: a rate code and an active pipe size of a complete tariff | yes | yes | PASS |
+| the Excel template: the two columns formatted as Text (1/2 typed in Excel stays 1/2) | [15,16] | [15,16] | PASS |
+| ...the same columns and examples as the CSV template | [["member_no","last_name","first_name","middle_name","birth_date","gender","civil_status","member_type","membership_date | [["member_no","last_name","first_name","middle_name","birth_date","gender","civil_status","member_type","membership_date","barangay","city","province","mobile", | PASS |
+| ...the Columns sheet lists every rate code on file with the words to write and its pipe sizes | yes | yes | PASS |
+| ...read back: the second member good, "A water-service account is opened for the member" with the rate code and pipe size of the template | yes | yes | PASS |
+| ...the file closed, nothing saved | cancelled | cancelled | PASS |
 
 ## 7.4c Period close
 

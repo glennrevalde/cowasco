@@ -5,14 +5,14 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 
 | Class | Files |
 |---|---:|
-| Cooperative system, unchanged | 654 |
-| Cooperative system, changed | 218 |
+| Cooperative system, unchanged | 653 |
+| Cooperative system, changed | 219 |
 | Water system, unchanged (under water/) | 24 |
 | Water system, adapted (under water/) | 214 |
-| New | 415 |
+| New | 417 |
 | Cooperative files not shipped | 1 |
 | Water files not shipped | 61 |
-| **Shipped in total** | **1525** |
+| **Shipped in total** | **1527** |
 
 ## New files
 
@@ -51,6 +51,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `UPGRADE_v60.txt`
 - `UPGRADE_v61.txt`
 - `UPGRADE_v62.txt`
+- `UPGRADE_v63.txt`
 - `app/AccountTypes.php`
 - `app/Attachments.php`
 - `app/BillAccounts.php`
@@ -340,6 +341,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `tests/coop/cases_v59.php`
 - `tests/coop/cases_v60.php`
 - `tests/coop/cases_v61.php`
+- `tests/coop/cases_v63.php`
 - `tests/coop/cases_water.php`
 - `tests/platform/provision_test.php`
 - `tests/platform/run.sh`
@@ -478,6 +480,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `app/Teller.php`
 - `app/TimeDeposits.php`
 - `app/Txn.php`
+- `app/Xlsx.php`
 - `app/helpers.php`
 - `app/registry.php`
 - `app/reports/budgets.php`

@@ -2008,6 +2008,61 @@ Checks::true('Receipt Layout Setup: the water bill form on Paper, Arial Bold on 
 $admin->get('water/views/receipt_layouts.php?kind=collection&a=test');
 Checks::true('...its test page: the sample on the water bill form', $admin->status === 200 && str_contains($admin->body, '@page{margin:0}') && substr_count($admin->body, 'data-f="account"') === 2);
 
+// ======================================================================================== v63
+Checks::section('v63 Consolidated Import: the water rate code and pipe size in the templates');
+$admin->get($ci);
+Checks::true('the format names the water columns: water_account_no, or water_rate_code and water_pipe_size to open an account', $admin->status === 200 && str_contains($admin->body, '<code>water_account_no</code>')
+    && str_contains($admin->body, '<code>water_rate_code</code> and <code>water_pipe_size</code>') && !preg_match('/(Fatal error|Warning:|Notice:|SQLSTATE)/', $admin->body));
+$t63 = [];
+foreach (['wide', 'long'] as $lay) {
+    $csv = ltrim($admin->get($ci . '&t=template&layout=' . $lay . '&format=csv')->body, "\xEF\xBB\xBF");
+    $rows = array_map(fn($l) => str_getcsv($l, ',', '"', ''), preg_split('/\r?\n/', trim($csv)));
+    $t63[$lay] = ['csv' => $csv, 'head' => $rows[0], 'rows' => array_slice($rows, 1)];
+    $i = array_search('water_account_no', $rows[0], true);
+    Checks::eq("the CSV template ($lay): water_rate_code and water_pipe_size right after water_account_no", ['water_account_no', 'water_rate_code', 'water_pipe_size'], array_slice($rows[0], (int)$i, 3));
+}
+$h63 = array_flip($t63['long']['head']);
+$r63 = array_values(array_filter($t63['long']['rows'], fn($r) => ($r[$h63['last_name']] ?? '') === 'Reyes'))[0] ?? [];
+$rc63 = (string)($r63[$h63['water_rate_code']] ?? '');
+$ps63 = (string)($r63[$h63['water_pipe_size']] ?? '');
+$rcId63 = $q('SELECT rc_id FROM rate_code WHERE LOWER(rc_code) = LOWER(:c) OR LOWER(rc_name) = LOWER(:c2) OR LOWER(CONCAT(rc_code, \' \', rc_name)) = LOWER(:c3)', ['c' => $rc63, 'c2' => $rc63, 'c3' => $rc63]);
+$psId63 = $q('SELECT pipe_size_id FROM water_pipe_sizes WHERE is_active = 1 AND (LOWER(size_code) = LOWER(:c) OR LOWER(size_label) = LOWER(:c2))', ['c' => $ps63, 'c2' => $ps63]);
+Checks::true('...the second example member (no water account no.) opens a water-service account: a rate code and an active pipe size of a complete tariff', ($r63[$h63['water_account_no']] ?? 'x') === ''
+    && $rcId63 && $psId63 && (int)$q('SELECT COUNT(*) FROM water_meter_members WHERE rc_id = :r AND pipe_size_id = :p', ['r' => $rcId63, 'p' => $psId63]) > 0, "$rc63 / $ps63");
+$x63 = sys_get_temp_dir() . '/e2e_v63_' . bin2hex(random_bytes(4)) . '.xlsx';
+file_put_contents($x63, $admin->get($ci . '&t=template&layout=long&format=xlsx')->body);
+$z63 = new ZipArchive();
+$z63ok = $z63->open($x63) === true;
+$s63 = $z63ok ? (string)$z63->getFromName('xl/worksheets/sheet1.xml') : '';
+$c63 = $z63ok ? (string)$z63->getFromName('xl/worksheets/sheet2.xml') : '';
+if ($z63ok) {
+    $z63->close();
+}
+preg_match_all('/<col min="(\d+)"[^>]* style="4"\/>/', $s63, $st63);
+Checks::eq('the Excel template: the two columns formatted as Text (1/2 typed in Excel stays 1/2)', [$h63['water_rate_code'] + 1, $h63['water_pipe_size'] + 1], array_map('intval', $st63[1]));
+Checks::eq('...the same columns and examples as the CSV template', array_merge([$t63['long']['head']], $t63['long']['rows']),
+    array_map(fn($r) => array_pad(array_map('strval', $r), count($t63['long']['head']), ''), XlsxReader::rows($x63)));
+Checks::true('...the Columns sheet lists every rate code on file with the words to write and its pipe sizes', str_contains($c63, 'Write in water_rate_code')
+    && !array_filter(DB::column('SELECT rc_name FROM rate_code'), fn($n) => !str_contains($c63, htmlspecialchars((string)$n, ENT_QUOTES | ENT_XML1))) && str_contains($c63, htmlspecialchars($ps63, ENT_QUOTES | ENT_XML1)));
+@unlink($x63);
+// the template sent back as it is: the second member opens its account
+$ciPost($admin, ['a' => 'create', 'file_name' => 'consolidated_import_rows_under_the_member.csv', 'bytes' => (string)strlen($t63['long']['csv'])]);
+$c63id = (int)($admin->json['id'] ?? 0);
+$ciPost($admin, ['a' => 'chunk', 'id' => (string)$c63id, 'index' => '0'], $t63['long']['csv']);
+$ciPost($admin, ['a' => 'parse', 'id' => (string)$c63id]);
+for ($i = 0; $i < 50; $i++) {
+    $ciPost($admin, ['a' => 'check', 'id' => (string)$c63id]);
+    if (!empty($admin->json['done']) || $admin->status !== 200) {
+        break;
+    }
+}
+$admin->get($ci . '&a=lines&id=' . $c63id . '&kind=member');
+$m63 = array_values(array_filter((array)($admin->json['lines'] ?? []), fn($l) => ($l['values']['last_name'] ?? '') === 'Reyes'))[0] ?? [];
+Checks::true('...read back: the second member good, "A water-service account is opened for the member" with the rate code and pipe size of the template', $m63 && !($m63['errors'] ?? ['x'])
+    && ($m63['values']['water_rate_code'] ?? '') === $rc63 && ($m63['values']['water_pipe_size'] ?? '') === $ps63 && str_contains(implode(' ', $m63['notes'] ?? []), 'A water-service account is opened for the member'), json_encode($m63));
+$admin->post($ci . '&id=' . $c63id, ['_csrf' => $admin->csrf(), 'action' => 'cancel', 'id' => (string)$c63id]);
+Checks::eq('...the file closed, nothing saved', 'cancelled', (string)$q('SELECT status FROM coop_import_batches WHERE id = :i', ['i' => $c63id]));
+
 // ======================================================================================== period close
 Checks::section('7.4c Period close');
 $admin->post('water/process/editBillPeriod.php', ['csrf_token' => $admin->csrf(), 'period_id' => $pid, 'action' => 'close', 'status' => 'closed']);

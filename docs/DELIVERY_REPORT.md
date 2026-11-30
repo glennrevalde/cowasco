@@ -605,3 +605,19 @@ water bill page now has no size of its own, only no margins: it prints Portrait 
 full size (one row of the form on the Epson LX-310's "Water bill form" of 8.5 x 4 in; along the top of a portrait
 sheet on Letter paper), still with no header or footer. No database change. See `UPGRADE_v62.txt` and row 8 of
 `docs/ADDITIONAL_MODULE_V25_CHECKLIST.md`.
+
+## 39. Version 63: the water rate code and pipe size in the Consolidated Import templates
+
+Asked: the Excel file of Members & Others > Consolidated Import is to include `water_rate_code` and `water_pipe_size`
+(the user's request named the second `water_pip_size`; the column the import reads is `water_pipe_size`). The import
+read both columns since version 56 (a water-service account opened for the member), but the templates did not show
+them: the example member has a water account no., and an account on file and an account to open do not go on one
+line. Both templates (Excel and CSV, both layouts) now have the two columns right after `water_account_no`; the second
+example member opens a water-service account with the rate code and pipe size most water accounts have among those of
+a complete tariff, written as the import reads them back (the rate code by its name when two share a code, the pipe
+size by its name, which Excel does not make a date of). The Excel template formats the two columns as Text and lists,
+on its Columns sheet, every rate code with what to write and its pipe sizes of a complete tariff. The template sent
+back as it is checks with no line in red and, saved, opens the second member's account. The reading, checking and
+saving of a file are unchanged (the rate code and pipe size lookups were moved into two methods the template shares).
+No database change. See `UPGRADE_v63.txt`.
+

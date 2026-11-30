@@ -1,0 +1,40 @@
+G-SMaRT Integrated Cooperative System - version 63 (2026-11-30)
+=================================================================
+
+The Consolidated Import templates have the water rate code and the pipe size.
+
+This package holds only the files changed or added since version 62. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 62 must be in place first.
+
+What to run on the database
+---------------------------
+Nothing. Press Ctrl+F5 once in the browser afterwards.
+
+What changed
+------------
+Members & Others > Consolidated Import (index.php?p=coop.consolidated_import), the templates
+- The Excel and CSV templates of both layouts ("One row per member" and "Rows under the member")
+  have the columns water_rate_code and water_pipe_size, right after water_account_no. The
+  import read these columns before (they open a water-service account for the member), but the
+  templates did not show them.
+- The examples: the first member is given by the account no. of a water-service account on file
+  (its rate code and pipe size blank: an account on file and an account to open do not go on one
+  line); the second member (Reyes) opens a water-service account with a rate code and pipe size
+  of a complete tariff on Water Meter Rates, the pair most of your water accounts have. With no
+  complete tariff the two columns are still there, blank.
+- The rate code is written by its code, or by its name when two rate codes share the code (as A
+  and B do on the sample database). The pipe size is written by its name (1/2 inch): Excel turns a
+  code such as 1/2 or 3/4 into a date when a CSV file is opened in it.
+- The Excel template:
+    its water_rate_code and water_pipe_size columns are formatted as Text, so a pipe size typed
+    there as 1/2 or 3/4 stays as typed;
+    the Columns sheet lists, under the columns, every rate code on file with the words to write
+    in water_rate_code and the pipe sizes it can be opened with (those of a complete tariff), or
+    says its tariff is to be completed first.
+- The template sent back as it is checks with no line in red; saved, the second member's
+  water-service account is opened with that rate code and pipe size.
+- The card "The format" on the page names the three water columns. How a file is read, checked and
+  saved is unchanged, and so are the other columns.

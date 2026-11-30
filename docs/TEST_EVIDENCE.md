@@ -15,6 +15,18 @@ the supplied databases), the row says so.
 | Data | the supplied former water database (Marigondon NHS and STEC-STHS Multipurpose Cooperative: 6,888 water accounts, 361 legacy members, 7,872 savings transactions) and the supplied cooperative sample database (`database/accounting_system.sql`) |
 | Date | 14 October 2026 |
 
+## Version 63 (30 November 2026): the water rate code and pipe size in the Consolidated Import templates
+
+Run on PHP 8.3.6, on MariaDB 10.11.14 and on MySQL 8.0.46. See `UPGRADE_v63.txt`.
+
+| Suite | Command | Result | File |
+|---|---|---|---|
+| Cooperative module, MariaDB and MySQL 8 (bcmath, pure PHP) | `DB_NAME=coop_t63 php tests/coop/run.php` (and `--pure-php`, and on MySQL 8) | **209 passed, 0 failed**, 3,263 checks on each; new (`tests/coop/cases_v63.php`, 4 tests, 53 checks): both layouts have `water_rate_code` and `water_pipe_size` right after `water_account_no`, the cut-off date still last; one example row opens an account, the second member's, with no water account no.; its rate code names one rate code (the two rate codes A by their names), its pipe size an active pipe size written by its name, of a complete tariff, the pair most active water accounts have; every rate code listed with words that name it alone and pipe sizes of a complete tariff; the Excel template: only the two columns styled, as Text (number format @), their cells text, read back as written, the Columns sheet pointing to the list and listing every rate code under the columns; a report export as before (no Text column, numbers numbers); the Excel template imported as it is: the two columns recognised, no line in red, ready, both members saved, the second member's water-service account opened, active, with that rate code and pipe size; with no tariff (in a rolled-back transaction) the columns still there, blank, each rate code "None: complete its tariff" | `tests/coop/RESULTS*.md` |
+| Water end to end over HTTP, MariaDB and MySQL 8 | `bash tests/water/run_e2e.sh mnssmc_test coop_e2e63 8097` (and on MySQL 8) | **611 passed, 0 failed** on both; new section v63 (9 checks): the card The format names the three water columns; the CSV templates of both layouts with the two columns after `water_account_no`; the second example member opens an account of a complete tariff; the Excel template with the two columns as Text, the same columns and examples as the CSV, the Columns sheet listing every rate code; the long CSV template sent back through the page: the second member good, "A water-service account is opened"; the file closed, nothing saved | `tests/water/RESULTS_E2E*.md` |
+| A new company | `bash tests/platform/run.sh` | **46 passed, 0 failed** | — |
+| In a spreadsheet | the long Excel template downloaded from the page (sample database), opened in LibreOffice Calc; 3/4 typed into a new row of `water_pipe_size` and of an ordinary column, saved, read by the import | `water_pipe_size`: text "3/4", read back "3/4"; the ordinary column: the date 03/04/26, read back 2026-03-04 (what the Text format prevents); the Columns sheet: the four rate codes of the sample database by their names (A and B are each two rate codes), with 1/2 inch, or 1/2 inch, 3/4 inch, 1 inch, 1-1/2 inches | — |
+| In the browser | the sample database, 1366 and 390 px | the card The format names `water_account_no`, `water_rate_code` and `water_pipe_size`; the Excel template downloads; on a phone no page wider than the screen; no console error | — |
+
 ## Version 62 (28 November 2026): the water bill receipt prints Portrait
 
 Run on PHP 8.3.6, on MariaDB 10.11.14 and on MySQL 8.0.46. See `UPGRADE_v62.txt`.

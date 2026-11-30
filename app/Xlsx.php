@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class Xlsx
 {
-    /** @var array<int,array{name:string,rows:array,bold:array,money:array}> */
+    /** @var array<int,array{name:string,rows:array,bold:array,money:array,text:array}> */
     private array $sheets = [];
 
     public static function available(): bool
@@ -19,11 +19,12 @@ final class Xlsx
     /**
      * Adds a sheet. $rows: list of rows (each a list of cells: string, int, float or null).
      * $bold: row indexes printed bold (headings, totals). $money: column indexes shown with two decimals.
+     * $text: column indexes formatted as Text, so what is typed in them later stays as typed (1/2 is not made a date).
      */
-    public function sheet(string $name, array $rows, array $bold = [], array $money = []): self
+    public function sheet(string $name, array $rows, array $bold = [], array $money = [], array $text = []): self
     {
         $name = trim(preg_replace('/[\[\]\*\?\/\\\\:]/', ' ', $name)) ?: 'Sheet' . (count($this->sheets) + 1);
-        $this->sheets[] = ['name' => mb_substr($name, 0, 31), 'rows' => $rows, 'bold' => array_flip($bold), 'money' => array_flip($money)];
+        $this->sheets[] = ['name' => mb_substr($name, 0, 31), 'rows' => $rows, 'bold' => array_flip($bold), 'money' => array_flip($money), 'text' => array_flip($text)];
         return $this;
     }
 
@@ -78,15 +79,16 @@ final class Xlsx
         $rels .= '<Relationship Id="rId' . ($n + 1) . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
         $zip->addFromString('xl/workbook.xml', $wb . '</sheets></workbook>');
         $zip->addFromString('xl/_rels/workbook.xml.rels', $rels);
-        // styles: 0 normal, 1 bold, 2 money, 3 bold money
+        // styles: 0 normal, 1 bold, 2 money, 3 bold money, 4 text (number format @), 5 bold text
         $zip->addFromString('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             . '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00;[Red]-#,##0.00"/></numFmts>'
             . '<fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts>'
             . '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
             . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            . '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
-            . '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs>'
+            . '<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+            . '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>'
+            . '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs>'
             . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
         $zip->close();
     }
@@ -104,24 +106,30 @@ final class Xlsx
                 }
                 $ref = self::col($c) . ($r + 1);
                 $money = isset($s['money'][$c]);
-                $num = is_int($v) || is_float($v) || ($money && is_string($v) && is_numeric($v));
+                $text = isset($s['text'][$c]);
+                $num = !$text && (is_int($v) || is_float($v) || ($money && is_string($v) && is_numeric($v)));
                 $len = mb_strlen($num ? number_format((float)$v, 2) : (string)$v);
                 $widths[$c] = max($widths[$c] ?? 8, min(60, $len + 2));
                 if ($num) {
                     $style = $money ? ($bold ? 3 : 2) : ($bold ? 1 : 0);
                     $data .= '<c r="' . $ref . '"' . ($style ? ' s="' . $style . '"' : '') . '><v>' . (0 + $v) . '</v></c>';
                 } else {
-                    $data .= '<c r="' . $ref . '" t="inlineStr"' . ($bold ? ' s="1"' : '') . '><is><t xml:space="preserve">' . self::x((string)$v) . '</t></is></c>';
+                    $style = $text ? ($bold ? 5 : 4) : ($bold ? 1 : 0);
+                    $data .= '<c r="' . $ref . '" t="inlineStr"' . ($style ? ' s="' . $style . '"' : '') . '><is><t xml:space="preserve">' . self::x((string)$v) . '</t></is></c>';
                 }
             }
             $data .= '</row>';
+        }
+        // a text column has its format on the whole column, so a cell typed in it later is text too
+        foreach (array_keys($s['text']) as $c) {
+            $widths[$c] ??= 8;
         }
         $cols = '';
         if ($widths) {
             ksort($widths);
             $cols = '<cols>';
             foreach ($widths as $c => $w) {
-                $cols .= '<col min="' . ($c + 1) . '" max="' . ($c + 1) . '" width="' . $w . '" customWidth="1"/>';
+                $cols .= '<col min="' . ($c + 1) . '" max="' . ($c + 1) . '" width="' . $w . '" customWidth="1"' . (isset($s['text'][$c]) ? ' style="4"' : '') . '/>';
             }
             $cols .= '</cols>';
         }

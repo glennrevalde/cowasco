@@ -131,7 +131,7 @@ final class ConsolidatedImport
         $f += [
             'water_account_no' => ['section' => 'water', 'label' => 'Water account no.', 'size' => 'sm', 'hint' => 'The member\'s water-service account (Water Service Accounts): the member becomes the same person as its holder, and the member\'s bill balances go to it.'],
             'water_rate_code' => ['section' => 'water', 'label' => 'Water rate code', 'type' => 'select', 'options' => $rateCodes, 'size' => 'md', 'more' => true, 'hint' => 'To open a water-service account for the member: the rate code / classification (Rate Codes), with the pipe size.'],
-            'water_pipe_size' => ['section' => 'water', 'label' => 'Water pipe size', 'type' => 'select', 'options' => $pipes, 'size' => 'sm', 'more' => true, 'hint' => 'The pipe size of the water-service account to open (1/2, 3/4 ...).'],
+            'water_pipe_size' => ['section' => 'water', 'label' => 'Water pipe size', 'type' => 'select', 'options' => $pipes, 'size' => 'sm', 'more' => true, 'hint' => 'The pipe size of the water-service account to open: its name (1/2 inch, 3/4 inch ...) or its code (1/2, 3/4 ...).'],
             'water_zone' => ['section' => 'water', 'label' => 'Water zone', 'type' => 'num', 'size' => 'xs', 'more' => true, 'hint' => 'The zone of the account to open (a number).'],
             'water_sequence' => ['section' => 'water', 'label' => 'Meter sequence', 'size' => 'sm', 'more' => true, 'hint' => 'The reading sequence of the account to open.'],
             'water_connection_date' => ['section' => 'water', 'label' => 'Connection date', 'type' => 'date', 'size' => 'sm', 'more' => true, 'hint' => 'The connection date of the account to open. Blank: today.'],
@@ -1643,8 +1643,7 @@ final class ConsolidatedImport
             $err($mid, 'Enter the water rate code of the account to open.', ['water_rate_code']);
             $ok = false;
         } else {
-            $hits = DB::all('SELECT rc_id, rc_code, rc_name FROM rate_code WHERE rc_id = :id OR LOWER(rc_code) = LOWER(:c) OR LOWER(rc_name) = LOWER(:c2) OR LOWER(CONCAT(rc_code, \' \', rc_name)) = LOWER(:c3)',
-                ['id' => ctype_digit($rcRaw) ? (int)$rcRaw : -1, 'c' => $rcRaw, 'c2' => $rcRaw, 'c3' => $rcRaw]);
+            $hits = self::rateCodeHits($rcRaw);
             if (count($hits) === 1) {
                 $rc = $hits[0];
             } elseif ($hits) {
@@ -1660,8 +1659,7 @@ final class ConsolidatedImport
             $err($mid, 'Enter the pipe size of the water-service account to open.', ['water_pipe_size']);
             $ok = false;
         } else {
-            $pipe = DB::row('SELECT * FROM water_pipe_sizes WHERE LOWER(size_code) = LOWER(:c) OR LOWER(size_label) = LOWER(:c2) OR pipe_size_id = :id ORDER BY pipe_size_id LIMIT 1',
-                ['c' => $pipeRaw, 'c2' => $pipeRaw, 'id' => ctype_digit($pipeRaw) ? (int)$pipeRaw : -1]);
+            $pipe = self::pipeSizeOf($pipeRaw);
             if (!$pipe || (int)$pipe['is_active'] !== 1) {
                 $err($mid, 'No active pipe size "' . $pipeRaw . '" (Water Meter Rates).', ['water_pipe_size']);
                 $ok = false;
@@ -1694,6 +1692,116 @@ final class ConsolidatedImport
         }
         return $ok ? ['rc_id' => (int)$rc['rc_id'], 'pipe_size_id' => (int)$pipe['pipe_size_id'], 'zone' => $zone !== '' ? (int)$zone : null, 'sequence' => $seq !== '' ? $seq : null,
             'connection_date' => $conn, 'label' => 'rate code ' . trim($rc['rc_code'] . ' ' . $rc['rc_name']) . ', pipe ' . $pipe['size_label']] : null;
+    }
+
+    /** The rate codes a water_rate_code cell names: by its id, code, name, or code and name */
+    private static function rateCodeHits(string $raw): array
+    {
+        return DB::all('SELECT rc_id, rc_code, rc_name FROM rate_code WHERE rc_id = :id OR LOWER(rc_code) = LOWER(:c) OR LOWER(rc_name) = LOWER(:c2) OR LOWER(CONCAT(rc_code, \' \', rc_name)) = LOWER(:c3)',
+            ['id' => ctype_digit($raw) ? (int)$raw : -1, 'c' => $raw, 'c2' => $raw, 'c3' => $raw]);
+    }
+
+    /** The pipe size a water_pipe_size cell names: by its code, name or id */
+    private static function pipeSizeOf(string $raw): ?array
+    {
+        return DB::row('SELECT * FROM water_pipe_sizes WHERE LOWER(size_code) = LOWER(:c) OR LOWER(size_label) = LOWER(:c2) OR pipe_size_id = :id ORDER BY pipe_size_id LIMIT 1',
+            ['c' => $raw, 'c2' => $raw, 'id' => ctype_digit($raw) ? (int)$raw : -1]);
+    }
+
+    /**
+     * What the water_rate_code and water_pipe_size columns of a file can hold, for the templates: every rate code on
+     * file with the words that name it alone ('write', null when none does), and its active pipe sizes that have a
+     * complete tariff on Water Meter Rates (pipe_size_id => the words that name the size). A pipe size is written by
+     * its name (1/2 inch) when that names it: Excel turns a code such as 1/2 or 3/4 into a date. Empty without the
+     * water module.
+     */
+    public static function waterChoices(): array
+    {
+        return self::memo('water_choices', function () {
+            if (!MemberDefaults::waterReady()) {
+                return [];
+            }
+            self::loadWater();
+            try {
+                $codes = DB::all('SELECT rc_id, rc_code, rc_name FROM rate_code ORDER BY rc_code, rc_name, rc_id');
+                $pipes = DB::all('SELECT pipe_size_id, size_code, size_label FROM water_pipe_sizes WHERE is_active = 1 ORDER BY pipe_size_id');
+            } catch (Throwable $e) {
+                return [];
+            }
+            // the words that name a pipe size alone, as the import reads them back
+            $pipeWrite = [];
+            foreach ($pipes as $p) {
+                foreach ([(string)$p['size_label'], (string)$p['size_code'], (string)$p['pipe_size_id']] as $w) {
+                    $w = trim($w);
+                    $hit = $w !== '' ? self::pipeSizeOf($w) : null;
+                    if ($hit && (int)$hit['pipe_size_id'] === (int)$p['pipe_size_id']) {
+                        $pipeWrite[(int)$p['pipe_size_id']] = $w;
+                        break;
+                    }
+                }
+            }
+            $pdo = DB::pdo();
+            $out = [];
+            foreach ($codes as $r) {
+                $id = (int)$r['rc_id'];
+                $write = null;
+                foreach ([(string)$r['rc_code'], (string)$r['rc_name'], trim($r['rc_code'] . ' ' . $r['rc_name']), (string)$id] as $w) {
+                    $w = trim($w);
+                    $hits = $w !== '' ? self::rateCodeHits($w) : [];
+                    if (count($hits) === 1 && (int)$hits[0]['rc_id'] === $id) {
+                        $write = $w;
+                        break;
+                    }
+                }
+                $ok = [];
+                foreach ($pipes as $p) {
+                    $pid = (int)$p['pipe_size_id'];
+                    if (!isset($pipeWrite[$pid])) {
+                        continue;
+                    }
+                    try {
+                        // the same check as a line that opens an account (waterOpenFields)
+                        water_rate_validate_tiers(water_rate_get_rates_for_configuration($pdo, $id, $pid), true, false);
+                        $ok[$pid] = $pipeWrite[$pid];
+                    } catch (Throwable $e) {
+                    }
+                }
+                $out[] = ['rc_id' => $id, 'name' => trim($r['rc_code'] . ' ' . $r['rc_name']), 'write' => $write, 'pipes' => $ok];
+            }
+            return $out;
+        });
+    }
+
+    /**
+     * The water-service account the example member opens: the rate code and pipe size most active water accounts have,
+     * among those with a complete tariff (else the first such pair), written as the import reads them back. Both blank
+     * when there is none.
+     */
+    public static function sampleWater(): array
+    {
+        $choices = self::waterChoices();
+        $byId = [];
+        foreach ($choices as $c) {
+            if ($c['write'] !== null && $c['pipes']) {
+                $byId[$c['rc_id']] = $c;
+            }
+        }
+        if (!$byId) {
+            return ['water_rate_code' => '', 'water_pipe_size' => ''];
+        }
+        try {
+            $used = DB::all("SELECT rc_id, pipe_size_id FROM water_accounts WHERE status = 'A' AND rc_id IS NOT NULL GROUP BY rc_id, pipe_size_id ORDER BY COUNT(*) DESC, rc_id, pipe_size_id");
+        } catch (Throwable $e) {
+            $used = [];
+        }
+        foreach ($used as $u) {
+            $c = $byId[(int)$u['rc_id']] ?? null;
+            if ($c && isset($c['pipes'][(int)$u['pipe_size_id']])) {
+                return ['water_rate_code' => $c['write'], 'water_pipe_size' => $c['pipes'][(int)$u['pipe_size_id']]];
+            }
+        }
+        $c = reset($byId);
+        return ['water_rate_code' => $c['write'], 'water_pipe_size' => reset($c['pipes'])];
     }
 
     /**
@@ -2400,9 +2508,12 @@ final class ConsolidatedImport
         $fee = $codes[1] ?? 'CONNECTION FEE';
         $m1 = ['member_no' => '100301', 'last_name' => $waterName['lastname'] ?? 'Dela Cruz', 'first_name' => $waterName['firstname'] ?? 'Juan', 'middle_name' => 'Santos',
             'birth_date' => '1985-04-12', 'gender' => 'M', 'civil_status' => 'married', 'member_type' => $type, 'membership_date' => '2015-06-01', 'barangay' => 'Poblacion',
-            'city' => 'San Isidro', 'province' => 'Nueva Ecija', 'mobile' => '09171234567', 'water_account_no' => $water];
+            'city' => 'San Isidro', 'province' => 'Nueva Ecija', 'mobile' => '09171234567', 'water_account_no' => $water,
+            // an account on file is given by its account no. alone: the rate code and pipe size open a new one
+            'water_rate_code' => '', 'water_pipe_size' => ''];
+        // the second member opens a water-service account: a rate code and pipe size of a complete tariff
         $m2 = ['member_no' => '100302', 'last_name' => 'Reyes', 'first_name' => 'Maria Luisa', 'middle_name' => '-', 'birth_date' => '03/28/1990', 'gender' => 'F', 'civil_status' => 'single',
-            'member_type' => $type, 'membership_date' => '01/15/2019', 'barangay' => 'San Roque', 'city' => 'Cabanatuan City', 'province' => 'Nueva Ecija'];
+            'member_type' => $type, 'membership_date' => '01/15/2019', 'barangay' => 'San Roque', 'city' => 'Cabanatuan City', 'province' => 'Nueva Ecija'] + self::sampleWater();
         $sav1 = ['savings_code' => $prod[0] ?? '01', 'savings_balance' => '12500.00'];
         $sav2 = ['savings_code' => $sc[0] ?? '03', 'savings_balance' => '5000.00'];
         $ln = ['loan_name' => $loan[0] ?? 'RL', 'loan_principal' => '50000.00', 'loan_term' => '12 months', 'loan_mode' => 'Monthly', 'loan_amort_type' => 'Diminishing, equal amortization',
@@ -2428,8 +2539,8 @@ final class ConsolidatedImport
         ];
     }
 
-    /** The template of a layout as CSV or Excel: the columns of the examples, and (Excel) a sheet that explains every column */
-    public static function template(string $layout, string $format): never
+    /** The columns and the example rows of a template: [the column names, the rows of cells] */
+    public static function templateRows(string $layout): array
     {
         $rows = self::samples($layout);
         $head = [];
@@ -2441,15 +2552,45 @@ final class ConsolidatedImport
         // the cut-off date in the last column, where a file usually has it
         unset($head['cut_off_date']);
         $head = array_merge(array_keys($head), ['cut_off_date']);
-        $data = array_map(fn($r) => array_map(fn($k) => (string)($r[$k] ?? ''), $head), $rows);
+        return [$head, array_map(fn($r) => array_map(fn($k) => (string)($r[$k] ?? ''), $head), $rows)];
+    }
+
+    /**
+     * The Excel template of a layout: the Import sheet with the columns of the examples (the water rate code and pipe
+     * size typed as text), and the Columns sheet that explains every column and lists the rate codes and pipe sizes
+     */
+    public static function templateWorkbook(string $layout): Xlsx
+    {
+        [$head, $data] = self::templateRows($layout);
+        $choices = self::waterChoices();
+        $help = [['Column', 'Part', 'What it holds', 'Needed']];
+        foreach (self::fields() as $k => $c) {
+            $more = $choices && in_array($k, ['water_rate_code', 'water_pipe_size'], true) ? ' The rate codes and pipe sizes on file are listed under the columns.' : '';
+            $help[] = [$k . ($c['rep'] ? ' (2nd: ' . self::secondName($k) . ')' : ''), self::SECTIONS[$c['section']], $c['label'] . (!empty($c['hint']) ? ': ' . $c['hint'] : '') . $more, $c['req'] ? 'Yes, for that part' : ''];
+        }
+        $bold = [0];
+        if ($choices) {
+            // what water_rate_code and water_pipe_size can hold: each rate code with the pipe sizes of a complete tariff
+            $help[] = [];
+            $bold[] = count($help);
+            $help[] = ['Rate code on file', 'Write in water_rate_code', 'Write in water_pipe_size (the pipe sizes of a complete tariff on Water Meter Rates)', ''];
+            foreach ($choices as $c) {
+                $help[] = [$c['name'], $c['write'] ?? 'Its code and name are another rate code\'s too: rename it on Rate Codes', $c['pipes'] ? implode(', ', $c['pipes']) : 'None: complete its tariff on Water Meter Rates first', ''];
+            }
+        }
+        // the rate code and pipe size typed as text: Excel would turn a pipe size such as 1/2 or 3/4 into a date
+        $text = array_keys(array_intersect($head, ['water_rate_code', 'water_pipe_size']));
+        return (new Xlsx())->sheet('Import', array_merge([$head], $data), [0], [], $text)->sheet('Columns', $help, $bold);
+    }
+
+    /** The template of a layout as CSV or Excel: the columns of the examples, and (Excel) a sheet that explains every column */
+    public static function template(string $layout, string $format): never
+    {
         $name = 'consolidated_import_' . ($layout === 'wide' ? 'one_row_per_member' : 'rows_under_the_member');
         if ($format === 'xlsx' && Xlsx::available()) {
-            $help = [['Column', 'Part', 'What it holds', 'Needed']];
-            foreach (self::fields() as $k => $c) {
-                $help[] = [$k . ($c['rep'] ? ' (2nd: ' . self::secondName($k) . ')' : ''), self::SECTIONS[$c['section']], $c['label'] . (!empty($c['hint']) ? ': ' . $c['hint'] : ''), $c['req'] ? 'Yes, for that part' : ''];
-            }
-            (new Xlsx())->sheet('Import', array_merge([$head], $data), [0])->sheet('Columns', $help, [0])->download($name . '.xlsx');
+            self::templateWorkbook($layout)->download($name . '.xlsx');
         }
+        [$head, $data] = self::templateRows($layout);
         csv_download($name . '.csv', $head, $data);
     }
 
