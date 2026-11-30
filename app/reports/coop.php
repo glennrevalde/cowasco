@@ -112,19 +112,251 @@ Report::define('coop_members', [
         $rows = [];
         // contact details and age are confidential: shown to users with the coop_view_confidential permission
         $conf = !Party::ready() || Party::canSeeConfidential();
+        // the water bills still owed by the members with a water connection (version 64): the open bills of every
+        // water-service account of the member, every bill code; blank for a member without a water-service account
+        $water = MemberBalances::waterBalancesOfMembers();
+        $waterNos = $water ? MemberBalances::waterAccountNosOfMembers() : [];
         foreach (DB::all($sql . ' ORDER BY m.full_name LIMIT 20000', $p) as $m) {
+            $mid = (int)$m['id'];
+            $links = ['name' => Report::link('coop.member', ['id' => $m['id']])];
+            if (isset($water[$mid])) {
+                $links['water'] = Report::link('coop.member', ['id' => $m['id'], 'drill' => 'water']);
+            }
             $rows[] = ['no' => $m['member_no'], 'name' => $m['full_name'], 'type' => $m['type_name'], 'status' => Coop::MEMBER_STATUSES[$m['status']] ?? $m['status'], 'since' => $m['membership_date'],
                 'gender' => $m['gender'], 'age' => $conf ? Members::age($m['birth_date']) : null, 'mobile' => $conf || !$m['mobile'] ? $m['mobile'] : Party::mask((string)$m['mobile']),
                 'address' => $conf ? Members::address($m) : '', 'branch' => $m['branch_name'],
                 'subscribed' => Dec::fix($m['subscribed_capital']), 'paid_up' => Dec::fix($m['paid_up']), 'deposits' => Dec::fix($m['deposits']), 'loans' => Dec::fix($m['loans']),
-                '_links' => ['name' => Report::link('coop.member', ['id' => $m['id']])]];
+                'water_accounts' => $waterNos[$mid] ?? '', 'water' => isset($water[$mid]) ? Dec::fix($water[$mid]) : '',
+                '_links' => $links];
         }
-        return ['columns' => [['key' => 'no', 'label' => 'Member no.'], ['key' => 'name', 'label' => 'Name'], ['key' => 'type', 'label' => 'Type'], ['key' => 'status', 'label' => 'Status'],
+        $cols = [['key' => 'no', 'label' => 'Member no.'], ['key' => 'name', 'label' => 'Name'], ['key' => 'type', 'label' => 'Type'], ['key' => 'status', 'label' => 'Status'],
             ['key' => 'since', 'label' => 'Member since', 'type' => 'date'], ['key' => 'gender', 'label' => 'Sex', 'optional' => true], ['key' => 'age', 'label' => 'Age', 'type' => 'int', 'optional' => true],
             ['key' => 'mobile', 'label' => 'Mobile'], ['key' => 'address', 'label' => 'Address', 'optional' => true], ['key' => 'branch', 'label' => 'Branch'],
             ['key' => 'subscribed', 'label' => 'Subscribed capital', 'type' => 'money'], ['key' => 'paid_up', 'label' => 'Paid-up capital', 'type' => 'money'],
-            ['key' => 'deposits', 'label' => 'Savings and deposits', 'type' => 'money'], ['key' => 'loans', 'label' => 'Loans outstanding', 'type' => 'money']],
-            'rows' => $rows, 'totals' => crpt_totals($rows, ['subscribed', 'paid_up', 'deposits', 'loans'], 'no')];
+            ['key' => 'deposits', 'label' => 'Savings and deposits', 'type' => 'money'], ['key' => 'loans', 'label' => 'Loans outstanding', 'type' => 'money']];
+        $totals = ['subscribed', 'paid_up', 'deposits', 'loans'];
+        if (MemberBalances::waterReady()) {
+            $cols[] = ['key' => 'water_accounts', 'label' => 'Water-service account', 'optional' => true];
+            $cols[] = ['key' => 'water', 'label' => 'Water bills', 'type' => 'money'];
+            $totals[] = 'water';
+        }
+        return ['columns' => $cols, 'rows' => $rows, 'totals' => crpt_totals($rows, $totals, 'no'),
+            'notes' => MemberBalances::waterReady() ? 'Water bills: what the members with a water connection still owe on the bills of their water-service accounts, every bill code (blank: no water-service account).' : ''];
+    },
+]);
+
+/**
+ * Member Master List per Detailed Account (version 64, workbook v26): one line per member, with what the member has
+ * and owes account by account. Paid-up capital, savings deposits and time deposits per product (the accounts that are
+ * not closed), loans receivable per product (the principal of the loans current, past due or restructured), water
+ * bills per bill code (the open bills of the member's water-service accounts) and the other receivables kept with a
+ * subsidiary ledger (Chart of Accounts "With SL": the member's balance in the general ledger; the loan and water
+ * receivables are in their own columns). A column is there when a member of the list has an amount in it. The same
+ * filters as the Member Master List; the amounts open the member's balance by transaction.
+ */
+function crpt_member_accounts_ar(): array
+{
+    // the receivables of the loans and of the water bills have their own columns
+    $skip = array_map('intval', DB::column('SELECT DISTINCT receivable_account_id FROM loan_products WHERE receivable_account_id IS NOT NULL'));
+    foreach (['loans_receivable', 'loans_past_due', 'loans_restructured', 'loan_loss_allowance', 'loan_interest_receivable'] as $k) {
+        try {
+            $skip[] = Accts::get($k);
+        } catch (Throwable $e) {
+        }
+    }
+    if (MemberBalances::waterReady()) {
+        try {
+            $skip = array_merge($skip, array_map('intval', DB::column('SELECT DISTINCT ar_account FROM bill_codes WHERE ar_account IS NOT NULL')));
+            $wa = WaterPosting::defaultAccount('water_ar');
+            if ($wa) {
+                $skip[] = $wa;
+            }
+        } catch (Throwable $e) {
+        }
+    }
+    try {
+        $accts = DB::all("SELECT id, code, name FROM accounts WHERE with_sl = 1 AND category = 'Asset' AND account_type IN ('Accounts Receivable', 'Other Current Asset', 'Other Asset') ORDER BY code");
+    } catch (Throwable $e) {
+        return [];      // a chart of accounts without the With SL column
+    }
+    $out = [];
+    foreach ($accts as $a) {
+        if (!in_array((int)$a['id'], $skip, true)) {
+            $out[(int)$a['id']] = $a['code'] . ' ' . $a['name'];
+        }
+    }
+    return $out;
+}
+
+Report::define('coop_member_accounts', [
+    'filters' => ['search'],
+    'extra_filters' => ['status' => ['Status', fn() => Coop::MEMBER_STATUSES], 'mtype' => ['Member type', fn() => Coop::ready() ? Members::typeOptions(false) : []],
+        'branch' => ['Branch', fn() => crpt_branches()], 'cluster' => ['Cluster', fn() => Coop::ready() ? Members::clusters() : []]],
+    'checks' => ['with_balance' => 'Only members with an amount'],
+    'sortable' => true,
+    'run' => function (array $f): array {
+        crpt_ready();
+        $p = [];
+        $sql = "SELECT m.id, m.member_no, m.full_name, m.status, m.party_id, t.name AS type_name, b.name AS branch_name FROM members m
+                  LEFT JOIN member_types t ON t.id = m.member_type_id LEFT JOIN coop_branches b ON b.id = m.branch_id WHERE 1 = 1" . crpt_branch_sql($f, 'm.branch_id', $p);
+        if ($f['status'] !== '') {
+            $sql .= ' AND m.status = :st';
+            $p['st'] = $f['status'];
+        }
+        if ($f['mtype'] !== '') {
+            $sql .= ' AND m.member_type_id = :mt';
+            $p['mt'] = (int)$f['mtype'];
+        }
+        if ($f['cluster'] !== '') {
+            $sql .= ' AND m.cluster_id = :cl';
+            $p['cl'] = (int)$f['cluster'];
+        }
+        if (trim((string)$f['q']) !== '') {
+            $sql .= ' AND (m.full_name LIKE :q1 OR m.member_no = :q2 OR m.mobile LIKE :q3)';
+            $p += ['q1' => '%' . trim($f['q']) . '%', 'q2' => trim($f['q']), 'q3' => '%' . trim($f['q']) . '%'];
+        }
+        $members = DB::all($sql . ' ORDER BY m.full_name LIMIT 20000', $p);
+        $inList = array_flip(array_map(fn($m) => (int)$m['id'], $members));
+
+        // amounts: member id => column key => amount; a column's key is its band letter and the id of what it is
+        $amt = [];
+        $put = function (int $mid, string $k, string $v) use (&$amt, $inList) {
+            if (isset($inList[$mid]) && !Dec::isZero($v)) {
+                $amt[$mid][$k] = Dec::add($amt[$mid][$k] ?? '0', $v, 2);
+            }
+        };
+        $one = [];      // savings: the member's one account of a product (its amount opens that account)
+        $products = [];
+        foreach (DB::all('SELECT id, code, name, product_type FROM sav_products ORDER BY sort_order, name') as $sp) {
+            $products[(int)$sp['id']] = $sp;
+        }
+        foreach (DB::all("SELECT a.member_id, a.product_id, COUNT(*) AS n, MIN(a.id) AS aid, COALESCE(SUM(a.balance), 0) AS bal FROM sav_accounts a
+                           WHERE a.status <> 'closed' GROUP BY a.member_id, a.product_id") as $r) {
+            $sp = $products[(int)$r['product_id']] ?? null;
+            if (!$sp) {
+                continue;
+            }
+            $band = ['share_capital' => 's', 'time_deposit' => 't'][$sp['product_type']] ?? 'd';
+            $put((int)$r['member_id'], $band . (int)$r['product_id'], (string)$r['bal']);
+            if ((int)$r['n'] === 1) {
+                $one[(int)$r['member_id']][(int)$r['product_id']] = (int)$r['aid'];
+            }
+        }
+        $loanProducts = [];
+        foreach (DB::all('SELECT id, code, name FROM loan_products ORDER BY code, name') as $lp) {
+            $code = trim((string)$lp['code']);
+            $name = trim((string)$lp['name']);
+            $loanProducts[(int)$lp['id']] = $code !== '' && strcasecmp($code, $name) !== 0 ? $code . ' ' . $name : ($name !== '' ? $name : $code);
+        }
+        foreach (DB::all("SELECT member_id, product_id, COALESCE(SUM(principal_balance), 0) AS bal FROM loan_accounts WHERE status IN ('current','past_due','restructured') GROUP BY member_id, product_id") as $r) {
+            $put((int)$r['member_id'], 'l' . (int)$r['product_id'], (string)$r['bal']);
+        }
+        $codes = [];
+        if (MemberBalances::waterReady()) {
+            $byAcct = BillAccounts::balancesByCode($codes);
+            foreach (DB::all('SELECT m.id AS mid, w.pkey FROM members m JOIN water_accounts w ON w.party_id = m.party_id WHERE m.party_id IS NOT NULL') as $r) {
+                foreach ($byAcct[(int)$r['pkey']] ?? [] as $cid => $v) {
+                    $put((int)$r['mid'], 'w' . $cid, (string)$v);
+                }
+            }
+        }
+        $ar = crpt_member_accounts_ar();
+        if ($ar) {
+            $idx = MemberDefaults::index();
+            [$in, $ap] = DB::in('mar', array_keys($ar));
+            $notWater = WaterPosting::ready() ? ' AND NOT EXISTS (SELECT 1 FROM water_postings wp WHERE wp.txn_id = j.txn_id)' : '';
+            foreach (DB::all("SELECT j.account_id, j.customer_id, j.vendor_id, j.other_name_id, COALESCE(SUM(j.debit - j.credit), 0) AS bal FROM journal_lines j
+                               WHERE j.account_id IN $in AND (j.customer_id IS NOT NULL OR j.vendor_id IS NOT NULL OR j.other_name_id IS NOT NULL)$notWater
+                               GROUP BY j.account_id, j.customer_id, j.vendor_id, j.other_name_id", $ap) as $r) {
+                $mid = $r['customer_id'] ? ($idx['c'][(int)$r['customer_id']] ?? null) : ($r['vendor_id'] ? ($idx['v'][(int)$r['vendor_id']] ?? null) : ($idx['o'][(int)$r['other_name_id']] ?? null));
+                if ($mid) {
+                    $put((int)$mid, 'r' . (int)$r['account_id'], (string)$r['bal']);
+                }
+            }
+        }
+
+        // the columns: in each band the things a member of the list has an amount in, then the band's total
+        $used = [];
+        foreach ($amt as $cols) {
+            foreach ($cols as $k => $_) {
+                $used[$k] = true;
+            }
+        }
+        $bands = [
+            's' => ['Paid-up capital', array_filter($products, fn($x) => $x['product_type'] === 'share_capital')],
+            'd' => ['Savings deposits', array_filter($products, fn($x) => in_array($x['product_type'], ['ordinary', 'special'], true))],
+            't' => ['Time deposits', array_filter($products, fn($x) => $x['product_type'] === 'time_deposit')],
+            'l' => ['Loans receivable', $loanProducts],
+            'w' => ['Water bills', $codes],
+            'r' => ['Other receivables', $ar],
+        ];
+        $columns = [['key' => 'no', 'label' => 'Member no.'], ['key' => 'name', 'label' => 'Name'], ['key' => 'type', 'label' => 'Type', 'optional' => true],
+            ['key' => 'status', 'label' => 'Status', 'optional' => true], ['key' => 'branch', 'label' => 'Branch', 'optional' => true]];
+        $bandCols = [];
+        foreach ($bands as $b => [$bandLabel, $things]) {
+            $keys = [];
+            foreach ($things as $id => $thing) {
+                $k = $b . $id;
+                if (isset($used[$k])) {
+                    $label = is_array($thing) ? trim((string)$thing['name']) . (trim((string)$thing['code']) !== '' && strcasecmp(trim((string)$thing['code']), trim((string)$thing['name'])) !== 0 ? ' (' . trim((string)$thing['code']) . ')' : '') : (string)$thing;
+                    $columns[] = ['key' => $k, 'label' => $label, 'type' => 'money', 'band' => $bandLabel, 'group' => $bandLabel];
+                    $keys[] = $k;
+                }
+            }
+            if (count($keys) > 1) {
+                $columns[] = ['key' => $b . '_total', 'label' => 'Total', 'type' => 'money', 'band' => $bandLabel, 'group' => $bandLabel];
+            }
+            $bandCols[$b] = $keys;
+        }
+
+        $rows = [];
+        $sumKeys = [];
+        foreach ($columns as $c) {
+            if (($c['type'] ?? '') === 'money') {
+                $sumKeys[] = $c['key'];
+            }
+        }
+        foreach ($members as $m) {
+            $mid = (int)$m['id'];
+            $a = $amt[$mid] ?? [];
+            if (($f['with_balance'] ?? '') === '1' && !$a) {
+                continue;
+            }
+            $row = ['no' => $m['member_no'], 'name' => $m['full_name'], 'type' => $m['type_name'], 'status' => Coop::MEMBER_STATUSES[$m['status']] ?? $m['status'], 'branch' => $m['branch_name'],
+                '_links' => ['name' => Report::link('coop.member', ['id' => $mid])]];
+            foreach ($bandCols as $b => $keys) {
+                $tot = '0';
+                foreach ($keys as $k) {
+                    $v = $a[$k] ?? null;
+                    $row[$k] = $v !== null ? Dec::fix($v) : '';
+                    if ($v === null) {
+                        continue;
+                    }
+                    $tot = Dec::add($tot, $v, 2);
+                    $id = (int)substr($k, 1);
+                    $link = match ($b) {
+                        's' => Report::link('coop.member', ['id' => $mid, 'drill' => 'share', 'key' => 'p' . $id]),
+                        'd' => Report::link('coop.member', ['id' => $mid, 'drill' => 'savings'] + (isset($one[$mid][$id]) ? ['key' => 'a' . $one[$mid][$id]] : [])),
+                        't' => Report::link('coop.member', ['id' => $mid, 'drill' => 'td', 'key' => 'p' . $id]),
+                        'l' => Report::link('coop.member', ['id' => $mid, 'drill' => 'loans', 'key' => 'p' . $id]),
+                        'w' => Report::link('coop.member', ['id' => $mid, 'drill' => 'water', 'key' => 'c' . $id]),
+                        default => Report::link('rpt.subsidiary_ledger', ['account_id' => $id, 'sl_name' => 'm' . $mid, 'sl_period' => 'asof', 'dates' => 'custom', 'from' => '2000-01-01', 'to' => today()]),
+                    };
+                    if ($link) {
+                        $row['_links'][$k] = $link;
+                    }
+                }
+                if (count($keys) > 1) {
+                    $row[$b . '_total'] = Dec::isZero($tot) ? '' : Dec::fix($tot);
+                }
+            }
+            $rows[] = $row;
+        }
+        $notes = 'Paid-up capital, savings and time deposits: the balance of the accounts that are not closed, per product. Loans receivable: the principal still owed on the loans that are current, past due or restructured, per loan product. '
+            . (MemberBalances::waterReady() ? 'Water bills: the open bills of the member\'s water-service accounts, per bill code. ' : '')
+            . 'Other receivables: the member\'s balance in the general ledger on the receivable accounts kept with a subsidiary ledger (Chart of Accounts, With SL), other than the loan and water receivables. '
+            . 'A column is shown when a member of the list has an amount in it; an amount opens it by transaction.';
+        return ['columns' => $columns, 'rows' => $rows, 'totals' => crpt_totals($rows, $sumKeys, 'no'), 'notes' => $notes];
     },
 ]);
 
@@ -264,16 +496,12 @@ Report::define('coop_cbu', [
 ]);
 
 /**
- * The cooperative statement of financial condition: GL accounts in the cooperative headings. The headings come from
- * the accounts the cooperative products and defaults post to; anything else falls under its account type.
+ * The heading of an account on the Statement of Financial Condition in the cooperative format: fn(account row) =>
+ * [section, heading] (the Statement and its by-class form). The headings come from the accounts the cooperative
+ * products and defaults post to; anything else falls under its account type.
  */
-function crpt_sfc_rows(string $asof): array
+function crpt_sfc_classifier(): callable
 {
-    $fy = Report::fiscalYearStart($asof);
-    $accounts = DB::all('SELECT id, code, name, account_type, category, normal_balance FROM accounts ORDER BY code');
-    // one line of business, or the whole cooperative with the balances between its lines eliminated
-    [$bsql, $bp] = BusinessUnits::sqlFilter('', 'sfcbu');
-    $bal = BusinessUnits::eliminate(DB::pairs('SELECT account_id, COALESCE(SUM(debit - credit),0) FROM journal_lines WHERE txn_date <= :t' . $bsql . ' GROUP BY account_id', ['t' => $asof] + $bp));
     $acct = fn(string $k) => (function () use ($k) {
         try {
             return Accts::get($k);
@@ -334,6 +562,18 @@ function crpt_sfc_rows(string $asof): array
         }
         return ['MEMBERS\' EQUITY', '2 Undivided net surplus and other equity'];
     };
+    return $heading;
+}
+
+/** The cooperative statement of financial condition: GL accounts in the cooperative headings (crpt_sfc_classifier) */
+function crpt_sfc_rows(string $asof): array
+{
+    $fy = Report::fiscalYearStart($asof);
+    $accounts = DB::all('SELECT id, code, name, account_type, category, normal_balance FROM accounts ORDER BY code');
+    // one line of business, or the whole cooperative with the balances between its lines eliminated
+    [$bsql, $bp] = BusinessUnits::sqlFilter('', 'sfcbu');
+    $bal = BusinessUnits::eliminate(DB::pairs('SELECT account_id, COALESCE(SUM(debit - credit),0) FROM journal_lines WHERE txn_date <= :t' . $bsql . ' GROUP BY account_id', ['t' => $asof] + $bp));
+    $heading = crpt_sfc_classifier();
     $groups = [];
     foreach ($accounts as $a) {
         if (!in_array($a['category'], ['Asset', 'Liability', 'Equity'], true)) {
@@ -394,23 +634,40 @@ Report::define('coop_sfc', [
     },
 ]);
 
+/**
+ * The section of an income or expense account on the Statement of Operations in the cooperative format: fn(account
+ * row) => section key (the Statement and its by-class form). Revenues from credit operations are the income accounts
+ * the loan products and charges post to; the financing cost is the interest on savings and time deposits.
+ */
+function crpt_sop_classifier(): callable
+{
+    $acct = function (string $k): int {
+        try {
+            return Accts::get($k);
+        } catch (Throwable $e) {
+            return 0;
+        }
+    };
+    $credit = array_map('intval', array_merge(DB::column('SELECT DISTINCT interest_account_id FROM loan_products WHERE interest_account_id IS NOT NULL'),
+        DB::column('SELECT DISTINCT penalty_account_id FROM loan_products WHERE penalty_account_id IS NOT NULL'), DB::column("SELECT DISTINCT account_id FROM loan_charges WHERE charge_type = 'financial' AND account_id IS NOT NULL"),
+        [$acct('loan_interest_income'), $acct('loan_penalty_income'), $acct('loan_service_fee')]));
+    $finCost = [$acct('savings_interest_expense'), $acct('td_interest_expense')];
+    return function (array $a) use ($credit, $finCost): string {
+        $id = (int)$a['id'];
+        if ($a['category'] === 'Income') {
+            return in_array($id, $credit, true) ? '1 Revenues from credit operations' : '2 Other revenues';
+        }
+        return in_array($id, $finCost, true) ? '3 Financing cost' : ($a['account_type'] === 'Cost of Goods Sold' ? '4 Cost of sales and services' : ($a['account_type'] === 'Other Expense' ? '6 Other expenses' : '5 Operating expenses'));
+    };
+}
+
 Report::define('coop_sop', [
     'filters' => ['range', 'unit'],
     'default_dates' => 'year_to_date',
     'sortable' => false,
     'run' => function (array $f): array {
         crpt_ready();
-        $acct = function (string $k): int {
-            try {
-                return Accts::get($k);
-            } catch (Throwable $e) {
-                return 0;
-            }
-        };
-        $credit = array_map('intval', array_merge(DB::column('SELECT DISTINCT interest_account_id FROM loan_products WHERE interest_account_id IS NOT NULL'),
-            DB::column('SELECT DISTINCT penalty_account_id FROM loan_products WHERE penalty_account_id IS NOT NULL'), DB::column("SELECT DISTINCT account_id FROM loan_charges WHERE charge_type = 'financial' AND account_id IS NOT NULL"),
-            [$acct('loan_interest_income'), $acct('loan_penalty_income'), $acct('loan_service_fee')]));
-        $finCost = [$acct('savings_interest_expense'), $acct('td_interest_expense')];
+        $section = crpt_sop_classifier();
         [$bsql, $bp] = BusinessUnits::sqlFilter('j', 'sopbu');
         $act = DB::all("SELECT a.id, a.code, a.name, a.account_type, a.category, COALESCE(SUM(j.credit - j.debit),0) AS net FROM journal_lines j JOIN accounts a ON a.id = j.account_id
                          WHERE a.category IN ('Income','Expense') AND j.txn_date BETWEEN :f AND :t$bsql GROUP BY a.id, a.code, a.name, a.account_type, a.category ORDER BY a.code", ['f' => $f['from'], 't' => $f['to']] + $bp);
@@ -427,13 +684,8 @@ Report::define('coop_sop', [
                 continue;
             }
             $id = (int)$a['id'];
-            if ($a['category'] === 'Income') {
-                $k = in_array($id, $credit, true) ? '1 Revenues from credit operations' : '2 Other revenues';
-                $amt = Dec::of($a['net']);
-            } else {
-                $k = in_array($id, $finCost, true) ? '3 Financing cost' : ($a['account_type'] === 'Cost of Goods Sold' ? '4 Cost of sales and services' : ($a['account_type'] === 'Other Expense' ? '6 Other expenses' : '5 Operating expenses'));
-                $amt = Dec::neg($a['net']);
-            }
+            $k = $section($a);
+            $amt = $a['category'] === 'Income' ? Dec::of($a['net']) : Dec::neg($a['net']);
             $sections[$k][] = ['name' => $a['code'] . ' ' . $a['name'], 'amount' => Dec::fix($amt), 'id' => $id];
         }
         $rows = [];
@@ -496,6 +748,45 @@ function crpt_sce_columns(): array
     return [array_values(array_unique(array_filter($cap))), $funds];
 }
 
+/**
+ * The changes in equity of a set of vouchers ([voucher => ['cap' =>, 'fund' =>, 'other' =>]], each the credits less
+ * debits of its equity lines), as the rows of the statement: share capital paid in or withdrawn, the allocation of the
+ * net surplus (funds credited and the undivided surplus debited by one voucher), funds used, other changes; and the
+ * net surplus of the period ($surplus) in the undivided column.
+ */
+function crpt_sce_moves(array $byTxn, string $surplus): array
+{
+    $zero = ['cap' => '0', 'fund' => '0', 'other' => '0'];
+    $rowsBy = ['cap_in' => $zero, 'cap_out' => $zero, 'surplus' => $zero, 'alloc' => $zero, 'fund_use' => $zero, 'other' => $zero];
+    $rowsBy['surplus']['other'] = $surplus;
+    foreach ($byTxn as $m) {
+        if (Dec::isPos($m['fund']) && Dec::isNeg($m['other'])) {
+            // the net surplus allocation: the funds are credited, the undivided surplus is debited (ISC and PR go to payables)
+            $rowsBy['alloc']['fund'] = Dec::add($rowsBy['alloc']['fund'], $m['fund'], 2);
+            $rowsBy['alloc']['other'] = Dec::add($rowsBy['alloc']['other'], $m['other'], 2);
+            $m['fund'] = '0';
+            $m['other'] = '0';
+        }
+        if (!Dec::isZero($m['cap'])) {
+            $r = Dec::isPos($m['cap']) ? 'cap_in' : 'cap_out';
+            $rowsBy[$r]['cap'] = Dec::add($rowsBy[$r]['cap'], $m['cap'], 2);
+        }
+        if (!Dec::isZero($m['fund'])) {
+            $r = Dec::isNeg($m['fund']) ? 'fund_use' : 'other';
+            $rowsBy[$r]['fund'] = Dec::add($rowsBy[$r]['fund'], $m['fund'], 2);
+        }
+        $rowsBy['other']['other'] = Dec::add($rowsBy['other']['other'], $m['other'], 2);
+    }
+    return $rowsBy;
+}
+
+/** The labels of the rows of the Statement of Changes in Equity */
+function crpt_sce_labels(): array
+{
+    return ['cap_in' => 'Share capital paid in', 'cap_out' => 'Share capital withdrawn or transferred out', 'surplus' => 'Net surplus for the period',
+        'alloc' => 'Allocation of net surplus (to statutory funds; ISC and patronage refund declared)', 'fund_use' => 'Statutory funds used', 'other' => 'Other changes in equity'];
+}
+
 Report::define('coop_sce', [
     'filters' => ['range'],
     'default_dates' => 'year_to_date',
@@ -517,8 +808,6 @@ Report::define('coop_sce', [
             $b['other'] = Dec::add($b['other'], $pl(null, Coop::addDays($before, -1)), 2);
             return $b;
         };
-        $rowsBy = ['cap_in' => $zero, 'cap_out' => $zero, 'surplus' => $zero, 'alloc' => $zero, 'fund_use' => $zero, 'other' => $zero];
-        $rowsBy['surplus']['other'] = $pl($f['from'], $f['to']);
         $byTxn = [];
         foreach (DB::all("SELECT j.txn_id, j.account_id, COALESCE(SUM(j.credit - j.debit),0) AS v FROM journal_lines j JOIN accounts a ON a.id = j.account_id
                            WHERE a.category = 'Equity' AND j.txn_date BETWEEN :f AND :t GROUP BY j.txn_id, j.account_id", ['f' => $f['from'], 't' => $f['to']]) as $r) {
@@ -526,32 +815,13 @@ Report::define('coop_sce', [
             $byTxn[$r['txn_id']] ??= $zero;
             $byTxn[$r['txn_id']][$k] = Dec::add($byTxn[$r['txn_id']][$k], $r['v'], 2);
         }
-        foreach ($byTxn as $m) {
-            if (Dec::isPos($m['fund']) && Dec::isNeg($m['other'])) {
-                // the net surplus allocation: the funds are credited, the undivided surplus is debited (ISC and PR go to payables)
-                $rowsBy['alloc']['fund'] = Dec::add($rowsBy['alloc']['fund'], $m['fund'], 2);
-                $rowsBy['alloc']['other'] = Dec::add($rowsBy['alloc']['other'], $m['other'], 2);
-                $m['fund'] = '0';
-                $m['other'] = '0';
-            }
-            if (!Dec::isZero($m['cap'])) {
-                $r = Dec::isPos($m['cap']) ? 'cap_in' : 'cap_out';
-                $rowsBy[$r]['cap'] = Dec::add($rowsBy[$r]['cap'], $m['cap'], 2);
-            }
-            if (!Dec::isZero($m['fund'])) {
-                $r = Dec::isNeg($m['fund']) ? 'fund_use' : 'other';
-                $rowsBy[$r]['fund'] = Dec::add($rowsBy[$r]['fund'], $m['fund'], 2);
-            }
-            $rowsBy['other']['other'] = Dec::add($rowsBy['other']['other'], $m['other'], 2);
-        }
+        $rowsBy = crpt_sce_moves($byTxn, $pl($f['from'], $f['to']));
         $line = fn(string $name, array $v, string $class = ''): array => ['name' => $name, 'cap' => Dec::fix($v['cap']), 'fund' => Dec::fix($v['fund']), 'other' => Dec::fix($v['other']),
             'total' => Dec::fix(Dec::sum([$v['cap'], $v['fund'], $v['other']])), '_class' => $class];
         $begin = $balance($f['from']);
         $end = $begin;
         $rows = [$line('Balance, ' . fdate($f['from']), $begin, 'subtotal-row')];
-        $labels = ['cap_in' => 'Share capital paid in', 'cap_out' => 'Share capital withdrawn or transferred out', 'surplus' => 'Net surplus for the period',
-            'alloc' => 'Allocation of net surplus (to statutory funds; ISC and patronage refund declared)', 'fund_use' => 'Statutory funds used', 'other' => 'Other changes in equity'];
-        foreach ($labels as $k => $label) {
+        foreach (crpt_sce_labels() as $k => $label) {
             $v = $rowsBy[$k];
             if (Dec::isZero($v['cap']) && Dec::isZero($v['fund']) && Dec::isZero($v['other']) && $k !== 'surplus') {
                 continue;
@@ -569,6 +839,383 @@ Report::define('coop_sce', [
             ['key' => 'total', 'label' => 'Total members\' equity', 'type' => 'money']], 'rows' => $rows,
             'notes' => ($ok ? '' : '<strong class="text-danger">The ending balance does not agree with the ledger.</strong> ')
                 . 'From the general ledger. The surplus of the years not yet allocated stays in the undivided column until the General Assembly allocates it; the part declared as interest on share capital and patronage refund leaves equity for the payables. The total agrees with members\' equity on the Statement of Financial Condition.'];
+    },
+]);
+
+// ============================================================================ the statements by class (version 64)
+
+/**
+ * The cooperative statements with a column for each class (Financial > Class List): every class with entries, then
+ * Unclassified (entries without a class), and the Total, which is the statement itself. A class column shows the
+ * entries as they were booked with that class; the balances between lines of business are eliminated in each column,
+ * as the statement eliminates them for the whole cooperative.
+ */
+
+/** The net surplus (credits less debits of income and expense) of each class bucket ('c3', 'c0') over a window */
+function crpt_pl_by_class(?string $from, string $to): array
+{
+    $sql = "SELECT COALESCE(j.class_id, 0) AS cls, COALESCE(SUM(j.credit - j.debit), 0) AS net FROM journal_lines j JOIN accounts a ON a.id = j.account_id
+             WHERE a.category IN ('Income','Expense') AND j.txn_date <= :t";
+    $p = ['t' => $to];
+    if ($from) {
+        $sql .= ' AND j.txn_date >= :f';
+        $p['f'] = $from;
+    }
+    $out = [];
+    foreach (DB::all($sql . ' GROUP BY COALESCE(j.class_id, 0)', $p) as $r) {
+        $out['c' . (int)$r['cls']] = Dec::round((string)$r['net'], 2);
+    }
+    return $out;
+}
+
+/** The columns of a by-class statement: [bucket key => label] plus 'total' */
+function crpt_class_columns(array $used): array
+{
+    $buckets = fin_class_buckets($used);
+    $cols = [['key' => 'name', 'label' => '']];
+    foreach ($buckets as $k => $label) {
+        $cols[] = ['key' => $k, 'label' => $label, 'type' => 'money'];
+    }
+    $cols[] = ['key' => 'total', 'label' => 'Total', 'type' => 'money'];
+    return [$buckets, $cols];
+}
+
+/** A row of a by-class statement: the amount of each bucket and the total (blank where zero, unless $zeros) */
+function crpt_class_row(string $name, array $v, array $buckets, string $class = '', bool $zeros = true): array
+{
+    $r = ['name' => $name, '_class' => $class];
+    $tot = '0';
+    foreach ($buckets as $k => $_) {
+        $x = Dec::of($v[$k] ?? '0');
+        $r[$k] = !$zeros && Dec::isZero($x) ? '' : Dec::fix($x);
+        $tot = Dec::add($tot, $x, 2);
+    }
+    $r['total'] = Dec::fix($tot);
+    return $r;
+}
+
+function crpt_class_note(array $buckets, array $off, string $what): string
+{
+    $note = '';
+    if ($off) {
+        $note .= 'The columns ' . h(implode(', ', $off)) . ' do not balance on their own: some entries carry a different class on each side (journal entry or voucher lines with their own class, or payments applied across classes). ';
+    }
+    if (!Classes::inUse()) {
+        $note .= 'No classes are set up yet, so everything is unclassified. Add classes under Financial, Class List. ';
+    }
+    return $note . BusinessUnits::reportNote() . $what;
+}
+
+Report::define('coop_sfc_class', [
+    'filters' => ['asof'],
+    'sortable' => false,
+    'run' => function (array $f): array {
+        crpt_ready();
+        $asof = $f['asof'];
+        $fy = Report::fiscalYearStart($asof);
+        // balances by account and class, the balances between lines of business eliminated in each column
+        $by = [];
+        $used = [];
+        foreach (DB::all('SELECT account_id, COALESCE(class_id, 0) AS cls, COALESCE(SUM(debit - credit), 0) AS net FROM journal_lines WHERE txn_date <= :t GROUP BY account_id, COALESCE(class_id, 0)', ['t' => $asof]) as $r) {
+            $by[(int)$r['account_id']]['c' . (int)$r['cls']] = (string)$r['net'];
+        }
+        $by = BusinessUnits::eliminateColumns($by);
+        $prior = crpt_pl_by_class(null, Coop::addDays($fy, -1));
+        $ytd = crpt_pl_by_class($fy, $asof);
+        foreach ([$by, [$prior], [$ytd]] as $set) {
+            foreach ($set as $cols) {
+                foreach ($cols as $k => $v) {
+                    if (!Dec::isZero((string)$v)) {
+                        $used[$k] = true;
+                    }
+                }
+            }
+        }
+        [$buckets, $columns] = crpt_class_columns($used);
+        $heading = crpt_sfc_classifier();
+        $groups = [];
+        foreach (DB::all('SELECT id, code, name, account_type, category, normal_balance FROM accounts ORDER BY code') as $a) {
+            if (!in_array($a['category'], ['Asset', 'Liability', 'Equity'], true) || empty($by[(int)$a['id']])) {
+                continue;
+            }
+            $v = [];
+            $any = false;
+            foreach ($by[(int)$a['id']] as $k => $x) {
+                $x = Dec::round((string)$x, 2);
+                $v[$k] = $a['category'] === 'Asset' ? $x : Dec::neg($x);
+                $any = $any || !Dec::isZero($x);
+            }
+            if (!$any) {
+                continue;
+            }
+            [$sec, $head] = $heading($a);
+            $groups[$sec][$head][] = ['name' => $a['code'] . ' ' . $a['name'], 'v' => $v, 'id' => (int)$a['id']];
+        }
+        if (array_filter($prior, fn($x) => !Dec::isZero($x))) {
+            $groups['MEMBERS\' EQUITY']['2 Undivided net surplus and other equity'][] = ['name' => 'Net surplus of prior years not yet allocated', 'v' => $prior, 'id' => 0];
+        }
+        $groups['MEMBERS\' EQUITY']['4 Net surplus for the year to date'][] = ['name' => 'Net surplus, ' . fdate($fy) . ' to ' . fdate($asof), 'v' => $ytd, 'id' => 0];
+        $rows = [];
+        $totals = [];
+        foreach (['ASSETS', 'LIABILITIES', 'MEMBERS\' EQUITY'] as $sec) {
+            $rows[] = ['name' => $sec, '_class' => 'group-row'];
+            $secTotal = [];
+            $heads = $groups[$sec] ?? [];
+            ksort($heads);
+            foreach ($heads as $head => $lines) {
+                $label = substr($head, 2);
+                $rows[] = ['name' => $label, '_class' => 'group-row indent-1'];
+                $sub = [];
+                foreach ($lines as $l) {
+                    $row = crpt_class_row($l['name'], $l['v'], $buckets, 'indent-2', false);
+                    if ($l['id']) {
+                        $link = Report::link('rpt.general_ledger', ['account_id' => $l['id'], 'from' => '2000-01-01', 'to' => $asof, 'dates' => 'custom']);
+                        if ($link) {
+                            $row['_links'] = ['name' => $link, 'total' => $link];
+                            foreach ($buckets as $k => $_) {
+                                if ($row[$k] !== '') {
+                                    $row['_links'][$k] = $link . '&class_id=' . ((int)substr($k, 1) ?: Classes::UNCLASSIFIED);
+                                }
+                            }
+                        }
+                    }
+                    $rows[] = $row;
+                    foreach ($l['v'] as $k => $x) {
+                        $sub[$k] = Dec::add($sub[$k] ?? '0', $x, 2);
+                    }
+                }
+                $rows[] = crpt_class_row('Total ' . mb_strtolower($label), $sub, $buckets, 'subtotal-row indent-1');
+                foreach ($sub as $k => $x) {
+                    $secTotal[$k] = Dec::add($secTotal[$k] ?? '0', $x, 2);
+                }
+            }
+            $rows[] = crpt_class_row('TOTAL ' . $sec, $secTotal, $buckets, 'total-row');
+            $totals[$sec] = $secTotal;
+        }
+        $le = [];
+        foreach ([$totals['LIABILITIES'], $totals['MEMBERS\' EQUITY']] as $t) {
+            foreach ($t as $k => $x) {
+                $le[$k] = Dec::add($le[$k] ?? '0', $x, 2);
+            }
+        }
+        $rows[] = crpt_class_row('TOTAL LIABILITIES AND MEMBERS\' EQUITY', $le, $buckets, 'total-row');
+        $off = [];
+        $allA = '0';
+        $allLe = '0';
+        foreach ($buckets as $k => $label) {
+            $a = Dec::of($totals['ASSETS'][$k] ?? '0');
+            $b = Dec::of($le[$k] ?? '0');
+            $allA = Dec::add($allA, $a, 2);
+            $allLe = Dec::add($allLe, $b, 2);
+            if (Dec::cmp($a, $b) !== 0) {
+                $off[] = $label;
+            }
+        }
+        $balanced = Dec::cmp($allA, $allLe) === 0;
+        return ['grouped' => true, 'columns' => $columns, 'rows' => $rows,
+            'notes' => ($balanced ? 'Total assets equal total liabilities and members\' equity. ' : '<strong class="text-danger">Assets do not equal liabilities and equity.</strong> ')
+                . crpt_class_note($buckets, $off, 'Statement of Financial Condition in the cooperative format, a column for each class; the Total is the Statement of Financial Condition. The surplus of the year stays in equity until the General Assembly allocates it.')];
+    },
+]);
+
+Report::define('coop_sop_class', [
+    'filters' => ['range'],
+    'default_dates' => 'year_to_date',
+    'sortable' => false,
+    'run' => function (array $f): array {
+        crpt_ready();
+        $section = crpt_sop_classifier();
+        $by = [];
+        $acc = [];
+        foreach (DB::all("SELECT a.id, a.code, a.name, a.account_type, a.category, COALESCE(j.class_id, 0) AS cls, COALESCE(SUM(j.credit - j.debit), 0) AS net
+                            FROM journal_lines j JOIN accounts a ON a.id = j.account_id
+                           WHERE a.category IN ('Income','Expense') AND j.txn_date BETWEEN :f AND :t
+                           GROUP BY a.id, a.code, a.name, a.account_type, a.category, COALESCE(j.class_id, 0) ORDER BY a.code", ['f' => $f['from'], 't' => $f['to']]) as $r) {
+            $acc[(int)$r['id']] = $r;
+            $by[(int)$r['id']]['c' . (int)$r['cls']] = (string)$r['net'];
+        }
+        // charges between lines of business net out for the whole cooperative, in each column
+        $by = BusinessUnits::eliminateColumns($by);
+        $used = [];
+        foreach ($by as $cols) {
+            foreach ($cols as $k => $v) {
+                if (!Dec::isZero((string)$v)) {
+                    $used[$k] = true;
+                }
+            }
+        }
+        [$buckets, $columns] = crpt_class_columns($used);
+        $sections = ['1 Revenues from credit operations' => [], '2 Other revenues' => [], '3 Financing cost' => [], '4 Cost of sales and services' => [], '5 Operating expenses' => [], '6 Other expenses' => []];
+        foreach ($acc as $id => $a) {
+            $v = [];
+            $any = false;
+            foreach ($by[$id] ?? [] as $k => $x) {
+                $x = Dec::round((string)$x, 2);
+                $v[$k] = $a['category'] === 'Income' ? $x : Dec::neg($x);
+                $any = $any || !Dec::isZero($x);
+            }
+            if ($any) {
+                $sections[$section($a)][] = ['name' => $a['code'] . ' ' . $a['name'], 'v' => $v, 'id' => $id];
+            }
+        }
+        $rows = [];
+        $t = [];
+        foreach ($sections as $k => $lines) {
+            $t[$k] = [];
+            if (!$lines) {
+                continue;
+            }
+            $rows[] = ['name' => substr($k, 2), '_class' => 'group-row'];
+            foreach ($lines as $l) {
+                $row = crpt_class_row($l['name'], $l['v'], $buckets, 'indent-1', false);
+                $link = Report::link('rpt.general_ledger', ['account_id' => $l['id'], 'from' => $f['from'], 'to' => $f['to'], 'dates' => 'custom']);
+                if ($link) {
+                    $row['_links'] = ['name' => $link, 'total' => $link];
+                    foreach ($buckets as $bk => $_) {
+                        if ($row[$bk] !== '') {
+                            $row['_links'][$bk] = $link . '&class_id=' . ((int)substr($bk, 1) ?: Classes::UNCLASSIFIED);
+                        }
+                    }
+                }
+                $rows[] = $row;
+                foreach ($l['v'] as $bk => $x) {
+                    $t[$k][$bk] = Dec::add($t[$k][$bk] ?? '0', $x, 2);
+                }
+            }
+            $rows[] = crpt_class_row('Total ' . mb_strtolower(substr($k, 2)), $t[$k], $buckets, 'subtotal-row');
+        }
+        $sumOf = function (array $keys) use ($t, $buckets): array {
+            $out = [];
+            foreach ($buckets as $bk => $_) {
+                $out[$bk] = Dec::sum(array_map(fn($k) => (string)($t[$k][$bk] ?? '0'), $keys));
+            }
+            return $out;
+        };
+        $revenue = $sumOf(['1 Revenues from credit operations', '2 Other revenues']);
+        $expenses = $sumOf(['3 Financing cost', '4 Cost of sales and services', '5 Operating expenses', '6 Other expenses']);
+        $ns = [];
+        foreach ($buckets as $bk => $_) {
+            $ns[$bk] = Dec::sub($revenue[$bk], $expenses[$bk], 2);
+        }
+        $totalNs = Dec::sum(array_values($ns));
+        $rows[] = crpt_class_row('TOTAL REVENUES', $revenue, $buckets, 'total-row');
+        $rows[] = crpt_class_row('TOTAL EXPENSES', $expenses, $buckets, 'total-row');
+        // NET SURPLUS or NET LOSS as the statement says it; both when the classes differ (a loss shown negative)
+        $signs = array_unique(array_map(fn($x) => Dec::isNeg($x) ? -1 : (Dec::isPos($x) ? 1 : 0), $ns));
+        $nsLabel = in_array(-1, $signs, true) && in_array(1, $signs, true) ? 'NET SURPLUS (NET LOSS)' : (Dec::isNeg($totalNs) ? 'NET LOSS' : 'NET SURPLUS');
+        $rows[] = crpt_class_row($nsLabel, $ns, $buckets, 'total-row');
+        if (Dec::isPos($totalNs)) {
+            $rows[] = ['name' => 'Allocation by the policies, of a column with a net surplus (for information; the General Assembly decides)', '_class' => 'group-row'];
+            foreach (['reserve_pct' => 'Reserve fund', 'educ_pct' => 'Education and training fund', 'cdf_pct' => 'Community development fund', 'optional_pct' => 'Optional fund'] as $k => $lbl) {
+                $pct = Coop::setting($k, '0');
+                $v = [];
+                foreach ($buckets as $bk => $_) {
+                    $v[$bk] = Dec::isPos($ns[$bk]) ? Dec::pct($ns[$bk], $pct) : '0';
+                }
+                $r = crpt_class_row($lbl . ' (' . Dec::fix($pct) . ' %)', $v, $buckets, 'indent-1', false);
+                $r['total'] = Dec::pct($totalNs, $pct);
+                $rows[] = $r;
+            }
+        }
+        return ['grouped' => true, 'columns' => $columns, 'rows' => $rows,
+            'notes' => crpt_class_note($buckets, [], 'Statement of Operations in the cooperative format, a column for each class; the Total is the Statement of Operations. Revenues from credit operations are the income accounts the loan products and charges post to. A negative net surplus is a net loss.')];
+    },
+]);
+
+Report::define('coop_sce_class', [
+    'filters' => ['range'],
+    'default_dates' => 'year_to_date',
+    'sortable' => false,
+    'run' => function (array $f): array {
+        crpt_ready();
+        [$cap, $funds] = crpt_sce_columns();
+        $col = fn(int $id): string => in_array($id, $cap, true) ? 'cap' : (in_array($id, $funds, true) ? 'fund' : 'other');
+        $zero = ['cap' => '0', 'fund' => '0', 'other' => '0'];
+        $used = [];
+        // the balance of each part of equity in each class before a date (the surplus of the years before it in the
+        // undivided column, class by class)
+        $balance = function (string $before) use ($col, $zero, &$used): array {
+            $b = [];
+            foreach (DB::all("SELECT j.account_id, COALESCE(j.class_id, 0) AS cls, COALESCE(SUM(j.credit - j.debit), 0) AS v FROM journal_lines j JOIN accounts a ON a.id = j.account_id
+                               WHERE a.category = 'Equity' AND j.txn_date < :d GROUP BY j.account_id, COALESCE(j.class_id, 0)", ['d' => $before]) as $r) {
+                $ck = 'c' . (int)$r['cls'];
+                $b[$ck] ??= $zero;
+                $k = $col((int)$r['account_id']);
+                $b[$ck][$k] = Dec::add($b[$ck][$k], $r['v'], 2);
+            }
+            foreach (crpt_pl_by_class(null, Coop::addDays($before, -1)) as $ck => $v) {
+                $b[$ck] ??= $zero;
+                $b[$ck]['other'] = Dec::add($b[$ck]['other'], $v, 2);
+            }
+            foreach ($b as $ck => $v) {
+                foreach ($v as $x) {
+                    if (!Dec::isZero($x)) {
+                        $used[$ck] = true;
+                    }
+                }
+            }
+            return $b;
+        };
+        $begin = $balance($f['from']);
+        // the changes in the period: each voucher's equity lines, class by class
+        $byTxn = [];
+        foreach (DB::all("SELECT j.txn_id, COALESCE(j.class_id, 0) AS cls, j.account_id, COALESCE(SUM(j.credit - j.debit), 0) AS v FROM journal_lines j JOIN accounts a ON a.id = j.account_id
+                           WHERE a.category = 'Equity' AND j.txn_date BETWEEN :f AND :t GROUP BY j.txn_id, COALESCE(j.class_id, 0), j.account_id", ['f' => $f['from'], 't' => $f['to']]) as $r) {
+            $ck = 'c' . (int)$r['cls'];
+            $byTxn[$ck][$r['txn_id']] ??= $zero;
+            $k = $col((int)$r['account_id']);
+            $byTxn[$ck][$r['txn_id']][$k] = Dec::add($byTxn[$ck][$r['txn_id']][$k], $r['v'], 2);
+            if (!Dec::isZero((string)$r['v'])) {
+                $used[$ck] = true;
+            }
+        }
+        $surplus = crpt_pl_by_class($f['from'], $f['to']);
+        foreach ($surplus as $ck => $v) {
+            if (!Dec::isZero($v)) {
+                $used[$ck] = true;
+            }
+        }
+        $end = $balance(Coop::addDays($f['to'], 1));
+        [$buckets, $columns] = crpt_class_columns($used);
+        $moves = [];
+        foreach ($buckets as $ck => $_) {
+            $moves[$ck] = crpt_sce_moves($byTxn[$ck] ?? [], $surplus[$ck] ?? '0');
+        }
+        // one block per part of equity, then the total members' equity: the balance, its changes, the balance
+        $parts = ['cap' => 'PAID-UP SHARE CAPITAL', 'fund' => 'STATUTORY FUNDS', 'other' => 'UNDIVIDED NET SURPLUS AND OTHER EQUITY', 'all' => 'TOTAL MEMBERS\' EQUITY'];
+        $pick = fn(array $three, string $part): string => $part === 'all' ? Dec::sum(array_values($three)) : (string)$three[$part];
+        $rows = [];
+        $off = [];
+        foreach ($parts as $part => $title) {
+            $rows[] = ['name' => $title, '_class' => 'group-row'];
+            $v = [];
+            foreach ($buckets as $ck => $_) {
+                $v[$ck] = $pick($begin[$ck] ?? $zero, $part);
+            }
+            $rows[] = crpt_class_row('Balance, ' . fdate($f['from']), $v, $buckets, 'subtotal-row indent-1');
+            $run = $v;
+            foreach (crpt_sce_labels() as $k => $label) {
+                $mv = [];
+                $any = false;
+                foreach ($buckets as $ck => $_) {
+                    $mv[$ck] = $pick($moves[$ck][$k], $part);
+                    $any = $any || !Dec::isZero($mv[$ck]);
+                    $run[$ck] = Dec::add($run[$ck], $mv[$ck], 2);
+                }
+                if ($any || ($k === 'surplus' && in_array($part, ['other', 'all'], true))) {
+                    $rows[] = crpt_class_row($label, $mv, $buckets, 'indent-2', false);
+                }
+            }
+            $rows[] = crpt_class_row('Balance, ' . fdate($f['to']), $run, $buckets, $part === 'all' ? 'total-row' : 'subtotal-row indent-1');
+            foreach ($buckets as $ck => $label) {
+                if (Dec::cmp($run[$ck], $pick($end[$ck] ?? $zero, $part)) !== 0) {
+                    $off[$label] = true;
+                }
+            }
+        }
+        return ['grouped' => true, 'columns' => $columns, 'rows' => $rows,
+            'notes' => ($off ? '<strong class="text-danger">The ending balance of ' . h(implode(', ', array_keys($off))) . ' does not agree with the ledger.</strong> ' : '')
+                . crpt_class_note($buckets, [], 'From the general ledger, a column for each class; the Total is the Statement of Changes in Equity. Each part of members\' equity: its balance at the start, what changed it, and its balance at the end. The surplus of the years not yet allocated stays in the undivided net surplus until the General Assembly allocates it.')];
     },
 ]);
 

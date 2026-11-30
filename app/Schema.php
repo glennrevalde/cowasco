@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class Schema
 {
-    private const FLAG = 'schema_ok_2027_05_16';
+    private const FLAG = 'schema_ok_2027_05_23';
 
     /**
      * file => one cheap probe.
@@ -221,6 +221,10 @@ final class Schema
         // recorded by water_bill_form_since)
         'database/migrations/2027_05_16_water_bill_receipt_form.sql' => [
             "SELECT COUNT(*) FROM settings WHERE setting_key = 'water_bill_form_since'", 1],
+        // version 64 (workbook v26): Member Master List per Detailed Account and the Statements of Financial Condition,
+        // Operations and Changes in Equity by Class (four report pages and their rights)
+        'database/migrations/2027_05_23_member_balances_class_statements.sql' => [
+            "SELECT COUNT(*) FROM pages WHERE page_key IN ('rpt.coop_member_accounts', 'rpt.coop_sfc_class', 'rpt.coop_sop_class', 'rpt.coop_sce_class')", 4],
     ];
 
     private static ?array $pending = null;

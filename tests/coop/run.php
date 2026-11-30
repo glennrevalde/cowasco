@@ -67,6 +67,7 @@ run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_04_25_consolidated_impo
 run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_02_bill_accounts_center.sql');
 run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_09_accounting_update_v40.sql');
 run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_16_water_bill_receipt_form.sql');
+run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_23_member_balances_class_statements.sql');
 Settings::flush();
 Accts::reset();
 $adminId = (int)DB::value("SELECT id FROM users WHERE username = 'admin'");
@@ -275,6 +276,7 @@ require __DIR__ . '/cases_v59.php';
 require __DIR__ . '/cases_v60.php';
 require __DIR__ . '/cases_v61.php';
 require __DIR__ . '/cases_v63.php';
+require __DIR__ . '/cases_v64.php';
 
 // ---------------------------------------------------------------------------------------- summary
 $pass = count(array_filter($results, fn($r) => $r['ok']));
@@ -285,7 +287,7 @@ echo "\n$pass passed, $fail failed, $checks checks, {$total}s\n";
 
 $md = "# Cooperative module: automated test results\n\n"
     . '- Run: ' . date('Y-m-d H:i:s') . ' (' . date_default_timezone_get() . ")\n"
-    . '- Database: ' . DB::value('SELECT VERSION()') . " (test database `$dbName`, rebuilt from database/schema.sql + triggers + seed + the 2026_11_01, 2026_11_15, 2026_12_01 (water), 2026_12_20, 2026_12_27, 2027_01_03, 2027_01_10, 2027_01_17, 2027_01_24, 2027_01_31, 2027_02_21, 2027_03_07, 2027_03_14, 2027_03_21, 2027_03_28, 2027_04_04, 2027_04_11, 2027_04_18, 2027_04_25, 2027_05_02 and 2027_05_09 migrations)\n"
+    . '- Database: ' . DB::value('SELECT VERSION()') . " (test database `$dbName`, rebuilt from database/schema.sql + triggers + seed + the 2026_11_01, 2026_11_15, 2026_12_01 (water), 2026_12_20, 2026_12_27, 2027_01_03, 2027_01_10, 2027_01_17, 2027_01_24, 2027_01_31, 2027_02_21, 2027_03_07, 2027_03_14, 2027_03_21, 2027_03_28, 2027_04_04, 2027_04_11, 2027_04_18, 2027_04_25, 2027_05_02, 2027_05_09, 2027_05_16 and 2027_05_23 migrations)\n"
     . '- PHP ' . PHP_VERSION . ', decimal engine: ' . (Dec::$forcePhp || !function_exists('bcadd') ? 'pure PHP' : 'bcmath') . "\n"
     . "- Command: `php tests/coop/run.php" . (isset($opts['pure-php']) ? ' --pure-php' : '') . ($filter !== '' ? " --filter=$filter" : '') . "`\n"
     . "- Result: **$pass passed, $fail failed** ($checks individual checks, {$total}s)\n\n"

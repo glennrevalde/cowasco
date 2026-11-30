@@ -621,3 +621,28 @@ back as it is checks with no line in red and, saved, opens the second member's a
 saving of a file are unchanged (the rate code and pipe size lookups were moved into two methods the template shares).
 No database change. See `UPGRADE_v63.txt`.
 
+
+## 40. Version 64: the member's balances by product and by transaction, and the statements by class (workbook v26)
+
+Asked (`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v26.xlsx`, one sheet of three screenshots with the requests beside
+them; mapped request by request in `docs/ADDITIONAL_MODULE_V26_CHECKLIST.md`):
+- Member Information: a summary balance of all the water bill codes of a member, and a drill-down on every balance of
+  the member panel: water bills by bill code, then the invoices and payments; loans by loan code, then the release and
+  payments; time deposits by product, then the deposits and accruals; savings by product or account number, then the
+  deposits, interest and withdrawals; share capital by product, then the deposits, dividends and withdrawals.
+- Member Master List: the water bills of each member with a water connection.
+- A new report, Member Master List per Detailed Account: paid-up capital, savings deposits, time deposits and loans
+  receivable per product, water bills per bill code, and the other receivables kept with a subsidiary ledger.
+- Statement of Financial Condition, of Operations and of Changes in Equity by Class (Members & Others).
+
+Built: a fifth balance on the member panel, Water bills (the open bills of the member's water-service accounts, every
+bill code), shown for a member with a water-service account, on every page that shows the panel; each of the five
+balances is a button that opens a window over the page with the balance by product, account, loan code or bill code
+(level 1), and a line of it opens its transactions with the balance after each (level 2), printable, full screen on a
+phone (`app/MemberBalances.php`, `modules/coop/_member_balances.php`, `assets/js/member_balances.js`; the views are
+answered by Member Information, `drill=`, and follow its rights and the member's branch). The Member Master List has a
+Water bills column (blank without a water-service account) whose amount opens those bills. The new report and the three
+statements by class are in Members & Others > Reports, each right after the report it comes from; the statements by
+class share the headings and the classification of the statements (moved into functions both use, the statements'
+output unchanged), and their Total is the statement. One migration (four report pages and their rights, MySQL 5.5); the
+manual (chapter 13) has the window and the four reports. See `UPGRADE_v64.txt`.

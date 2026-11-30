@@ -2063,6 +2063,62 @@ Checks::true('...read back: the second member good, "A water-service account is 
 $admin->post($ci . '&id=' . $c63id, ['_csrf' => $admin->csrf(), 'action' => 'cancel', 'id' => (string)$c63id]);
 Checks::eq('...the file closed, nothing saved', 'cancelled', (string)$q('SELECT status FROM coop_import_batches WHERE id = :i', ['i' => $c63id]));
 
+Checks::section('v64 Member Information: the balances by product and by transaction; the member lists and the statements by class');
+$bad64 = fn(string $b) => (bool)preg_match('/(Fatal error|Warning:|Notice:|Deprecated:|SQLSTATE|Uncaught)/', $b);
+$m64 = (int)$q('SELECT m.id FROM members m JOIN water_accounts w ON w.party_id = m.party_id JOIN bill_readings b ON b.member_id = w.pkey AND b.is_billed = 1 ORDER BY m.id LIMIT 1');
+$mp64 = 'index.php?p=coop.member&id=' . $m64;
+$admin->get($mp64);
+preg_match_all('/data-bal-open="[^"]*drill=(\w+)"/', $admin->body, $k64);
+Checks::eq('the member panel: Share capital, Savings, Time deposits, Loans and Water bills open by product', ['share', 'savings', 'td', 'loans', 'water'], $k64[1]);
+Checks::true('...Water bills with the open balance of the member\'s bills, in a panel of five', str_contains($admin->body, 'member-card-figs has-5') && str_contains($admin->body, '<span>Water bills</span>')
+    && str_contains($admin->body, 'js/member_balances.js') && !$bad64($admin->body));
+$fetch64 = ['X-Requested-With: fetch'];
+$ok64 = true;
+$why64 = '';
+foreach (['share', 'savings', 'td', 'loans', 'water'] as $kind) {
+    $admin->get($mp64 . '&drill=' . $kind, $fetch64);
+    if ($admin->status !== 200 || !str_contains($admin->body, 'data-bal-level="1"') || str_contains($admin->body, '<html') || $bad64($admin->body)) {
+        $ok64 = false;
+        $why64 .= "$kind ";
+    }
+}
+Checks::true('each balance by product (the window\'s view: a part of a page, no layout)', $ok64, $why64);
+$admin->get($mp64 . '&drill=water', $fetch64);
+$wl64 = $admin->body;
+preg_match('/data-bal-drill="(c\d+)"/', $wl64, $c64);
+Checks::true('...the water bills by bill code: a line that opens a bill code', (bool)$c64, substr(strip_tags($wl64), 0, 200));
+$admin->get($mp64 . '&drill=water&key=' . ($c64[1] ?? 'c0'), $fetch64);
+Checks::true('a bill code opens its invoices and payments, with the balance after each', $admin->status === 200 && str_contains($admin->body, 'data-bal-level="2"') && str_contains($admin->body, 'Invoices and payments')
+    && str_contains($admin->body, 'bal-c-invoice') && !$bad64($admin->body));
+$admin->get($mp64 . '&drill=water&key=c999999', $fetch64);
+Checks::true('a bill code the member has no bill of opens nothing', $admin->status === 200 && str_contains($admin->body, 'bal-empty') && !str_contains($admin->body, 'data-bal-level'));
+$admin->get($mp64 . '&drill=share', $fetch64);
+preg_match('/data-bal-drill="(p\d+)"/', $admin->body, $p64);
+$admin->get($mp64 . '&drill=share&key=' . ($p64[1] ?? 'p0'), $fetch64);
+Checks::true('share capital by product, then its deposits, dividends and withdrawals', $p64 && str_contains($admin->body, '>Dividend</th>') && str_contains($admin->body, '>Withdrawal</th>') && !$bad64($admin->body));
+$admin->get($mp64 . '&drill=loans&print=1');
+Checks::true('Print: the view on a page of its own, with the cooperative\'s heading, printed on load', $admin->status === 200 && str_contains($admin->body, 'coop-doc bal-print') && str_contains($admin->body, 'window.print()') && !$bad64($admin->body));
+$admin->get($mp64 . '&drill=water&key=' . ($c64[1] ?? 'c0'));
+Checks::true('the link of a report: Member Information with the window opening on the view', $admin->status === 200 && str_contains($admin->body, 'data-bal-auto=') && str_contains($admin->body, 'data-bal-auto-key="' . ($c64[1] ?? '') . '"'));
+$cas->get($mp64 . '&drill=water', $fetch64);
+Checks::true('a user who does not open Member Information gets no balance', $cas->status === 403 || !str_contains($cas->body, 'data-bal-level'), (string)$cas->status);
+// the reports
+$admin->get('index.php?p=rpt.coop_members');
+Checks::true('Member Master List: a Water bills column, the amounts opening the member\'s water bills', $admin->status === 200 && str_contains($admin->body, 'data-col="water">') && str_contains($admin->body, 'drill=water') && !$bad64($admin->body));
+foreach (['rpt.coop_member_accounts' => 'Member Master List per Detailed Account', 'rpt.coop_sfc_class' => 'Statement of Financial Condition by Class',
+          'rpt.coop_sop_class' => 'Statement of Operations by Class', 'rpt.coop_sce_class' => 'Statement of Changes in Equity by Class'] as $pk => $title) {
+    $admin->get('index.php?p=' . $pk);
+    Checks::true("$title opens", $admin->status === 200 && str_contains($admin->body, '<h1>' . $title . '</h1>') && str_contains($admin->body, 'id="rptTable"') && !$bad64($admin->body), (string)$admin->status);
+}
+$admin->get('index.php?p=rpt.coop_member_accounts');
+Checks::true('...the detailed accounts in groups (paid-up capital, savings deposits ...)', str_contains($admin->body, 'class="rpt-band">Paid-up capital</th>') && str_contains($admin->body, 'class="rpt-band">Water bills</th>'));
+$admin->get('index.php?p=rpt.coop_sfc_class');
+Checks::true('...the Statement of Financial Condition by Class: a column for each class and the Total', str_contains($admin->body, '>Total</th>') && str_contains($admin->body, 'TOTAL LIABILITIES AND MEMBERS'));
+$admin->get('index.php?p=home.reports');
+$pos64 = array_map(fn($t) => strpos($admin->body, '>' . $t . '<'), ['Member Master List', 'Member Master List per Detailed Account', 'Statement of Financial Condition', 'Statement of Financial Condition by Class',
+    'Statement of Operations', 'Statement of Operations by Class', 'Statement of Changes in Equity', 'Statement of Changes in Equity by Class']);
+Checks::true('the Report Center lists each new report right after the report it comes from', !in_array(false, $pos64, true) && $pos64 === array_values(array_unique($pos64)) && $pos64 == (function ($a) { sort($a); return $a; })($pos64), json_encode($pos64));
+
 // ======================================================================================== period close
 Checks::section('7.4c Period close');
 $admin->post('water/process/editBillPeriod.php', ['csrf_token' => $admin->csrf(), 'period_id' => $pid, 'action' => 'close', 'status' => 'closed']);

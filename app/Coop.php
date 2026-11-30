@@ -469,13 +469,22 @@ final class Coop
         return Dec::round(Dec::of($raw), 2);
     }
 
-    /** Shown beside a picker: current balances of a member in one line */
-    public static function memberSummary(int $memberId): array
+    /**
+     * Shown beside a picker: current balances of a member in one line. $withWater: also the open balance of the
+     * water bills of the member's water-service accounts ('water', null for a member without one; the member panel)
+     */
+    public static function memberSummary(int $memberId, bool $withWater = false): array
     {
         $sc = Dec::of(DB::value("SELECT COALESCE(SUM(a.balance),0) FROM sav_accounts a JOIN sav_products p ON p.id = a.product_id WHERE a.member_id = :m AND p.product_type = 'share_capital' AND a.status <> 'closed'", ['m' => $memberId]));
         $sv = Dec::of(DB::value("SELECT COALESCE(SUM(a.balance),0) FROM sav_accounts a JOIN sav_products p ON p.id = a.product_id WHERE a.member_id = :m AND p.product_type IN ('ordinary','special') AND a.status <> 'closed'", ['m' => $memberId]));
         $td = Dec::of(DB::value("SELECT COALESCE(SUM(a.balance),0) FROM sav_accounts a JOIN sav_products p ON p.id = a.product_id WHERE a.member_id = :m AND p.product_type = 'time_deposit' AND a.status <> 'closed'", ['m' => $memberId]));
         $ln = DB::row("SELECT COUNT(*) AS n, COALESCE(SUM(principal_balance + interest_balance + penalty_balance),0) AS bal FROM loan_accounts WHERE member_id = :m AND status IN ('current','past_due','restructured')", ['m' => $memberId]);
-        return ['share_capital' => $sc, 'savings' => $sv, 'time_deposits' => $td, 'loans' => (int)$ln['n'], 'loan_balance' => Dec::of($ln['bal'])];
+        // the open balance of the water bills of the member's water-service accounts (version 64); null: none
+        $water = null;
+        if ($withWater && MemberBalances::waterReady()) {
+            $mp = DB::row('SELECT id, party_id FROM members WHERE id = :m', ['m' => $memberId]);
+            $water = $mp ? MemberBalances::waterBalance($mp) : null;
+        }
+        return ['share_capital' => $sc, 'savings' => $sv, 'time_deposits' => $td, 'loans' => (int)$ln['n'], 'loan_balance' => Dec::of($ln['bal']), 'water' => $water];
     }
 }

@@ -198,8 +198,8 @@ final class BillAccounts
             if ($f['type'] !== '' && $f['type'] !== $t) {
                 return false;
             }
-            if ($t === 'sharecap' && $f['holder'] === 'customer') {
-                return false;   // a share capital bill is a member's
+            if ($t === 'sharecap' && ($f['holder'] === 'customer' || !empty($f['no_sharecap']))) {
+                return false;   // a share capital bill is a member's (and no water bill code: the member's balances leave it out)
             }
             if ($f['code'] === self::SC_CODE) {
                 return $t === 'sharecap';
@@ -248,6 +248,11 @@ final class BillAccounts
             }
             if (!$sc && $f['holder'] !== '') {
                 $w[] = ($f['holder'] === 'customer' ? 'NOT ' : '') . 'EXISTS (SELECT 1 FROM members mh WHERE mh.party_id = w.party_id)';
+            }
+            if (isset($f['acct_ids']) && !$sc) {
+                // some water-service accounts only (a member's, version 64): their ids, numbers by construction
+                $ids = array_values(array_unique(array_map('intval', (array)$f['acct_ids'])));
+                $w[] = $ids ? 'w.pkey IN (' . implode(',', $ids) . ')' : '1 = 0';
             }
             if ($f['code'] !== '' && $f['code'] !== self::SC_CODE && $n !== 'w') {
                 $w[] = "bc.code_id = :{$n}_code";
@@ -492,7 +497,8 @@ final class BillAccounts
             'acct_id' => $r['acct_id'] !== null ? (int)$r['acct_id'] : null, 'account_no' => trim((string)$r['acct_no']),
             'name' => self::holderName($r), 'kind' => (int)$r['is_member'] === 1 ? 'Member' : 'Customer',
             'zone' => $r['zone'] !== null ? (int)$r['zone'] : null, 'subgroup' => trim((string)$r['subgroup']),
-            'code' => $code, 'description' => $desc, 'detail' => $detail,
+            'code' => $code, 'code_id' => $r['code_id'] !== null && (int)$r['code_id'] > 0 ? (int)$r['code_id'] : null, 'code_desc' => trim((string)$r['code_desc']),
+            'description' => $desc, 'detail' => $detail,
             'full_description' => $desc . ($detail !== '' ? ' (' . $detail . ')' : ''),
             'bill_date' => $r['bill_date'] ? substr((string)$r['bill_date'], 0, 10) : null, 'due_date' => $due,
             'invoice_no' => (string)$r['inv'], 'amount' => $amount, 'paid' => $paid, 'balance' => $balance,
@@ -513,6 +519,80 @@ final class BillAccounts
             return ', ' . date('M Y', $a);
         }
         return ', ' . date('M j, Y', $a) . ' to ' . date('M j, Y', $b);
+    }
+
+    // ================================================================================== a member's bills (version 64)
+
+    /**
+     * Every bill of some water-service accounts (a member's: Member Information, the water bills balance and its
+     * drill-down), oldest first, open and fully paid, not cancelled, each made ready to show (line()). The Fixed Share
+     * Capital bills are left out: they have no bill code and are no receivable (the share capital is their account).
+     */
+    public static function billsOf(array $acctIds): array
+    {
+        if (!self::ready() || !$acctIds) {
+            return [];
+        }
+        $f = self::filters(['status' => 'all', 'sort' => 'bill_old']) + ['acct_ids' => $acctIds, 'no_sharecap' => true];
+        return self::rows($f, 0, self::EXPORT_MAX);
+    }
+
+    /**
+     * The balance of the open bills of each water-service account (acct_id => balance), the share capital bills left
+     * out: of the accounts given, or of every account ($acctIds null; the Member Master List).
+     */
+    public static function balancesByAccount(?array $acctIds = null): array
+    {
+        if (!self::ready() || ($acctIds !== null && !$acctIds)) {
+            return [];
+        }
+        $f = self::filters(['status' => 'open']) + ['no_sharecap' => true];
+        if ($acctIds !== null) {
+            $f['acct_ids'] = $acctIds;
+        }
+        [$sql, $p] = self::union($f);
+        $out = [];
+        foreach (DB::all("SELECT u.acct_id, COALESCE(SUM(u.amount - u.paid), 0) AS bal FROM ($sql) u GROUP BY u.acct_id", $p) as $r) {
+            $out[(int)$r['acct_id']] = Dec::round((string)$r['bal'], 2);
+        }
+        return $out;
+    }
+
+    /**
+     * The open balance of each bill code of every water-service account (acct_id => [code key => balance]), the share
+     * capital bills left out; the code key is the bill code's id, 0 for a bill without one (Member Master List per
+     * Detailed Account). $codes gets each key's name.
+     */
+    public static function balancesByCode(?array &$codes = null): array
+    {
+        $codes = [];
+        if (!self::ready()) {
+            return [];
+        }
+        $f = self::filters(['status' => 'open']) + ['no_sharecap' => true];
+        [$sql, $p] = self::union($f);
+        $out = [];
+        foreach (DB::all("SELECT u.acct_id, COALESCE(u.code_id, 0) AS cid, MAX(u.code) AS code, MAX(u.code_desc) AS code_desc, COALESCE(SUM(u.amount - u.paid), 0) AS bal
+                            FROM ($sql) u GROUP BY u.acct_id, COALESCE(u.code_id, 0)", $p) as $r) {
+            $cid = (int)$r['cid'];
+            $out[(int)$r['acct_id']][$cid] = Dec::round((string)$r['bal'], 2);
+            $codes[$cid] ??= self::codeLabel($cid, (string)$r['code'], (string)$r['code_desc']);
+        }
+        return $out;
+    }
+
+    /** A bill code as the member's balances name it: "WB - Water bill"; a bill without a code: "Water bill" */
+    public static function codeLabel(int $codeId, string $code, string $desc): string
+    {
+        $code = trim($code);
+        $desc = trim($desc);
+        if ($codeId <= 0 && $code === '') {
+            return 'Water bill';
+        }
+        if ($desc === '' || strcasecmp($desc, $code) === 0) {
+            return $code !== '' ? $code : 'Bill code #' . $codeId;
+        }
+        return ($code !== '' ? $code . ' - ' : '') . $desc;
     }
 
     // ================================================================================== the export

@@ -2,7 +2,7 @@
 
 One side menu for the whole system, the same on the cooperative/accounting pages and on the water pages. Every page is
 listed with its page-access key (the key Page Access Configuration and User Role Configuration work on). A user sees
-only the pages given to his roles. Generated from the page registry of `cowasco_sample` on 2026-11-08; the three pages of version 60 (FB POS, FB POS Menu & Groups, Cash Count Sheet) added.
+only the pages given to his roles. Generated from the page registry of `cowasco_sample` on 2026-11-08; the three pages of version 60 (FB POS, FB POS Menu & Groups, Cash Count Sheet) and the four reports of version 64 (Members & Others) added.
 
 There is one Accounting (Financial, Banking, reports), one Inventory and one Membership (Members & Others, Parties)
 section. The Water Billing menu holds only water operations; the former water accounting, inventory and user pages
@@ -23,7 +23,7 @@ are retired (table at the end) and open the page that replaces them.
 
 - **Transactions** (4): Member Center `coop.members`; Member Statement of Account `coop.member_statement`; Opening Balances Import `coop.import`; Consolidated Import `coop.consolidated_import`
 - **Setup** (7): Cooperative Profile & Policies `coop.profile`; Branches `coop.branches`; Member Types, Clusters & Other Lists `coop.lists`; Passbook Types `coop.passbooks`; Document Numbering `coop.numbering`; Document Templates `coop.templates`; Lines of Business `coop.business_units`
-- **Reports** (11): Member Master List `rpt.coop_members`; Membership Movement `rpt.coop_member_movement`; Share Capital Balances `rpt.coop_share_capital`; Capital Build-up `rpt.coop_cbu`; Statement of Financial Condition `rpt.coop_sfc`; Statement of Operations `rpt.coop_sop`; Statement of Changes in Equity `rpt.coop_sce`; Statutory Funds `rpt.coop_statutory_funds`; Subsidiary vs General Ledger Reconciliation `rpt.coop_sl_gl`; Document Print History `rpt.coop_document_prints`; Statement of Operations by Line of Business `rpt.sop_business_unit`
+- **Reports** (15): Member Master List `rpt.coop_members`; Member Master List per Detailed Account `rpt.coop_member_accounts`; Membership Movement `rpt.coop_member_movement`; Share Capital Balances `rpt.coop_share_capital`; Capital Build-up `rpt.coop_cbu`; Statement of Financial Condition `rpt.coop_sfc`; Statement of Financial Condition by Class `rpt.coop_sfc_class`; Statement of Operations `rpt.coop_sop`; Statement of Operations by Class `rpt.coop_sop_class`; Statement of Changes in Equity `rpt.coop_sce`; Statement of Changes in Equity by Class `rpt.coop_sce_class`; Statutory Funds `rpt.coop_statutory_funds`; Subsidiary vs General Ledger Reconciliation `rpt.coop_sl_gl`; Document Print History `rpt.coop_document_prints`; Statement of Operations by Line of Business `rpt.sop_business_unit`
 
 ## Teller
 

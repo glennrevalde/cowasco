@@ -51,7 +51,7 @@ try {
                     'total_due' => Dec::fix($d['total_due']), 'payoff' => Dec::fix($d['payoff']), 'interest_to_date' => Dec::fix($d['interest_to_date']),
                     'count_due' => $d['count_due'], 'next_due' => $d['next_due'], 'amortization' => Dec::fix((string)DB::value('SELECT total FROM loan_schedule WHERE loan_id = :l ORDER BY inst_no LIMIT 1', ['l' => $loan['id']]))];
             }
-            $s = Coop::memberSummary((int)$m['id']);
+            $s = Coop::memberSummary((int)$m['id'], true);
             json_out([
                 'member' => ['id' => (int)$m['id'], 'no' => $m['member_no'], 'name' => $m['full_name'], 'status' => $m['status'], 'hold' => (int)$m['hold_flag'] === 1,
                     'hold_reason' => (string)$m['hold_reason'], 'alert' => (string)$m['alert_note'], 'subscribed' => Dec::fix($m['subscribed_capital'])],

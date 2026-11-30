@@ -13,7 +13,7 @@ Coop::requireReady($PAGE['name'] ?? 'Cooperative');
 /** layout_start with the cooperative script */
 function coop_layout(string $title, array $opt = []): void
 {
-    $opt['js'] = array_merge((array)($opt['js'] ?? []), ['js/coop.js']);
+    $opt['js'] = array_merge((array)($opt['js'] ?? []), ['js/coop.js', 'js/member_balances.js']);
     layout_start($title, $opt);
 }
 
@@ -180,10 +180,15 @@ function member_pick(string $name, ?int $memberId, array $opt = []): string
         . '<div class="member-pick-list" hidden></div></div></div>';
 }
 
-/** The member panel: who they are, flags, and the balances at a glance */
-function member_card(array $m, bool $links = true): string
+/**
+ * The member panel: who they are, flags, and the balances at a glance. Each balance opens by product (or bill code),
+ * then by transaction, for a user who opens Member Information (version 64: modules/coop/_member_balances.php,
+ * assets/js/member_balances.js); a member with a water-service account also shows the water bills still owed.
+ * $auto: [kind, key] of a view to open with the page (a report's link to a balance).
+ */
+function member_card(array $m, bool $links = true, ?array $auto = null): string
 {
-    $s = Coop::memberSummary((int)$m['id']);
+    $s = Coop::memberSummary((int)$m['id'], true);
     $type = Members::types()[(int)$m['member_type_id']]['name'] ?? '';
     $flags = '';
     if ((int)$m['hold_flag'] === 1) {
@@ -195,15 +200,36 @@ function member_card(array $m, bool $links = true): string
     $name = $links && Access::page('coop.member') ? '<a href="' . h(url('coop.member', ['id' => $m['id']])) . '">' . h($m['full_name']) . '</a>' : h($m['full_name']);
     $photo = $m['photo_file'] ? '<img class="member-photo" src="' . h(url('file.member', ['id' => $m['id'], 'f' => 'photo'])) . '" alt="">'
         : '<span class="member-photo is-blank">' . h(mb_strtoupper(mb_substr((string)$m['first_name'] ?: (string)$m['full_name'], 0, 1) . mb_substr((string)$m['last_name'], 0, 1))) . '</span>';
+    $figs = [
+        'share' => ['Share capital', $s['share_capital']],
+        'savings' => ['Savings', $s['savings']],
+        'td' => ['Time deposits', $s['time_deposits']],
+        'loans' => ['Loans (' . (int)$s['loans'] . ')', $s['loan_balance']],
+    ];
+    if ($s['water'] !== null) {
+        $figs['water'] = ['Water bills', $s['water']];
+    }
+    $drill = Access::page('coop.member') && Coop::branchAllowed($m['branch_id'] ? (int)$m['branch_id'] : null);
+    $print = $drill && Access::can('coop.member', 'print');
+    $what = ['share' => 'the share capital by product', 'savings' => 'the savings by account', 'td' => 'the time deposits by product', 'loans' => 'the loans by loan code', 'water' => 'the water bills by bill code'];
+    $html = '';
+    foreach ($figs as $kind => [$label, $amount]) {
+        if ($drill) {
+            $html .= '<button type="button" class="mc-fig is-drill" data-bal-open="' . h(url('coop.member', ['id' => $m['id'], 'drill' => $kind])) . '"' . ($print ? ' data-bal-print' : '')
+                . ' aria-haspopup="dialog" title="' . h('Show ' . $what[$kind]) . '"><span>' . h($label) . '</span><strong>' . cm($amount) . '</strong>'
+                . '<i class="bi bi-chevron-right mc-go" aria-hidden="true"></i></button>';
+        } else {
+            $html .= '<div class="mc-fig"><span>' . h($label) . '</span><strong>' . cm($amount) . '</strong></div>';
+        }
+    }
+    $autoAttr = '';
+    if ($drill && $auto && isset($figs[$auto[0]])) {
+        $autoAttr = ' data-bal-auto="' . h(url('coop.member', ['id' => $m['id'], 'drill' => $auto[0]])) . '"' . ($auto[1] !== '' ? ' data-bal-auto-key="' . h($auto[1]) . '"' : '');
+    }
     return '<div class="member-card">' . $photo . '<div class="member-card-main"><div class="member-card-name">' . $name . '</div>'
         . '<div class="member-card-sub">' . h($m['member_no']) . ($type ? ', ' . h($type) : '') . ', ' . coop_status($m['status'])
         . ($m['branch_id'] ? ', ' . h(Coop::branchName((int)$m['branch_id'])) : '') . '</div>' . $flags . '</div>'
-        . '<div class="member-card-figs">'
-        . '<div><span>Share capital</span><strong>' . cm($s['share_capital']) . '</strong></div>'
-        . '<div><span>Savings</span><strong>' . cm($s['savings']) . '</strong></div>'
-        . '<div><span>Time deposits</span><strong>' . cm($s['time_deposits']) . '</strong></div>'
-        . '<div><span>Loans (' . (int)$s['loans'] . ')</span><strong>' . cm($s['loan_balance']) . '</strong></div>'
-        . '</div></div>';
+        . '<div class="member-card-figs' . (count($figs) === 5 ? ' has-5' : '') . '"' . $autoAttr . '>' . $html . '</div></div>';
 }
 
 /** The member a page works on: ?member=, checked for the user's branch */

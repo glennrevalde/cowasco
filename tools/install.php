@@ -109,6 +109,8 @@ run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_02_bill_accounts_cen
 run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_09_accounting_update_v40.sql');
 // version 61, the water bill prints Pre-Printed on the water bill form
 run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_16_water_bill_receipt_form.sql');
+// version 64 (workbook v26), Member Master List per Detailed Account and the three statements by class
+run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_23_member_balances_class_statements.sql');
 // the passbooks installed with the program: the savings passbook and the loan passbook of the former program, each
 // with its own design (Cooperative > Passbook Types)
 foreach (['Regular Passbook' => 'savings', 'Loan Passbook' => 'loan'] as $pbName => $pbLedger) {

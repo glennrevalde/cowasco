@@ -61,9 +61,10 @@ final class Browser
         return $this;
     }
 
-    public function get(string $path): self
+    /** $headers: more request headers, such as 'X-Requested-With: fetch' (a part of a page asked by its script) */
+    public function get(string $path, array $headers = []): self
     {
-        $ch = $this->handle('GET', $path);
+        $ch = $this->handle('GET', $path, null, false, $headers);
         return $this->finish($ch, curl_exec($ch));
     }
 

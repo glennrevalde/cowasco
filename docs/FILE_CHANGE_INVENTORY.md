@@ -9,10 +9,10 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 | Cooperative system, changed | 219 |
 | Water system, unchanged (under water/) | 24 |
 | Water system, adapted (under water/) | 214 |
-| New | 417 |
+| New | 425 |
 | Cooperative files not shipped | 1 |
 | Water files not shipped | 61 |
-| **Shipped in total** | **1527** |
+| **Shipped in total** | **1535** |
 
 ## New files
 
@@ -52,6 +52,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `UPGRADE_v61.txt`
 - `UPGRADE_v62.txt`
 - `UPGRADE_v63.txt`
+- `UPGRADE_v64.txt`
 - `app/AccountTypes.php`
 - `app/Attachments.php`
 - `app/BillAccounts.php`
@@ -67,6 +68,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `app/LoanImport.php`
 - `app/LoanTxn.php`
 - `app/LoanVouchers.php`
+- `app/MemberBalances.php`
 - `app/MemberDefaults.php`
 - `app/QuickAdd.php`
 - `app/Recost.php`
@@ -92,6 +94,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `assets/js/loan_collection.js`
 - `assets/js/loan_pick.js`
 - `assets/js/loan_release.js`
+- `assets/js/member_balances.js`
 - `assets/js/passbook_designer.js`
 - `assets/js/passbook_run.js`
 - `assets/js/savings.js`
@@ -115,6 +118,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `assets/manual/img/coa_accounts__import.jpg`
 - `assets/manual/img/coop_consolidated_import__main.jpg`
 - `assets/manual/img/coop_consolidated_import__td.jpg`
+- `assets/manual/img/coop_member__balances.jpg`
 - `assets/manual/img/coop_member__water.jpg`
 - `assets/manual/img/coop_members__import.jpg`
 - `assets/manual/img/coop_passbooks__test.jpg`
@@ -238,6 +242,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `database/migrations/2027_05_02_bill_accounts_center.sql`
 - `database/migrations/2027_05_09_accounting_update_v40.sql`
 - `database/migrations/2027_05_16_water_bill_receipt_form.sql`
+- `database/migrations/2027_05_23_member_balances_class_statements.sql`
 - `database/seeds/water_reference.sql`
 - `docs/ACCOUNTING_UPDATE_V40_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V10_CHECKLIST.md`
@@ -256,6 +261,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `docs/ADDITIONAL_MODULE_V23_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V24_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V25_CHECKLIST.md`
+- `docs/ADDITIONAL_MODULE_V26_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V2_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V3_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V4_CHECKLIST.md`
@@ -296,6 +302,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `modules/coop/_loan_ledgers.php`
 - `modules/coop/_loan_release.php`
 - `modules/coop/_loan_voucher.php`
+- `modules/coop/_member_balances.php`
 - `modules/coop/consolidated_import.php`
 - `modules/coop/loan_vouchers.php`
 - `modules/coop/sav_center.php`
@@ -342,6 +349,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `tests/coop/cases_v60.php`
 - `tests/coop/cases_v61.php`
 - `tests/coop/cases_v63.php`
+- `tests/coop/cases_v64.php`
 - `tests/coop/cases_water.php`
 - `tests/platform/provision_test.php`
 - `tests/platform/run.sh`

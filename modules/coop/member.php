@@ -14,6 +14,17 @@ if ($m && !Coop::branchAllowed($m['branch_id'] ? (int)$m['branch_id'] : null)) {
 }
 $tab = in_array(g('tab'), ['profile', 'accounts', 'documents', 'history'], true) && $m ? (string)g('tab') : 'profile';
 
+// the balances of the member panel by product and by transaction (version 64): the window asks for its views here;
+// a link with drill= (a report's) opens the page with the window on that view
+$balAuto = null;
+$balKind = is_string(g('drill')) ? (string)g('drill') : '';
+if ($m && isset(MemberBalances::KINDS[$balKind])) {
+    require_once __DIR__ . '/_member_balances.php';
+    $balKey = is_string(g('key')) && preg_match('/^[pac]\d{1,10}$/', (string)g('key')) ? (string)g('key') : '';
+    bal_respond($m, $balKind, $balKey);
+    $balAuto = [$balKind, $balKey];
+}
+
 $textFields = ['salutation' => 10, 'last_name' => 60, 'first_name' => 60, 'middle_name' => 60, 'suffix' => 10, 'birth_place' => 120, 'gender' => 1, 'civil_status' => 12, 'nationality' => 40,
     'tin' => 20, 'email' => 120, 'mobile' => 40, 'res_house' => 60, 'res_street' => 120, 'res_barangay' => 80, 'res_city' => 80, 'res_province' => 80, 'res_postal' => 10,
     'prov_house' => 60, 'prov_street' => 120, 'prov_city' => 80, 'prov_province' => 80, 'prov_postal' => 10, 'off_house' => 60, 'off_street' => 120, 'off_city' => 80, 'off_province' => 80, 'off_postal' => 10,
@@ -355,7 +366,7 @@ $sgBox = function (string $html) use ($sgCan, $sgCreate, $sgEdit): string {
 coop_layout($m ? $m['full_name'] : 'New member', ['actions' => implode(' ', $actions), 'js' => $sgCan ? ['js/subgroup_manager.js'] : []]);
 
 if ($m) {
-    echo '<div class="mb-3">' . member_card($m, false) . '</div>';
+    echo '<div class="mb-3">' . member_card($m, false, $balAuto) . '</div>';
     echo coop_tabs(['profile' => 'Profile', 'accounts' => 'Accounts and loans', 'documents' => 'Documents', 'history' => 'History and notes'], $tab, $pageKey, ['id' => $m['id']]);
 }
 

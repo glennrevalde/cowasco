@@ -298,12 +298,18 @@ return [
         'coop.numbering'          => ['coop', 'Document Numbering', 'setup', 'Setup', 'coop/numbering.php', [], 1],
         'coop.templates'          => ['coop', 'Document Templates', 'setup', 'Setup', 'coop/templates.php', [], 1],
         'rpt.coop_members'        => ['coop', 'Member Master List', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_members'], 1],
+        // version 64 (workbook v26): every member with each product, bill code and receivable in a column of its own
+        'rpt.coop_member_accounts' => ['coop', 'Member Master List per Detailed Account', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_member_accounts'], 1],
         'rpt.coop_member_movement'=> ['coop', 'Membership Movement', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_member_movement'], 1],
         'rpt.coop_share_capital'  => ['coop', 'Share Capital Balances', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_share_capital'], 1],
         'rpt.coop_cbu'            => ['coop', 'Capital Build-up', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_cbu'], 1],
         'rpt.coop_sfc'            => ['coop', 'Statement of Financial Condition', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_sfc'], 1],
+        // version 64 (workbook v26): the three cooperative statements with a column for each class (Financial > Class List)
+        'rpt.coop_sfc_class'      => ['coop', 'Statement of Financial Condition by Class', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_sfc_class'], 1],
         'rpt.coop_sop'            => ['coop', 'Statement of Operations', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_sop'], 1],
+        'rpt.coop_sop_class'      => ['coop', 'Statement of Operations by Class', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_sop_class'], 1],
         'rpt.coop_sce'            => ['coop', 'Statement of Changes in Equity', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_sce'], 1],
+        'rpt.coop_sce_class'      => ['coop', 'Statement of Changes in Equity by Class', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_sce_class'], 1],
         'rpt.coop_statutory_funds'=> ['coop', 'Statutory Funds', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_statutory_funds'], 1],
         'rpt.coop_sl_gl'          => ['coop', 'Subsidiary vs General Ledger Reconciliation', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_sl_gl'], 1],
         'rpt.coop_document_prints'=> ['coop', 'Document Print History', 'report', 'Reports', 'reports/run.php', ['report' => 'coop_document_prints'], 1],

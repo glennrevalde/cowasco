@@ -1,0 +1,84 @@
+G-SMaRT Integrated Cooperative System - version 64 (2026-11-30)
+=================================================================
+
+The requests of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v26.xlsx: the member's balances by product and by
+transaction, the water bills of the members, Member Master List per Detailed Account, and the Statements of
+Financial Condition, Operations and Changes in Equity by Class.
+
+This package holds only the files changed or added since version 63. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 63 must be in place first.
+
+What to run on the database
+---------------------------
+database/migrations/2027_05_23_member_balances_class_statements.sql (back up the database first)
+    phpMyAdmin: click the database > Import > choose the file > Go
+    Navicat:    right-click the database > Execute SQL File
+It adds the four report pages below, each given to the roles that open the report it comes from (with
+the same Print right). No table and no amount is changed. It can be run again safely: a right taken
+away later on Page Access Configuration stays away. Until it is run, the program asks for it.
+Then press Ctrl+F5 once in the browser.
+The bundled databases (database/accounting_system.sql and database/accounting_system_clean.sql, from
+which a new company is made) already have it.
+
+What changed
+------------
+Members & Others > Member Information (and every page that shows the member panel: Member Statement of
+Account, the savings, time deposit and loan pages, the teller's receipt)
+- The member panel has a fifth balance, Water bills: what the member still owes on the bills of the
+  member's water-service accounts (those of the member's party), every bill code: water bills,
+  one-time, installment and recurring bills, not cancelled. It shows only for a member with a
+  water-service account. The Fixed Share Capital bills are not in it (they are the share capital's).
+- Each of the five balances is a button. A click opens a window over the page with the balance:
+    Share capital   by share capital product (with the subscribed capital and the unpaid subscription)
+    Savings         by savings account (product and account number)
+    Time deposits   by time deposit product (principal and the interest accrued to date)
+    Loans           by loan code (the loan product: principal, interest, penalty and balance)
+    Water bills     by bill code (billed, paid, balance)
+  A line opens its transactions, each with the balance after it:
+    Share capital   the deposits, dividends (interest on share capital and patronage refund, less the
+                    tax withheld) and withdrawals of each account
+    Savings         the deposits, interest (less the tax withheld) and withdrawals of the account
+    Time deposits   each placement (certificate, dates, term, rate, maturity value), its deposits and
+                    withdrawals, and its interest accruals
+    Loans           each loan, its release and payments (the principal, interest and penalty of each
+                    payment), and its penalties, waivers and adjustments when it has any
+    Water bills     the invoices of the bill code and the official receipts applied to them
+  Back returns to the list, Print prints what the window shows (with the Print right on Member
+  Information), Esc or Close closes it. On a phone the window takes the whole screen and each line is a
+  block of its own. The references open the voucher, receipt or bill for a user who may open them.
+
+Members & Others > Reports > Member Master List
+- A Water bills column after Loans outstanding: what each member with a water connection still owes on
+  the bills of the member's water-service accounts, every bill code; blank for a member without a
+  water-service account. The amount opens the member's water bills by bill code. Water-service account
+  (the account numbers) is an extra column (Modify Report > Columns).
+
+Members & Others > Reports > Member Master List per Detailed Account (new, after Member Master List)
+- One line per member (the same filters as the Member Master List, and Only members with an amount),
+  with a column for each:
+    Paid-up capital     share capital product
+    Savings deposits    savings product
+    Time deposits       time deposit product
+    Loans receivable    loan product (the principal still owed)
+    Water bills         bill code (the open bills of the member's water-service accounts)
+    Other receivables   receivable account marked With SL in the Chart of Accounts (advances and the
+                        like: the member's balance in the general ledger), other than the loan and water
+                        receivables
+  Each group has a Total when it has more than one column; a column is shown when a member of the list
+  has an amount in it. An amount opens the member's balance on that product, loan code or bill code (an
+  other receivable: the member's Subsidiary Ledger of the account).
+
+Members & Others > Reports > the statements by class (new, each after its statement)
+- Statement of Financial Condition by Class, Statement of Operations by Class and Statement of Changes in
+  Equity by Class: the cooperative statements with a column for each class (Financial > Class List),
+  Unclassified for the entries without a class, and the Total, which is the statement itself. The
+  Statement of Changes in Equity by Class is in four blocks (paid-up share capital, statutory funds,
+  undivided net surplus and other equity, total members' equity), each with its balance at the start,
+  its changes and its balance at the end. An amount opens the account's General Ledger for that class.
+  A class that does not balance on its own (an entry with a different class on each side) is named in
+  the note.
+
+The Help button of each new report opens its section of the manual (chapter 13, Cooperative Management).
