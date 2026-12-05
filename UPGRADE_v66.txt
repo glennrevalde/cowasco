@@ -1,0 +1,56 @@
+G-SMaRT Integrated Cooperative System - version 66 (2026-12-05)
+=================================================================
+
+The request of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v28.xlsx (Sheet3): on Collections (Cashier), add an
+"Installment Billing", a "One-Time Billing" or a "Fixed Share Capital Billing" to the member under collection, to fast
+track the billing of unbilled transactions; the member's name filled in on the new billing, the collection form updated
+with the new bill when it is saved, and the collection carried on. (Sheet2 repeats the requests of v27, Loan Products:
+done in version 65.)
+
+This package holds only the files changed or added since version 65. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 65 must be in place first.
+
+What to run on the database
+---------------------------
+Nothing. Version 66 has no update script. The three billings use the rights of their own pages: a user sees a billing
+on the cashier page when the role has that billing page with its Create right (Page Access Configuration: Water
+Billing > Installment Billing, One-Time Billing, Fixed Share Capital Billing). Press Ctrl+F5 once in the browser.
+
+What changed
+------------
+Water Billing > Collection > Collections (Cashier)
+- Under the receivables of the member chosen, "Bill this member now": Installment Billing, One-Time Billing and Fixed
+  Share Capital Billing (each only to a user who may create on that billing page).
+- Each opens its billing form over the collection form, with the member under collection filled in (and fixed). The
+  date of the transaction is the date of the bill, the class of the receipt (when chosen) the class of the bill.
+    Installment Billing           the bill code (a material: the quantity, priced from the bill code, within the
+                                  stock), the total amount, the term, the payment mode, the amortization type and the
+                                  start date; the payments shown as you type (a flexible schedule's payments typed,
+                                  adding up to the total), the class
+    One-Time Billing              the charges ticked, each with its amount (a material by its quantity), the date
+                                  issued, the term and the due date or No due date, the class
+    Fixed Share Capital Billing   the cooperative member who is the same person as the water-service account, the
+                                  share capital account (one already on fixed billing is shown with its next posting
+                                  and not offered again), the frequency, the amount, the start date, the posting day
+                                  and the term; what will be posted and when
+  The discount privileges of the account are named; they are applied when the bill is saved, as on the pages.
+- Save installment contract, Post charge or Save fixed billing saves the bill through the billing page's own process,
+  with its checks, its journal entry (none for a share capital bill, as before) and its audit trail: the same bill as
+  one made on its page. A refused save keeps the form as typed and says why.
+- The window closes and the receivables are listed again: the new bill is marked New and ticked for this collection
+  (the first payment of an installment contract, every one-time charge, the share capital bill of a posting day already
+  come). What was ticked before stays ticked with its amounts. The cashier carries on: the amount tendered, Confirm
+  Payment.
+- The member search also finds a water-service account with nothing open yet ("No open items"), for a user who may bill
+  it, after the accounts with open items of the same rank. A cashier with no billing right finds only the accounts with
+  open items, as before.
+- On a phone the window takes the whole screen and the three billings are one under the other; the receivables'
+  heading keeps "Receivables for" and the name on one line.
+
+Water Billing > Help Center (Water billing manual) and its downloads (Word, PDF)
+- Version 2.8 of the water billing manual: "Billing the member under collection" in Collections, Partial Payments,
+  Other Fees, and Receipts, the article "Bill a member at the cashier, then collect the new bill", and a line in
+  One-Time Billing, Installment Billing and Fixed Share Capital Billing.

@@ -9,10 +9,10 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 | Cooperative system, changed | 219 |
 | Water system, unchanged (under water/) | 24 |
 | Water system, adapted (under water/) | 214 |
-| New | 440 |
+| New | 447 |
 | Cooperative files not shipped | 1 |
 | Water files not shipped | 61 |
-| **Shipped in total** | **1550** |
+| **Shipped in total** | **1557** |
 
 ## New files
 
@@ -54,6 +54,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `UPGRADE_v63.txt`
 - `UPGRADE_v64.txt`
 - `UPGRADE_v65.txt`
+- `UPGRADE_v66.txt`
 - `app/AccountTypes.php`
 - `app/Attachments.php`
 - `app/BillAccounts.php`
@@ -269,6 +270,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `docs/ADDITIONAL_MODULE_V25_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V26_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V27_CHECKLIST.md`
+- `docs/ADDITIONAL_MODULE_V28_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V2_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V3_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V4_CHECKLIST.md`
@@ -358,6 +360,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `tests/coop/cases_v63.php`
 - `tests/coop/cases_v64.php`
 - `tests/coop/cases_v65.php`
+- `tests/coop/cases_v66.php`
 - `tests/coop/cases_water.php`
 - `tests/coop/fixtures/v65_biff5.xls`
 - `tests/coop/fixtures/v65_libreoffice.xls`
@@ -419,6 +422,9 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `water/common/accountProfileHelpers.php`
 - `water/common/billBalanceUploadHelpers.php`
 - `water/common/billEditorHelpers.php`
+- `water/common/collection-billing.css`
+- `water/common/collection-billing.js`
+- `water/common/collectionBillingHelpers.php`
 - `water/common/fonts.css`
 - `water/common/import-review.css`
 - `water/common/import-review.js`
@@ -438,6 +444,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `water/process/addressSubgroups.php`
 - `water/process/billBalanceUpload.php`
 - `water/process/deleteReading.php`
+- `water/process/getCollectionBillingOptions.php`
 - `water/process/getIndividualSoaData.php`
 - `water/process/getMemberLoanDue.php`
 - `water/process/oneTimeBillImport.php`

@@ -3,8 +3,8 @@
         "product": "Water Billing",
         "title": "Water Billing User Manual",
         "subtitle": "Water operations in the integrated cooperative system",
-        "version": "2.7",
-        "revision_date": "8 November 2026",
+        "version": "2.8",
+        "revision_date": "5 December 2026",
         "audience": "System administrators, billing officers, meter readers, cashiers, accountants, inventory officers and authorized report users",
         "support_note": "Page availability depends on the user's roles and the pages given to them in Page Access Configuration."
     },
@@ -580,6 +580,40 @@
                 "Excess cash is change; it is not added as an uncontrolled customer credit.",
                 "If a timeout occurs, search Payment History before attempting another submission to avoid duplicate collection attempts.",
                 "Print Receipt prints only the entries, on the cooperative's water bill form: one row of the sheet, 8.5 x 4 inches, the COWASSCO's copy on the left and the Consumer's copy on the right, in black Arial Bold, at once and with no header or footer of the browser (Pre-Printed, the default since version 61, on Company, Security & Closing Date > Water Billing). \"Print on plain paper\" on the receipt prints the whole receipt once, on Letter bond paper."
+            ]
+        },
+        {
+            "id": "bill-at-cashier",
+            "category": "Collections",
+            "title": "Bill a member at the cashier, then collect the new bill",
+            "summary": "Installment Billing, One-Time Billing and Fixed Share Capital Billing for the member under collection, from Collections (Cashier): the bill is saved by its own page's rules and listed at once, ticked.",
+            "keywords": [
+                "bill at the cashier",
+                "unbilled",
+                "fast track",
+                "installment",
+                "one-time",
+                "share capital",
+                "fixed share capital",
+                "new bill",
+                "collection"
+            ],
+            "page": "water_bills_collection",
+            "page_file": "water_bills_collection.php",
+            "steps": [
+                "Search the member on Collections (Cashier) and choose the name. The search also finds a water-service account with nothing open yet (No open items), for a user who may bill it.",
+                "Under the receivables, Bill this member now offers Installment Billing, One-Time Billing and Fixed Share Capital Billing, each to a user whose role has the Create right of that billing page (Page Access Configuration).",
+                "Click the billing. Its form opens over the collection form with the member under collection filled in; the member cannot be changed there. The date of the transaction is the date of the bill (Date issued, Start date) and the class of the receipt, when chosen, is the class of the bill.",
+                "Fill in the form as on the billing page: the bill code, amount, term, payment mode, amortization type and start date of an installment contract, with its payments shown at once (a flexible schedule's payments are typed and must add up to the total); the charges ticked with their amounts, the date issued and the due date (or No due date) of one-time bills; the share capital account, frequency, amount, start date, posting day and term of a fixed share capital billing.",
+                "Click Save installment contract, Post charge or Save fixed billing. The bill is saved by the billing page's own rules, with its own journal entry (none for a share capital bill), exactly as if it were made on that page.",
+                "The window closes and the receivables are listed again: the new bill is marked New and ticked for this collection (the first payment of an installment contract; every one-time charge; the share capital bill posted today). What was ticked before stays ticked with its amounts.",
+                "Collect as usual: the class of the receipt, the amount tendered, Confirm Payment."
+            ],
+            "notes": [
+                "A refused save keeps the form as typed and says why (for example the class, a quantity above the stock, payments that do not add up, an account already on fixed billing); nothing is saved.",
+                "Fixed Share Capital Billing needs a cooperative member who is the same person as the water-service account, with an open share capital account not yet on fixed billing. The window says so otherwise, and lists the billing an account is already on with its next posting. A first posting day after today lists the bill on its day.",
+                "The bills made here are on Installment Billing, One-Time Billing and Fixed Share Capital Billing like the others: change, cancel or delete them there.",
+                "A cashier without the Create right of a billing page does not see its button; the collection works as before."
             ]
         },
         {
@@ -1469,6 +1503,9 @@
                         "Type the amount of each charge ticked. A material (an inventory bill code) is billed by its quantity: type the quantity and the amount follows its sales price; the stock on hand is shown beside it.",
                         "Check the total under the list (the charges ticked and their sum), the dates, the term and the class.",
                         "Post: one one-time bill and one invoice is made for each charge ticked, all on the same form. Nothing is posted if one of them is refused (for example a material short of stock)."
+                    ],
+                    "bullets": [
+                        "One-time charges can also be issued from Collections (Cashier) for the member under collection (One-Time Billing under the receivables): the same form and rules, and the new bills are listed there at once, ticked for the collection."
                     ]
                 },
                 {
@@ -1534,7 +1571,8 @@
                         "Delete takes the member off fixed billing (with a reason): the unpaid bills, and the rest of a partly paid one, are cancelled; what was collected stays on the share capital account. Added again later, the member is never billed twice for a month.",
                         "No bill is posted for a share capital account that is closed or a member who is no longer active: the page shows Not billed beside the member.",
                         "Bills lists the bills of a member: posting date, amount, collected, status and receipts.",
-                        "The cashier collects a member's bills on the member's water-service account (the same person, one Party ID). A member with no water-service account is flagged on the page."
+                        "The cashier collects a member's bills on the member's water-service account (the same person, one Party ID). A member with no water-service account is flagged on the page.",
+                        "A member can also be put on fixed billing from Collections (Cashier), on the member's water-service account (Fixed Share Capital Billing under the receivables): the same form and rules, and the bill of a posting day already come is listed there at once, ticked for the collection."
                     ]
                 },
                 {
@@ -1584,6 +1622,9 @@
                         "Choose compatible payment mode and term.",
                         "Allow the system to generate fixed dates and exact cents, or enter a fully reconciled flexible schedule.",
                         "Review and save the contract."
+                    ],
+                    "bullets": [
+                        "An installment contract can also be made from Collections (Cashier) for the member under collection (Installment Billing under the receivables): the same form and rules, and its first payment is listed there at once, ticked for the collection."
                     ]
                 },
                 {
@@ -1637,6 +1678,24 @@
                         "Enter the validated business date and cash tender.",
                         "Confirm totals and change.",
                         "Submit once and print the receipt."
+                    ]
+                },
+                {
+                    "heading": "Billing the member under collection",
+                    "steps": [
+                        "Search the member on Collections (Cashier) and choose the name. The search also finds a water-service account with nothing open yet (No open items), for a user who may bill it.",
+                        "Under the receivables, Bill this member now offers Installment Billing, One-Time Billing and Fixed Share Capital Billing, each to a user whose role has the Create right of that billing page (Page Access Configuration).",
+                        "Click the billing. Its form opens over the collection form with the member under collection filled in; the member cannot be changed there. The date of the transaction is the date of the bill (Date issued, Start date) and the class of the receipt, when chosen, is the class of the bill.",
+                        "Fill in the form as on the billing page: the bill code, amount, term, payment mode, amortization type and start date of an installment contract, with its payments shown at once (a flexible schedule's payments are typed and must add up to the total); the charges ticked with their amounts, the date issued and the due date (or No due date) of one-time bills; the share capital account, frequency, amount, start date, posting day and term of a fixed share capital billing.",
+                        "Click Save installment contract, Post charge or Save fixed billing. The bill is saved by the billing page's own rules, with its own journal entry (none for a share capital bill), exactly as if it were made on that page.",
+                        "The window closes and the receivables are listed again: the new bill is marked New and ticked for this collection (the first payment of an installment contract; every one-time charge; the share capital bill posted today). What was ticked before stays ticked with its amounts.",
+                        "Collect as usual: the class of the receipt, the amount tendered, Confirm Payment."
+                    ],
+                    "bullets": [
+                        "A refused save keeps the form as typed and says why (for example the class, a quantity above the stock, payments that do not add up, an account already on fixed billing); nothing is saved.",
+                        "Fixed Share Capital Billing needs a cooperative member who is the same person as the water-service account, with an open share capital account not yet on fixed billing. The window says so otherwise, and lists the billing an account is already on with its next posting. A first posting day after today lists the bill on its day.",
+                        "The bills made here are on Installment Billing, One-Time Billing and Fixed Share Capital Billing like the others: change, cancel or delete them there.",
+                        "A cashier without the Create right of a billing page does not see its button; the collection works as before."
                     ]
                 },
                 {

@@ -2199,6 +2199,151 @@ Checks::true('Delete the selected (two products, one reason): both deleted, in t
     && (int)$q('SELECT COUNT(*) FROM loan_products WHERE id IN (:a, :b)', ['a' => $idB, 'b' => $idC]) === 0
     && (int)$q("SELECT COUNT(*) FROM audit_trail WHERE action = 'delete' AND record_type = 'loan_product' AND reason = 'Imported by mistake'") === 2);
 
+// ======================================================================================== v66 (workbook v28)
+Checks::section('v66 Collections (Cashier): Installment Billing, One-Time Billing and Fixed Share Capital Billing for the member under collection');
+require_once APP_ROOT . '/water/common/waterBillCodeExclusionHelpers.php';
+$xhr = ['X-Requested-With: XMLHttpRequest'];
+$cls66 = ['class_id' => $classId];   // $org is another account by now (7.8)
+$admin->get('water/views/water_bills_collection.php');
+Checks::true('the Receivables card offers Installment Billing, One-Time Billing and Fixed Share Capital Billing, with their window', $admin->status === 200 && str_contains($admin->body, 'data-qb="installment"')
+    && str_contains($admin->body, 'data-qb="onetime"') && str_contains($admin->body, 'data-qb="sharecap"') && str_contains($admin->body, 'id="qbModal"') && str_contains($admin->body, 'collection-billing.js')
+    && str_contains($admin->body, 'Bill this member now') && !$bad64($admin->body));
+$cas->get('water/views/water_bills_collection.php');
+Checks::true('...not for a cashier without the Create right of those billing pages (the collection works as before)', $cas->status === 200 && !str_contains($cas->body, 'data-qb="') && !str_contains($cas->body, 'id="qbModal"') && !$bad64($cas->body));
+
+// an account with nothing open: found by a user who may bill it, so the unbilled transaction is billed and collected
+$none66 = 0;
+foreach (DB::column("SELECT pkey FROM water_accounts WHERE status = 'A' AND pkey NOT IN (" . implode(',', $accts) . ") ORDER BY pkey DESC LIMIT 80") as $k) {
+    $admin->get('water/process/getAllReceivables.php?member_id=' . $k);
+    if ($admin->status === 200 && $admin->json === [] && trim($admin->body) === '[]') {
+        $none66 = (int)$k;
+        break;
+    }
+}
+$noneName66 = (string)$q("SELECT CONCAT_WS(', ', NULLIF(lastname, ''), NULLIF(firstname, '')) FROM water_accounts WHERE pkey = :p", ['p' => $none66]);
+$admin->get('water/process/searchAllReceivables.php?q=' . rawurlencode((string)$q('SELECT COALESCE(NULLIF(account_number, \'\'), pkey) FROM water_accounts WHERE pkey = :p', ['p' => $none66])));
+$hit66 = array_values(array_filter((array)$admin->json, fn($r) => (int)($r['pkey'] ?? 0) === $none66));
+Checks::true('the cashier\'s search finds an account with nothing open yet, to bill it (' . $noneName66 . ')', $none66 > 0 && $hit66 && (int)$hit66[0]['unpaid_count'] === 0, json_encode($admin->json));
+$cas->get('water/process/searchAllReceivables.php?q=' . rawurlencode((string)$q('SELECT COALESCE(NULLIF(account_number, \'\'), pkey) FROM water_accounts WHERE pkey = :p', ['p' => $none66])));
+Checks::true('...a cashier who may not bill finds only the accounts with open items, as before', $cas->status === 200 && !array_filter((array)$cas->json, fn($r) => (int)($r['pkey'] ?? 0) === $none66));
+
+// the window's options
+$admin->get('water/process/getCollectionBillingOptions.php?type=onetime&member_id=' . $E, $xhr);
+$opt66 = $admin->json;
+$reserved66 = water_billing_reserved_bill_code_id(DB::pdo());
+Checks::true('One-Time Billing window: the account under collection filled in, the bill codes (not the water bill\'s)', ($opt66['success'] ?? false) === true && (int)($opt66['member']['pkey'] ?? 0) === $E
+    && count($opt66['bill_codes'] ?? []) > 1 && !in_array($reserved66, array_map('intval', array_column($opt66['bill_codes'] ?? [], 'id')), true), substr($admin->body, 0, 300));
+$admin->get('water/process/getCollectionBillingOptions.php?type=other&member_id=' . $E, $xhr);
+Checks::eq('...an unknown billing is refused', 400, $admin->status);
+$admin->get('water/process/getCollectionBillingOptions.php?type=onetime&member_id=999999999', $xhr);
+Checks::eq('...an account not found is refused', 404, $admin->status);
+$cas->get('water/process/getCollectionBillingOptions.php?type=onetime&member_id=' . $E, $xhr);
+Checks::true('...a cashier without the Create right of One-Time Billing is refused (403)', $cas->status === 403 && str_contains((string)($cas->json['error'] ?? ''), 'Create right'), $cas->body);
+
+// One-Time Billing from the cashier: two charges, answered in JSON (a second service charge set up as on Bill Codes,
+// with the accounts of the first)
+if (count(array_filter($opt66['bill_codes'] ?? [], fn($c) => !$c['inventory'])) < 2) {
+    $tpl66 = $row("SELECT * FROM bill_codes WHERE type <> 'Inventory' AND code_id <> :r AND ar_account IS NOT NULL AND income_account IS NOT NULL ORDER BY code_id LIMIT 1", ['r' => $reserved66]);
+    DB::insert('bill_codes', ['code' => 'INSPECTION FEE', 'description' => 'Service inspection (e2e v66)', 'type' => 'Service', 'ar_account' => $tpl66['ar_account'], 'income_account' => $tpl66['income_account'],
+        'cost_price' => '0.00', 'sales_price' => '120.00', 'allow_member_discount' => 0, 'modified_by' => $adminId, 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')]);
+    $admin->get('water/process/getCollectionBillingOptions.php?type=onetime&member_id=' . $E, $xhr);
+    $opt66 = $admin->json;
+}
+$plain66 = array_values(array_filter($opt66['bill_codes'] ?? [], fn($c) => !$c['inventory']));
+[$c66a, $c66b] = [$plain66[0], $plain66[1]];
+$otForm66 = ['csrf_token' => $admin->csrf(), 'member_id' => $E, 'bill_date' => $today, 'term_days' => 7, 'due_date' => date('Y-m-d', strtotime($today . ' +7 days')),
+    'charges' => [$c66a['id'] => ['on' => 1, 'amount' => '150.00'], $c66b['id'] => ['on' => 1, 'amount' => '75.50']]];
+$otBefore66 = (int)$q('SELECT COUNT(*) FROM one_time_bills');
+$admin->post('water/process/addOneTimeBill.php', $otForm66, $xhr);
+Checks::true('a bill without its class is refused in JSON (422), nothing saved', $admin->status === 422 && ($admin->json['success'] ?? true) === false
+    && str_contains((string)($admin->json['error'] ?? ''), 'class') && (int)$q('SELECT COUNT(*) FROM one_time_bills') === $otBefore66, substr($admin->body, 0, 200));
+$admin->post('water/process/addOneTimeBill.php', $otForm66 + $cls66, $xhr);
+$ids66 = array_map('intval', (array)($admin->json['bill_ids'] ?? []));
+$gross66 = $ids66 ? (string)$q('SELECT SUM(gross_amount) FROM one_time_bills WHERE bill_id IN (' . implode(',', $ids66) . ') AND member_id = :m AND status = \'unpaid\'', ['m' => $E]) : '';
+Checks::true('One-Time Billing from the cashier: the two charges saved, answered in JSON with their bills', $admin->status === 200 && ($admin->json['success'] ?? false) === true && count($ids66) === 2 && $gross66 === '225.50',
+    substr($admin->body, 0, 300));
+Checks::true('...each with its journal entry (an invoice of the class chosen), as on the One-Time Billing page', count(array_filter($ids66, function ($id) use ($q, $classId) {
+    $p = WaterPosting::byEvent(WaterPosting::eventKey('one_time', $id));
+    return $p && (int)$p['txn_id'] > 0 && (int)$q('SELECT COUNT(*) FROM journal_lines WHERE txn_id = :t AND class_id = :c', ['t' => $p['txn_id'], 'c' => $classId]) > 0;
+})) === 2);
+$admin->get('water/process/getAllReceivables.php?member_id=' . $E);
+$rec66 = array_values(array_filter((array)$admin->json, fn($i) => ($i['db_type'] ?? '') === 'onetime' && in_array((int)$i['db_id'], $ids66, true)));
+Checks::eq('...listed at the cashier at once, each found by its bill (the collection form ticks them)', 2, count($rec66));
+$admin->post('water/process/addOneTimeBill.php', ['csrf_token' => $admin->csrf(), 'member_id' => $E, 'bill_date' => $today, 'no_due_date' => 1] + $cls66);
+Checks::true('...the One-Time Billing page\'s own form is answered as before (back to its page with the reason)', str_contains($admin->url, 'one_time_billing.php') && str_contains($admin->body, 'Tick at least one charge'), $admin->url);
+$cas->post('water/process/addOneTimeBill.php', array_merge($otForm66, ['csrf_token' => $cas->csrf()]) + $cls66, $xhr);
+Checks::true('...a cashier without the right cannot save one by the endpoint either (JSON 403)', $cas->status === 403 && ($cas->json['success'] ?? true) === false && (int)$q('SELECT COUNT(*) FROM one_time_bills') === $otBefore66 + 2, $cas->body);
+
+// Installment Billing from the cashier: a flexible schedule
+$instForm66 = ['csrf_token' => $admin->csrf(), 'member_id' => $E, 'bill_code_id' => $c66a['id'], 'quantity' => 1, 'total_amount' => '300.00', 'term' => 3, 'payment_mode' => 'monthly',
+    'amortization_type' => 'flexible', 'start_date' => $today, 'schedule_amounts' => ['100.00', '100.00', '99.00']] + $cls66;
+$instBefore66 = (int)$q('SELECT COUNT(*) FROM installment_bills');
+$admin->post('water/process/addInstallmentBill.php', $instForm66, $xhr);
+Checks::true('Installment Billing from the cashier: payments that do not add up to the total are refused in JSON, nothing saved', $admin->status === 422 && str_contains((string)($admin->json['error'] ?? ''), 'add up exactly')
+    && (int)$q('SELECT COUNT(*) FROM installment_bills') === $instBefore66, substr($admin->body, 0, 200));
+$instForm66['schedule_amounts'] = ['150.00', '100.00', '50.00'];
+$admin->post('water/process/addInstallmentBill.php', $instForm66, $xhr);
+$inst66 = (int)($admin->json['installment_id'] ?? 0);
+Checks::true('...saved with its three payments, answered in JSON with the contract', ($admin->json['success'] ?? false) === true && $inst66 > 0 && (int)($admin->json['schedules'] ?? 0) === 3
+    && (int)$q('SELECT COUNT(*) FROM installment_schedules WHERE installment_id = :i', ['i' => $inst66]) === 3 && (int)$q('SELECT member_id FROM installment_bills WHERE installment_id = :i', ['i' => $inst66]) === $E
+    && (bool)WaterPosting::byEvent(WaterPosting::eventKey('installment', $inst66)), substr($admin->body, 0, 300));
+$admin->get('water/process/getAllReceivables.php?member_id=' . $E);
+$sch66 = array_values(array_filter((array)$admin->json, fn($i) => ($i['db_type'] ?? '') === 'installment' && (int)($i['group_id'] ?? 0) === $inst66));
+Checks::eq('...its payments listed at the cashier, found by their contract (the first is ticked)', ['150.00', '100.00', '50.00'], array_map(fn($i) => number_format((float)$i['balance'], 2, '.', ''), $sch66));
+
+// Fixed Share Capital Billing from the cashier: a member with an open share capital account, the same person as account B
+$m66 = $mkScMember('Ewing', 'Patrick', $B);
+$admin->get('water/process/getCollectionBillingOptions.php?type=sharecap&member_id=' . $B, $xhr);
+$sc66 = $admin->json;
+$acct66 = [];
+foreach ((array)($sc66['members'] ?? []) as $mm) {
+    foreach ($mm['accounts'] as $aa) {
+        if ((int)$aa['id'] === (int)$m66['acct']) {
+            $acct66 = $aa;
+        }
+    }
+}
+Checks::true('Fixed Share Capital Billing window: the member of the account with its open share capital account, not yet on fixed billing, and the form token', ($sc66['success'] ?? false) === true
+    && $acct66 && $acct66['plan'] === null && strlen((string)($sc66['operation_token'] ?? '')) === 64, substr($admin->body, 0, 300));
+$scForm66 = ['csrf_token' => $admin->csrf(), 'operation_token' => $sc66['operation_token'] ?? '', 'action' => 'save', 'plan_id' => '', 'member_id' => $m66['member'], 'sav_account_id' => $m66['acct'],
+    'frequency' => 'monthly', 'amount' => '60.00', 'start_date' => date('Y-m-01', strtotime($today)), 'posting_day' => 1, 'term_days' => ''];
+$admin->post('water/process/saveShareCapitalBilling.php', $scForm66, $xhr);
+$plan66 = (int)($admin->json['plan_id'] ?? 0);
+Checks::true('...saved in JSON: on fixed billing, the bill of this month posted at once (no journal entry), a new form token', ($admin->json['success'] ?? false) === true && $plan66 > 0
+    && (int)$q("SELECT COUNT(*) FROM share_capital_bills WHERE plan_id = :p AND status = 'unpaid'", ['p' => $plan66]) === 1 && strlen((string)($admin->json['operation_token'] ?? '')) === 64
+    && $admin->json['operation_token'] !== $scForm66['operation_token'], substr($admin->body, 0, 300));
+$admin->get('water/process/getAllReceivables.php?member_id=' . $B);
+$scRec66 = array_values(array_filter((array)$admin->json, fn($i) => ($i['db_type'] ?? '') === 'sharecap' && (int)($i['group_id'] ?? 0) === $plan66));
+Checks::eq('...its bill listed at the cashier, found by its billing', 1, count($scRec66));
+$admin->post('water/process/saveShareCapitalBilling.php', $scForm66, $xhr);
+Checks::true('...the same form sent again is refused (its token was used)', $admin->status === 422 && str_contains((string)($admin->json['error'] ?? ''), 'already submitted')
+    && (int)$q("SELECT COUNT(*) FROM share_capital_plans WHERE sav_account_id = :a AND status <> 'deleted'", ['a' => $m66['acct']]) === 1, substr($admin->body, 0, 200));
+$admin->get('water/process/getCollectionBillingOptions.php?type=sharecap&member_id=' . $B, $xhr);
+$scAgain66 = [];
+foreach ((array)($admin->json['members'] ?? []) as $mm) {
+    foreach ($mm['accounts'] as $aa) {
+        if ((int)$aa['id'] === (int)$m66['acct']) {
+            $scAgain66 = $aa;
+        }
+    }
+}
+$admin->post('water/process/saveShareCapitalBilling.php', array_merge($scForm66, ['operation_token' => (string)($admin->json['operation_token'] ?? '')]), $xhr);
+Checks::true('...the window shows the account already on fixed billing, and a second billing of it is refused', ($scAgain66['plan']['id'] ?? 0) === $plan66 && $admin->status === 422
+    && str_contains((string)($admin->json['error'] ?? ''), 'already on fixed billing'), substr($admin->body, 0, 200));
+$admin->get('water/process/getCollectionBillingOptions.php?type=sharecap&member_id=' . $none66, $xhr);
+Checks::true('...an account that is no member of the cooperative: no member to bill', ($admin->json['success'] ?? false) === true && ($admin->json['members'] ?? null) === [] , substr($admin->body, 0, 200));
+
+// the new bills collected at once, on one receipt each
+$admin->postJson('water/process/processUnifiedPayment.php', ['member_id' => $E, 'items' => [['db_type' => 'onetime', 'db_id' => $ids66[0], 'payment_amount' => (float)$rec66[0]['balance']],
+    ['db_type' => 'onetime', 'db_id' => $ids66[1], 'payment_amount' => (float)$rec66[1]['balance']], ['db_type' => 'installment', 'db_id' => (int)$sch66[0]['db_id'], 'payment_amount' => 150]],
+    'tendered' => 1000, 'transaction_date' => $today, 'idempotency_key' => 'e2e66' . bin2hex(random_bytes(8))] + $cls66);
+Checks::true('the cashier then collects the two charges and the first payment of the contract on one receipt', ($admin->json['success'] ?? false) === true
+    && (int)$q("SELECT COUNT(*) FROM one_time_bills WHERE bill_id IN (" . implode(',', $ids66) . ") AND status = 'paid'") === 2, $admin->json['error'] ?? substr($admin->body, 0, 200));
+$admin->postJson('water/process/processUnifiedPayment.php', ['member_id' => $B, 'items' => [['db_type' => 'sharecap', 'db_id' => (int)$scRec66[0]['db_id'], 'payment_amount' => 60]], 'tendered' => 60,
+    'transaction_date' => $today, 'idempotency_key' => 'e2e66' . bin2hex(random_bytes(8))] + $cls66);
+Checks::true('...and the share capital bill of account B', ($admin->json['success'] ?? false) === true && (string)$q('SELECT status FROM share_capital_bills WHERE bill_id = :b', ['b' => (int)$scRec66[0]['db_id']]) === 'paid',
+    $admin->json['error'] ?? substr($admin->body, 0, 200));
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

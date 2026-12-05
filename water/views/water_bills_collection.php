@@ -12,8 +12,13 @@ require_once __DIR__ . '/../database/config.php';
 require_once '../database/config.php';
 require_once '../process/organizationUnitHelpers.php';
 require_once __DIR__ . '/../common/institutionConfigurationHelpers.php';
+require_once __DIR__ . '/../common/collectionBillingHelpers.php';
 $pdo = getDB();
 $csrfToken = csrfToken();
+// version 66 (workbook v28): the billings the cashier may make for the member under collection, each by the Create
+// right of its own billing page (Installment Billing, One-Time Billing, Fixed Share Capital Billing)
+$billingRights = collection_billing_rights($pdo);
+$canQuickBill = in_array(true, $billingRights, true);
 /*
  * Penalty and Compromise are always available to the cashier and always start
  * at zero. There is no on/off setting in front of them. The only thing that can
@@ -60,6 +65,7 @@ if (!function_exists('e')) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="../common/fonts.css">
+    <?php if ($canQuickBill): ?><link rel="stylesheet" href="../common/collection-billing.css?v=<?= (int)@filemtime(__DIR__ . '/../common/collection-billing.css') ?>"><?php endif; ?>
     <title>Unified Collections - <?= htmlspecialchars(app_name(), ENT_QUOTES, 'UTF-8') ?></title>
     <style>
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -81,6 +87,8 @@ if (!function_exists('e')) {
         .card { background:var(--white); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-sm); overflow:visible; margin-bottom:20px; }
         .card-head { padding:18px 22px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:#fafafa; border-radius:var(--radius) var(--radius) 0 0; gap:12px; }
         .card-title { font-size:.95rem; font-weight:800; display:flex; align-items:center; gap:8px; color:var(--info); }
+        /* a phone: the member's name follows "Receivables for" on one line, the account ID under it */
+        @media (max-width:560px) { #billsContainer .card-head { flex-wrap:wrap; gap:4px 12px; } #billsContainer .card-title { display:block; line-height:1.35; } }
         .card-body { padding:22px; }
         .search-wrap { position:relative; margin-bottom:24px; z-index:50; }
         .form-control { width:100%; padding:12px 16px; border:1.5px solid var(--border); border-radius:var(--radius-sm); font-family:'Sora',sans-serif; font-size:.9rem; transition:border-color .2s; outline:none; }
@@ -472,6 +480,20 @@ if (!function_exists('e')) {
                         </label>
                     </div>
                     <div id="receivablesList"></div>
+                    <?php if ($canQuickBill): ?>
+                    <!-- version 66 (workbook v28): bill the member under collection, then collect the new bill on this receipt -->
+                    <div class="qb-bar" role="group" aria-labelledby="qbBarTitle">
+                        <div class="qb-bar-text">
+                            <strong id="qbBarTitle">Bill this member now</strong>
+                            <span>For a transaction not billed yet. The new bill is added to this collection, ready to be paid.</span>
+                        </div>
+                        <div class="qb-bar-btns">
+                            <?php if ($billingRights['installment']): ?><button type="button" class="qb-btn" data-qb="installment"><span class="qb-ico" aria-hidden="true"><i class="bi bi-calendar2-range"></i></span>Installment Billing</button><?php endif; ?>
+                            <?php if ($billingRights['onetime']): ?><button type="button" class="qb-btn" data-qb="onetime"><span class="qb-ico" aria-hidden="true"><i class="bi bi-receipt"></i></span>One-Time Billing</button><?php endif; ?>
+                            <?php if ($billingRights['sharecap']): ?><button type="button" class="qb-btn" data-qb="sharecap"><span class="qb-ico" aria-hidden="true"><i class="bi bi-piggy-bank"></i></span>Fixed Share Capital Billing</button><?php endif; ?>
+                        </div>
+                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -565,11 +587,173 @@ if (!function_exists('e')) {
     </div>
 </div>
 
+<?php if ($canQuickBill): ?>
+<!-- version 66 (workbook v28): the billing window over the collection form; the member under collection is filled in
+     and fixed; it saves through the billing page's own endpoint -->
+<div class="qb-modal" id="qbModal" hidden>
+    <div class="qb-backdrop"></div>
+    <section class="qb-dialog" role="dialog" aria-modal="true" aria-labelledby="qbTitle" aria-describedby="qbSub">
+        <header class="qb-head">
+            <span class="qb-ico" aria-hidden="true"><i class="bi bi-receipt" id="qbIcon"></i></span>
+            <div class="qb-head-text">
+                <h2 class="qb-title" id="qbTitle">Billing</h2>
+                <div class="qb-sub" id="qbSub"></div>
+            </div>
+            <button type="button" class="qb-x" data-qb-close aria-label="Close"><i class="bi bi-x-lg"></i></button>
+        </header>
+        <form class="qb-form" id="qbForm" novalidate autocomplete="off">
+            <div class="qb-body" id="qbBody">
+                <div class="qb-member">
+                    <span class="qb-avatar" id="qbAvatar" aria-hidden="true"></span>
+                    <div class="qb-member-main">
+                        <div class="qb-member-label">Member under collection</div>
+                        <div class="qb-member-name" id="qbMemberName"></div>
+                        <div class="qb-member-acct" id="qbMemberAcct"></div>
+                    </div>
+                    <span class="qb-member-lock"><i class="bi bi-lock"></i> From the collection</span>
+                </div>
+                <div class="qb-error" id="qbError" role="alert" hidden></div>
+                <div class="qb-loading" id="qbLoading">Loading the billing form…</div>
+
+                <?php if ($billingRights['installment']): ?>
+                <div class="qb-pane" data-qb-pane="installment" hidden>
+                    <div class="qb-grid is-3">
+                        <div class="qb-field qb-full">
+                            <label class="qb-label" for="qbiCode">Bill code</label>
+                            <select id="qbiCode"></select>
+                        </div>
+                        <div class="qb-field" id="qbiQtyWrap" hidden>
+                            <label class="qb-label" for="qbiQty">Quantity to deduct</label>
+                            <input class="qb-input mono" type="number" id="qbiQty" min="0.01" step="0.01" value="1">
+                            <span class="qb-hint" id="qbiStock"></span>
+                        </div>
+                        <div class="qb-field">
+                            <label class="qb-label" for="qbiAmount">Total amount (&#8369;)</label>
+                            <input class="qb-input mono" type="number" id="qbiAmount" min="0.01" step="0.01" placeholder="0.00">
+                        </div>
+                        <div class="qb-field">
+                            <label class="qb-label" for="qbiTerm">Term (months)</label>
+                            <input class="qb-input mono" type="number" id="qbiTerm" min="1" max="120" step="1" value="6">
+                        </div>
+                        <div class="qb-field">
+                            <label class="qb-label" for="qbiMode">Payment mode</label>
+                            <select id="qbiMode" data-no-search="true"></select>
+                        </div>
+                        <div class="qb-field">
+                            <label class="qb-label" for="qbiAmort">Amortization type</label>
+                            <select id="qbiAmort" data-no-search="true"><option value="fixed">Fixed</option><option value="flexible">Flexible</option></select>
+                        </div>
+                        <div class="qb-field">
+                            <label class="qb-label" for="qbiStart">Start date</label>
+                            <input class="qb-input" type="date" id="qbiStart">
+                        </div>
+                    </div>
+                    <div class="qb-sep"></div>
+                    <div class="qb-section-title"><span>Payment schedule</span><small id="qbiSchedInfo"></small></div>
+                    <div class="qb-sched">
+                        <div class="qb-sched-scroll"><table><thead><tr><th>#</th><th>Due date</th><th>Amount</th></tr></thead><tbody id="qbiSchedule"></tbody></table></div>
+                        <div class="qb-sched-foot" id="qbiSchedFoot"></div>
+                    </div>
+                    <div class="qb-note is-info" id="qbiDiscount" hidden></div>
+                </div>
+                <?php endif; ?>
+
+                <?php if ($billingRights['onetime']): ?>
+                <div class="qb-pane" data-qb-pane="onetime" hidden>
+                    <div class="qb-field">
+                        <label class="qb-label" for="qboFind">Charges</label>
+                        <div class="qb-charges">
+                            <div class="qb-charges-head">
+                                <input class="qb-input" type="search" id="qboFind" placeholder="Find a charge by code or description">
+                                <div class="qb-hint" style="margin-top:6px">Tick each charge to bill and type its amount. A material is billed by its quantity at its sales price.</div>
+                            </div>
+                            <div class="qb-charges-list" id="qboList"></div>
+                            <div class="qb-charges-sum" id="qboSum">No charge ticked yet.</div>
+                        </div>
+                    </div>
+                    <div class="qb-grid is-3" style="margin-top:14px">
+                        <div class="qb-field">
+                            <label class="qb-label" for="qboDate">Date issued</label>
+                            <input class="qb-input" type="date" id="qboDate">
+                        </div>
+                        <div class="qb-field">
+                            <label class="qb-label" for="qboTerm">Term (days)</label>
+                            <input class="qb-input mono" type="number" id="qboTerm" min="0" step="1" value="7">
+                        </div>
+                        <div class="qb-field">
+                            <label class="qb-label" for="qboDue">Due date</label>
+                            <input class="qb-input" type="date" id="qboDue">
+                        </div>
+                        <label class="qb-check-line qb-full" for="qboNoDue">
+                            <input type="checkbox" id="qboNoDue">
+                            <span><strong>No due date</strong><span>The charge stays collectible but never becomes overdue nor counts for a disconnection by date.</span></span>
+                        </label>
+                    </div>
+                    <div class="qb-note is-info" id="qboDiscount" hidden></div>
+                </div>
+                <?php endif; ?>
+
+                <?php if ($billingRights['sharecap']): ?>
+                <div class="qb-pane" data-qb-pane="sharecap" hidden>
+                    <div class="qb-empty" id="qbsEmpty" hidden></div>
+                    <div id="qbsForm">
+                        <div class="qb-grid">
+                            <div class="qb-field qb-full" id="qbsMemberWrap">
+                                <label class="qb-label" for="qbsMember">Cooperative member</label>
+                                <select id="qbsMember" data-no-search="true"></select>
+                            </div>
+                            <div class="qb-field qb-full">
+                                <label class="qb-label" for="qbsAccount">Share capital account</label>
+                                <select id="qbsAccount" data-no-search="true"></select>
+                            </div>
+                            <div class="qb-field">
+                                <label class="qb-label" for="qbsFreq">Frequency</label>
+                                <select id="qbsFreq" data-no-search="true"></select>
+                            </div>
+                            <div class="qb-field">
+                                <label class="qb-label" for="qbsAmount">Amount (&#8369;)</label>
+                                <input class="qb-input mono" type="number" id="qbsAmount" min="0.01" step="0.01" placeholder="0.00">
+                            </div>
+                            <div class="qb-field">
+                                <label class="qb-label" for="qbsStart">Start date</label>
+                                <input class="qb-input" type="date" id="qbsStart">
+                            </div>
+                            <div class="qb-field">
+                                <label class="qb-label" for="qbsDay">Posting day</label>
+                                <select id="qbsDay" data-no-search="true"><?php for ($d = 1; $d <= 31; $d++): ?><option value="<?= $d ?>"><?= $d ?></option><?php endfor; ?></select>
+                            </div>
+                            <div class="qb-field qb-full">
+                                <label class="qb-label" for="qbsTerm">Term (days)</label>
+                                <input class="qb-input mono" type="number" id="qbsTerm" min="0" max="3650" step="1" placeholder="Blank: no due date">
+                                <span class="qb-hint">The due date of each bill is its posting date plus the term. Left blank, the bill has no due date (open).</span>
+                            </div>
+                        </div>
+                        <div class="qb-preview" id="qbsPreview"></div>
+                    </div>
+                    <div class="qb-plans" id="qbsPlans" hidden></div>
+                </div>
+                <?php endif; ?>
+
+                <?php if ($billingRights['installment'] || $billingRights['onetime']): ?>
+                <div class="qb-class" id="qbClassWrap" hidden><?= render_water_class_field(null, true, 'qbClass', 'qb_class_id', 'qb-class-select', 'Class of the bill') ?></div>
+                <?php endif; ?>
+            </div>
+            <footer class="qb-foot">
+                <div class="qb-foot-note" id="qbFootNote"></div>
+                <button type="button" class="qb-cancel" data-qb-close>Cancel</button>
+                <button type="submit" class="qb-save" id="qbSave" disabled><span class="spinner" aria-hidden="true"></span><span id="qbSaveText">Save</span></button>
+            </footer>
+        </form>
+    </section>
+</div>
+<?php endif; ?>
+
 <script>
 const WSH_ISSUER_NAME = <?= json_encode(institution_issuer($pdo)['name'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 const CSRF_TOKEN = <?= json_encode($csrfToken, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 const MANUAL_CHARGE_CONFIG = <?= json_encode($manualChargeConfig, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 const PRESELECTED_MEMBER = <?= json_encode($preselectedMember, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const CAN_QUICK_BILL = <?= $canQuickBill ? 'true' : 'false' ?>;
 let searchTimer = null;
 let quoteTimer = null;
 let selectedItems = new Map();
@@ -607,8 +791,8 @@ searchInput.addEventListener('input', function() {
             const data = await r.json();
             if (seq !== memberSearchSeq) return;
             searchDropdown.innerHTML = Array.isArray(data) && data.length
-                ? data.map(m => `<button type="button" class="search-result" style="width:100%;text-align:left;border:0;background:#fff" data-member='${e(JSON.stringify(m))}'><span class="search-res-name">${e(m.full_name)}</span><span class="search-res-meta">Account ID: ${e(m.pkey)} | Open Items: ${e(m.unpaid_count)}</span></button>`).join('')
-                : `<div style="padding:16px;font-size:.85rem;color:var(--text-muted);text-align:center;">No members found with unpaid receivables.</div>`;
+                ? data.map(m => `<button type="button" class="search-result" style="width:100%;text-align:left;border:0;background:#fff" data-member='${e(JSON.stringify(m))}'><span class="search-res-name">${e(m.full_name)}</span><span class="search-res-meta">Account ID: ${e(m.pkey)} | ${Number(m.unpaid_count) > 0 ? 'Open Items: ' + e(m.unpaid_count) : 'No open items'}</span></button>`).join('')
+                : `<div style="padding:16px;font-size:.85rem;color:var(--text-muted);text-align:center;">${CAN_QUICK_BILL ? 'No member found.' : 'No members found with unpaid receivables.'}</div>`;
             searchDropdown.querySelectorAll('[data-member]').forEach(btn => btn.addEventListener('click', () => selectMember(JSON.parse(btn.dataset.member))));
             searchDropdown.classList.add('open');
         } catch { if (seq === memberSearchSeq) showAlert('error', 'Unable to search members.'); }
@@ -625,27 +809,48 @@ async function selectMember(memberData) {
     document.getElementById('billsContainer').style.display = 'block';
     selectedItems.clear(); serverQuote = null; idempotencyKey = newPaymentKey(); updateCart();
     loadLoanDue();
+    await loadReceivables();
+}
+/*
+ * The receivables of the member under collection. opts (version 66, a bill just made from the cashier):
+ *   keep   the items ticked stay ticked with their payment (a paid item is gone, a larger one keeps its balance)
+ *   isNew  item => true for the new bill: marked "New", ticked and shown
+ *   tick   'all' (default) or 'first': only the earliest of the new items (the first payment of an installment)
+ * Returns the number of new items listed.
+ */
+let receivablesSeq = 0;
+async function loadReceivables(opts = {}) {
+    const memberId = document.getElementById('currentMemberId').value;
     const list = document.getElementById('receivablesList');
-    list.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted);">Loading receivables…</div>';
+    const kept = opts.keep ? new Map(selectedItems) : new Map();
+    const seq = ++receivablesSeq;
+    if (!opts.keep) list.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted);">Loading receivables…</div>';
     try {
-        const r = await fetch(`../process/getAllReceivables.php?member_id=${encodeURIComponent(memberData.pkey)}`);
+        const r = await fetch(`../process/getAllReceivables.php?member_id=${encodeURIComponent(memberId)}`);
         const items = await r.json();
-        if (!Array.isArray(items) || !items.length) {
+        if (seq !== receivablesSeq) return 0;
+        if (!Array.isArray(items)) throw new Error('receivables');
+        if (opts.keep) selectedItems.clear();
+        if (!items.length) {
             list.innerHTML = '<div style="color:var(--success);font-size:.85rem;font-weight:700;padding:16px;text-align:center;background:var(--success-bg);border-radius:8px;">No outstanding receivables found.</div>';
-            return;
+            updateCart(); requestQuote();
+            return 0;
         }
+        const isNew = item => typeof opts.isNew === 'function' && opts.isNew(item);
         list.innerHTML = items.map(item => {
             const key = `${item.db_type}:${item.db_id}`;
             const balance = Number(item.balance ?? item.amount ?? 0);
-            return `<div class="bill-card" id="card_${e(key)}">
+            const fresh = isNew(item);
+            return `<div class="bill-card${fresh ? ' is-new' : ''}" id="card_${e(key)}">
                 <div class="bill-left">
                     <div class="chk-wrap"><input type="checkbox" class="chk-bill" data-key="${e(key)}" aria-label="Select ${e(item.description)}"></div>
-                    <div><div class="bill-meta-title">${e(item.description)} <span class="badge ${typeBadge(item.db_type)}">${typeLabel(item.db_type)}</span> ${item.is_late ? '<span class="badge badge-late">Late</span>' : ''}</div>
+                    <div><div class="bill-meta-title">${e(item.description)} <span class="badge ${typeBadge(item.db_type)}">${typeLabel(item.db_type)}</span> ${item.is_late ? '<span class="badge badge-late">Late</span>' : ''}${fresh ? ' <span class="bill-new">New</span>' : ''}</div>
                     <div class="bill-meta-sub">${item.db_type === 'sharecap' ? `<span>Posted: ${e(item.billing_date || '—')}</span><span>${item.sc_due_date ? 'Due: ' + e(item.sc_due_date) : 'No due date'}</span><span>Member: ${e(item.member_name || '')}</span>` : `<span>Due: ${e(item.due_date || '—')}</span>`}<span>Balance: ${fmtPeso(balance)}</span></div></div>
                 </div>
                 <div style="text-align:right"><label style="font-size:.66rem;color:var(--text-muted);display:block;margin-bottom:4px">PAYMENT</label><input class="allocation-input" type="number" min="0.01" step="0.01" max="${balance.toFixed(2)}" value="${balance.toFixed(2)}" data-key="${e(key)}" disabled></div>
             </div>`;
         }).join('');
+        const fresh = [];
         items.forEach(item => {
             const key = `${item.db_type}:${item.db_id}`;
             const model = {...item, key, balance:Number(item.balance ?? item.amount ?? 0), payment_amount:Number(item.balance ?? item.amount ?? 0)};
@@ -653,8 +858,30 @@ async function selectMember(memberData) {
             const amount = list.querySelector(`input.allocation-input[data-key="${CSS.escape(key)}"]`);
             check.addEventListener('change', () => toggleItem(model, check.checked, amount));
             amount.addEventListener('input', () => { model.payment_amount = Number(amount.value || 0); if (selectedItems.has(key)) selectedItems.set(key, {...model}); updateCart(); requestQuote(); });
+            if (kept.has(key)) {
+                const was = Number(kept.get(key).payment_amount || 0);
+                amount.value = (was > 0 && was <= model.balance ? was : model.balance).toFixed(2);
+                check.checked = true;
+                toggleItem(model, true, amount, true);
+            }
+            if (isNew(item)) fresh.push({model, check, amount});
         });
-    } catch { list.innerHTML = '<div class="alert-error" style="padding:14px">Unable to load receivables.</div>'; }
+        (opts.tick === 'first' ? fresh.slice(0, 1) : fresh).forEach(f => {
+            if (!f.check.checked) { f.check.checked = true; toggleItem(f.model, true, f.amount, true); }
+        });
+        updateCart(); requestQuote();
+        if (fresh.length) {
+            const card = document.getElementById(`card_${fresh[0].model.key}`);
+            if (card) {
+                card.classList.add('qb-flash');
+                card.scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
+            }
+        }
+        return fresh.length;
+    } catch {
+        if (seq === receivablesSeq) list.innerHTML = '<div class="alert-error" style="padding:14px">Unable to load receivables.</div>';
+        return 0;
+    }
 }
 // ---- the member's loans due (v54): principal, interest and penalty due as of the date of the transaction; each amount
 // shows its loans on hover, focus or tap. Nothing here is collected.
@@ -704,12 +931,12 @@ function renderLoanDue(data) {
     }).join('') + '</div>';
 }
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.activeElement?.classList.contains('ld-amt')) document.activeElement.blur(); });
-function toggleItem(model, checked, amountInput) {
+function toggleItem(model, checked, amountInput, quiet = false) {
     amountInput.disabled = !checked;
     document.getElementById(`card_${model.key}`)?.classList.toggle('selected', checked);
     if (checked) { model.payment_amount = Number(amountInput.value || model.balance); selectedItems.set(model.key, {...model}); }
     else selectedItems.delete(model.key);
-    updateCart(); requestQuote();
+    if (!quiet) { updateCart(); requestQuote(); }
 }
 function toggleAll(checked) { document.querySelectorAll('.chk-bill').forEach(cb => { if (cb.checked !== checked) { cb.checked = checked; cb.dispatchEvent(new Event('change')); } }); }
 function isOtherFeeType(type) {
@@ -911,9 +1138,47 @@ async function processPayment() {
     } catch(err){showAlert('error',err.message||'Payment failed.');}
     finally{text.textContent='Confirm Payment';spinner.style.display='none';calculateChange();}
 }
+/*
+ * Version 66 (workbook v28): Installment Billing, One-Time Billing and Fixed Share Capital Billing for the member under
+ * collection. The window (common/collection-billing.js) opens with the member filled in, the date of the transaction
+ * and the class of this receipt; the bill it saves is listed here at once, marked New and ticked, and what was ticked
+ * before stays ticked.
+ */
+const QB_NEW = {
+    installment: res => item => item.db_type === 'installment' && Number(item.group_id) === Number(res.installment_id),
+    onetime: res => item => item.db_type === 'onetime' && (res.bill_ids || []).map(Number).includes(Number(item.db_id)),
+    sharecap: res => item => item.db_type === 'sharecap' && Number(item.group_id) === Number(res.plan_id),
+};
+async function billSaved(kind, res) {
+    const n = await loadReceivables({keep: true, isNew: QB_NEW[kind](res), tick: kind === 'installment' ? 'first' : 'all'});
+    const said = String(res.message || 'Saved.').trim();
+    const next = kind === 'installment'
+        ? (n ? (n === 1 ? ' Its payment is ticked below for this collection.' : ' Its first payment is ticked below; tick the others to collect them too.') : '')
+        : (n ? (n === 1 ? ' The new bill is ticked below for this collection.' : ` The ${n} new bills are ticked below for this collection.`)
+             : (kind === 'sharecap' ? ' Nothing is due yet: the bill is listed here on its posting day.' : ''));
+    showAlert('success', said + next);
+}
+document.querySelectorAll('[data-qb]').forEach(btn => btn.addEventListener('click', () => {
+    const memberId = Number(document.getElementById('currentMemberId').value || 0);
+    if (!memberId) return showAlert('error', 'Choose the member first.');
+    if (!window.CollectionBilling) return showAlert('error', 'The billing window could not be loaded. Reload the page (Ctrl+F5).');
+    window.CollectionBilling.open(btn.dataset.qb, {
+        member: {pkey: memberId, full_name: document.getElementById('dispMemberName').textContent},
+        date: document.getElementById('transactionDate').value,
+        classId: document.getElementById('classId')?.value || '',
+        opener: btn,
+        onSaved: res => billSaved(btn.dataset.qb, res),
+    });
+}));
+
 if (PRESELECTED_MEMBER && PRESELECTED_MEMBER.pkey) {
     selectMember(PRESELECTED_MEMBER);
 }
 </script>
+<?php if ($canQuickBill): ?>
+<script>window.QB_CONFIG = <?= json_encode(['csrf' => $csrfToken, 'rights' => $billingRights, 'today' => date('Y-m-d'),
+    'sharecapPage' => userCanAccessPage($pdo, 'share_capital_billing') ? 'share_capital_billing.php' : ''], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;</script>
+<script src="../common/collection-billing.js?v=<?= (int)@filemtime(__DIR__ . '/../common/collection-billing.js') ?>"></script>
+<?php endif; ?>
 </body>
 </html>

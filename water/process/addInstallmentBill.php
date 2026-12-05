@@ -15,8 +15,13 @@ require_once 'installmentBillingInventoryHelpers.php';
 require_once '../common/discountPrivilegeBillingHelpers.php';
 require_once '../common/waterBillCodeExclusionHelpers.php';
 
-function redirect_installment_add(string $message, string $type = 'error'): never
+function redirect_installment_add(string $message, string $type = 'error', array $extra = []): never
 {
+    // the Installment Billing window of Collections (Cashier) saves by fetch (version 66): it is answered in JSON
+    if (business_request_wants_json()) {
+        business_json_reply($type === 'success', $message, $type === 'success' ? $extra : []);
+        exit;
+    }
     $_SESSION[$type === 'success' ? 'success_msg' : 'error_msg'] = $message;
     header('Location: ../views/installment_bill.php'); exit;
 }
@@ -99,7 +104,9 @@ try {
 
     $pdo->commit();
     $suffix = (float)$discount['discount_amount'] > 0 ? ' Discount applied: ₱' . number_format((float)$discount['discount_amount'], 2) . '.' : '';
-    redirect_installment_add("Installment Bill created! (Ref #{$globalRef}){$suffix}", 'success');
+    redirect_installment_add("Installment Bill created! (Ref #{$globalRef}){$suffix}", 'success',
+        ['installment_id' => $installmentId, 'global_ref' => $globalRef, 'member_id' => $memberId, 'schedules' => count($scheduleDates),
+         'total_amount' => number_format($netAmount, 2, '.', ''), 'discount_amount' => number_format((float)$discount['discount_amount'], 2, '.', '')]);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) { $pdo->rollBack(); }
     error_log('Add Installment Error: ' . $e->getMessage());

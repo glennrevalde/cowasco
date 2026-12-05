@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-05 16:01:40 (14.7 s)
+- **Run:** 2026-12-05 22:48:10 (15.3 s)
 - **Server:** http://127.0.0.1:8098
-- **Database:** coop_e2e65 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e66 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 8.0.46-0ubuntu0.24.04.5
-- **Result:** 649 passed, 0 failed, 649 checks
+- **Result:** 674 passed, 0 failed, 674 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261205-160126-4734 | COL-20261205-160126-4734 | PASS |
+| payment number = official receipt number | COL-20261205-224756-99B3 | COL-20261205-224756-99B3 | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261205-160126-4734 | COL-20261205-160126-4734 | PASS |
+| retry of the same request returns the same receipt | COL-20261205-224756-99B3 | COL-20261205-224756-99B3 | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok dfe5c B | E2E Purok dfe5c B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok 8bd35 B | E2E Purok 8bd35 B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -811,6 +811,36 @@
 | ...nor import | yes | yes | PASS |
 | Delete the selected (two products, one reason): both deleted, in the audit trail with the reason | yes | yes | PASS |
 
+## v66 Collections (Cashier): Installment Billing, One-Time Billing and Fixed Share Capital Billing for the member under collection
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| the Receivables card offers Installment Billing, One-Time Billing and Fixed Share Capital Billing, with their window | yes | yes | PASS |
+| ...not for a cashier without the Create right of those billing pages (the collection works as before) | yes | yes | PASS |
+| the cashier's search finds an account with nothing open yet, to bill it (VISMANOS, SWITZENDEE) | yes | yes | PASS |
+| ...a cashier who may not bill finds only the accounts with open items, as before | yes | yes | PASS |
+| One-Time Billing window: the account under collection filled in, the bill codes (not the water bill's) | yes | yes | PASS |
+| ...an unknown billing is refused | 400 | 400 | PASS |
+| ...an account not found is refused | 404 | 404 | PASS |
+| ...a cashier without the Create right of One-Time Billing is refused (403) | yes | yes | PASS |
+| a bill without its class is refused in JSON (422), nothing saved | yes | yes | PASS |
+| One-Time Billing from the cashier: the two charges saved, answered in JSON with their bills | yes | yes | PASS |
+| ...each with its journal entry (an invoice of the class chosen), as on the One-Time Billing page | yes | yes | PASS |
+| ...listed at the cashier at once, each found by its bill (the collection form ticks them) | 2 | 2 | PASS |
+| ...the One-Time Billing page's own form is answered as before (back to its page with the reason) | yes | yes | PASS |
+| ...a cashier without the right cannot save one by the endpoint either (JSON 403) | yes | yes | PASS |
+| Installment Billing from the cashier: payments that do not add up to the total are refused in JSON, nothing saved | yes | yes | PASS |
+| ...saved with its three payments, answered in JSON with the contract | yes | yes | PASS |
+| ...its payments listed at the cashier, found by their contract (the first is ticked) | ["150.00","100.00","50.00"] | ["150.00","100.00","50.00"] | PASS |
+| Fixed Share Capital Billing window: the member of the account with its open share capital account, not yet on fixed billing, and the form token | yes | yes | PASS |
+| ...saved in JSON: on fixed billing, the bill of this month posted at once (no journal entry), a new form token | yes | yes | PASS |
+| ...its bill listed at the cashier, found by its billing | 1 | 1 | PASS |
+| ...the same form sent again is refused (its token was used) | yes | yes | PASS |
+| ...the window shows the account already on fixed billing, and a second billing of it is refused | yes | yes | PASS |
+| ...an account that is no member of the cooperative: no member to bill | yes | yes | PASS |
+| the cashier then collects the two charges and the first payment of the contract on one receipt | yes | yes | PASS |
+| ...and the share capital bill of account B | yes | yes | PASS |
+
 ## Ledger integrity at the end
 
 | Check | Expected | Actual | Result |
@@ -818,5 +848,5 @@
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
 | every document balances | 0 | 0 | PASS |
 | no ledger document belongs to two water events | 0 | 0 | PASS |
-| A/R control account = open water invoices (subledger) | 11,573.45 | 11,573.45 | PASS |
-| water records open balance = A/R subledger for the accounts used | 11,573.45 | 11,573.45 | PASS |
+| A/R control account = open water invoices (subledger) | 11,723.45 | 11,723.45 | PASS |
+| water records open balance = A/R subledger for the accounts used | 11,723.45 | 11,723.45 | PASS |

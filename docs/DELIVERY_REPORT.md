@@ -668,3 +668,27 @@ with the product and no loan application names it (`app/LoanProducts.php`); the 
 and lines of the Loan Approval Matrix, and stays in the audit trail. The list has a Released column and is a card per
 product on a phone. No migration. The manual (chapter 13, Loan Products) has the import and the delete. See
 `UPGRADE_v65.txt`.
+
+## 42. Version 66: Installment, One-Time and Fixed Share Capital Billing for the member under collection, on Collections (Cashier) (workbook v28)
+
+Asked (`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v28.xlsx`; Sheet2 repeats the v27 requests, done in version 65; Sheet3:
+two screenshots of Collections (Cashier) with three boxes drawn at the foot of the Receivables card, "Installment
+Billing", "One-Time Billing" and "Fixed Share Capital Billing", pointing to "Receivables for ...", and one request;
+mapped in `docs/ADDITIONAL_MODULE_V28_CHECKLIST.md`):
+- a facility in the collection to add an Installment Billing, a One-Time Billing or a Fixed Share Capital Billing to the
+  member under collection, to fast track the billing of unbilled transactions;
+- the member's name filled in on the new billing; on saving, the collection form updated for the new bill; then the
+  collection carried on.
+
+Built: under the receivables, "Bill this member now" with the three billings, each to a user with the Create right of
+its billing page. Each opens its form in a window over the collection form (`water/common/collection-billing.js`,
+`.css`), the member under collection filled in and fixed, the date of the transaction and the class of the receipt
+as the bill's; the options come from `water/process/getCollectionBillingOptions.php` (the bill codes, the account's
+discount privileges, the member's share capital accounts and the billing an account is already on, the form token).
+The save goes to the billing page's own endpoint (`addInstallmentBill.php`, `addOneTimeBill.php`,
+`saveShareCapitalBilling.php`), which now answers a fetch call in JSON with the new bill (`business_json_reply`) and
+its own form as before: the same checks, journal entries and audit trail. The receivables are then listed again with
+the new bill marked New and ticked (`getAllReceivables.php` names each receivable's bill, contract or billing), what was
+ticked before kept. The cashier's search also finds an account with nothing open yet, for a user who may bill it. No
+migration. The water billing manual (2.8, in the Help Center and its Word and PDF downloads) has the procedure. See
+`UPGRADE_v66.txt`.

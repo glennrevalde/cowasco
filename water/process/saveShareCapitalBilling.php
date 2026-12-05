@@ -21,7 +21,12 @@ $pageKey = 'water.share_capital_billing';
 $action = (string)($_POST['action'] ?? '');
 $planId = (int)($_POST['plan_id'] ?? 0);
 
-$done = function (string $type, string $msg) use ($back) {
+$done = function (string $type, string $msg, array $extra = []) use ($back) {
+    // the Fixed Share Capital Billing window of Collections (Cashier) saves by fetch (version 66): it is answered in
+    // JSON, with the form token for its next save (a token is used once)
+    if (business_request_wants_json()) {
+        business_json_reply($type === 'success', $msg, ($type === 'success' ? $extra : []) + ['operation_token' => operationToken('share_capital_billing')]);
+    }
     $_SESSION['flash'] = ['type' => $type, 'msg' => $msg];
     header('Location: ' . $back);
     exit;
@@ -91,7 +96,8 @@ try {
                 . ($p['status'] === 'active' && $p['next_bill_date'] ? ' Next posting: ' . date('m/d/Y', strtotime($p['next_bill_date'])) . '.' : '')
                 . ($posted > 0 ? ' ' . $posted . ' bill(s) of posting days already past were posted.' : '')
                 . (!ShareCapitalBilling::waterAccountsOf((int)$p['member_id']) ? ' The member has no water-service account: open one so the cashier can collect the bills.' : '');
-            $done('success', $msg);
+            $done('success', $msg, ['plan_id' => $id, 'member_id' => (int)$p['member_id'], 'bills_posted' => max(0, $posted),
+                'next_bill_date' => (string)($p['next_bill_date'] ?? '')]);
             break;
 
         case 'batch':

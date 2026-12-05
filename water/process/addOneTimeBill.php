@@ -19,8 +19,13 @@ require_once 'oneTimeBillingInventoryHelpers.php';
 require_once '../common/discountPrivilegeBillingHelpers.php';
 require_once '../common/waterBillCodeExclusionHelpers.php';
 
-function redirect_one_time_add(string $message, string $type = 'error'): never
+function redirect_one_time_add(string $message, string $type = 'error', array $extra = []): never
 {
+    // the One-Time Billing window of Collections (Cashier) saves by fetch (version 66): it is answered in JSON
+    if (business_request_wants_json()) {
+        business_json_reply($type === 'success', $message, $type === 'success' ? $extra : []);
+        exit;
+    }
     $_SESSION[$type === 'success' ? 'success_msg' : 'error_msg'] = $message;
     header('Location: ../views/one_time_billing.php');
     exit;
@@ -70,6 +75,7 @@ try {
     $pdo->beginTransaction();
     bc_lock_active_member($pdo, $memberId);
     $refs = [];
+    $billIds = [];
     $netTotal = 0.0;
     $discountTotal = 0.0;
     // all the charges or none: each is its own one-time bill (its own reference, receivable and journal entry)
@@ -113,6 +119,7 @@ try {
             $discount['discount_id'], $discount['discount_rule_id'], $branchId, $segmentId, $divisionId, $createdBy,
         ]);
         $billId = (int)$pdo->lastInsertId();
+        $billIds[] = $billId;
 
         if ($isInventory) {
             otb_add_stock_movement($pdo, $billCodeId, 'SALE', $billId, $billDate, 0, $inventoryQty, $inventoryUnitCost,
@@ -145,7 +152,8 @@ try {
     $msg = count($refs) === 1
         ? "One-time bill (Ref {$refs[0]}) successfully issued!{$discountMsg}"
         : count($refs) . ' one-time bills issued for ₱' . number_format($netTotal, 2) . ': ' . implode(', ', $refs) . '.' . $discountMsg;
-    redirect_one_time_add($msg, 'success');
+    redirect_one_time_add($msg, 'success', ['bill_ids' => $billIds, 'member_id' => $memberId,
+        'total_amount' => number_format($netTotal, 2, '.', ''), 'discount_amount' => number_format($discountTotal, 2, '.', '')]);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) { $pdo->rollBack(); }
     error_log('Add One Time Bill Error: ' . $e->getMessage());

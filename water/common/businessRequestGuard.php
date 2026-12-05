@@ -238,3 +238,19 @@ if (!function_exists('business_require_read_access')) {
         return $key;
     }
 }
+
+if (!function_exists('business_json_reply')) {
+    /**
+     * Answers a fetch/XHR caller of a business endpoint and stops (version 66: the billing windows of Collections
+     * (Cashier) save through the bill pages' own endpoints). A refusal carries 'error' too, as the guard's answers do.
+     */
+    function business_json_reply(bool $ok, string $message, array $extra = [], ?int $status = null): void
+    {
+        http_response_code($status ?? ($ok ? 200 : 422));
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(array_merge(['success' => $ok, 'ok' => $ok, 'message' => $message], $ok ? [] : ['error' => $message], $extra),
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
