@@ -2127,6 +2127,78 @@ Checks::eq('the billing period is closed', 'closed', strtolower($st));
 $admin->postJson('water/process/saveIndividualReading.php', ['period_id' => $pid, 'member_id' => $accts[5], 'pres_reading' => 99]);
 Checks::true('a reading in a closed period is refused', ($admin->json['success'] ?? true) === false, $admin->json['message'] ?? '');
 
+Checks::section('v65 Loan Products: import loan products (.xls, .xlsx, .csv), reviewed and corrected before the upload; delete a product made by mistake');
+$lp = 'index.php?p=loan.products';
+$admin->get($lp);
+Checks::true('Loans > Setup > Loan Products: Import loan products beside New loan product', $admin->status === 200 && (bool)preg_match('/a=import"><i class="bi bi-box-arrow-in-down"><\/i> Import loan products<\/a>\s*<a class="btn btn-sm btn-primary" href="[^"]*a=new"/', $admin->body)
+    && str_contains($admin->body, 'js/loan_products.js') && !$bad64($admin->body));
+$admin->get($lp . '&a=import');
+Checks::true('Import loan products: a CSV file or an Excel workbook (.csv, .xlsx, .xls), the Excel and the CSV templates', $admin->status === 200 && str_contains($admin->body, 'CSV file or Excel workbook (.csv, .xlsx, .xls)')
+    && str_contains($admin->body, 'accept=".csv,.txt,.tsv,.xlsx,.xls,') && str_contains($admin->body, 'Download the Excel template') && str_contains($admin->body, 'CSV template') && !$bad64($admin->body));
+Checks::true('...the columns explained, the details folded under the parts of the product\'s page', str_contains($admin->body, 'csvr-sec-cols') && str_contains($admin->body, '>Who may borrow <span') && str_contains($admin->body, '<strong>rate_default</strong>'));
+$admin->get($lp . '&a=import&t=template&f=xlsx');
+Checks::true('...the Excel template: a workbook', $admin->status === 200 && str_starts_with($admin->body, 'PK'));
+$tpl65 = sys_get_temp_dir() . '/e2e_lp65.xlsx';
+file_put_contents($tpl65, $admin->body);
+$zip65 = new ZipArchive();
+$wbx65 = $zip65->open($tpl65) === true ? (string)$zip65->getFromName('xl/workbook.xml') : '';
+if ($wbx65 !== '') {
+    $zip65->close();
+}
+@unlink($tpl65);
+Checks::true('...with its Import, Columns and Lists sheets', str_contains($wbx65, 'name="Import"') && str_contains($wbx65, 'name="Columns"') && str_contains($wbx65, 'name="Lists"'));
+$admin->get($lp . '&a=import&t=template');
+Checks::true('...the CSV template', str_starts_with(preg_replace('/^\xEF\xBB\xBF/', '', $admin->body), 'code,name,interest_method,amort_type,rate_default,mode_of_payment,term_unit,term_min,term_max,amount_min,amount_max,'));
+$before65 = (int)$q('SELECT COUNT(*) FROM loan_products');
+$admin->postMultipart($lp . '&a=import', ['_csrf' => $admin->csrf(), 'step' => 'read'], ['file' => [APP_ROOT . '/tests/coop/fixtures/v65_loan_products.xls', 'loan_products.xls', 'application/vnd.ms-excel']]);
+Checks::true('an Excel 97-2003 workbook (.xls) read for review: three products, the one with a zero rate not said to be meant in red, nothing saved', $admin->status === 200 && substr_count($admin->body, 'data-csvr-row') === 3
+    && substr_count($admin->body, 'csvr-rec is-bad') === 1 && str_contains($admin->body, 'The default rate is zero') && (int)$q('SELECT COUNT(*) FROM loan_products') === $before65 && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+Checks::true('...each product\'s details as a form under its row (Details), in the parts of the product\'s page; the rate typed 12% read as 12', str_contains($admin->body, '<span>Details</span>') && str_contains($admin->body, '<div class="csvr-more-sec">Interest and penalty</div>')
+    && (bool)preg_match('/value="12"[^>]*data-k="rate_default"/', $admin->body) && str_contains($admin->body, 'bi-file-earmark-excel'));
+preg_match('/name="_once" value="([0-9a-f]+)"/', $admin->body, $once65);
+$rows65 = [
+    ['_line' => 2, 'code' => 'V65A', 'name' => 'Salary Loan V65', 'interest_method' => 'diminishing', 'rate_default' => '12', 'mode_of_payment' => 'monthly', 'term_unit' => 'months', 'term_min' => '1', 'term_max' => '24', 'amount_min' => '5000', 'amount_max' => '100000', 'requirements' => 'Valid ID; Payslip', 'is_active' => 'yes'],
+    ['_line' => 3, 'code' => 'V65B', 'name' => 'Calamity Loan V65', 'interest_method' => 'straight', 'rate_default' => '6', 'mode_of_payment' => 'semi_monthly', 'term_unit' => 'months', 'term_min' => '1', 'term_max' => '12', 'amount_min' => '1000', 'amount_max' => '0', 'is_active' => 'no'],
+    ['_line' => 4, 'code' => 'V65C', 'name' => 'Zero Loan V65', 'interest_method' => 'diminishing', 'rate_default' => '0', 'mode_of_payment' => 'monthly', 'term_unit' => 'months', 'term_min' => '1', 'term_max' => '6'],
+];
+$admin->post($lp . '&a=import', ['_csrf' => $admin->csrf(), 'step' => 'check', 'rows_json' => json_encode($rows65)], ['X-CSVR-CHECK: 1']);
+Checks::true('...checked again as the cells change: the zero rate still in red', ($admin->json['rows'][2]['bad'] ?? null) === true && ($admin->json['rows'][0]['bad'] ?? null) === false && in_array('zero_interest', $admin->json['rows'][2]['named'] ?? [], true));
+$rows65[2]['zero_interest'] = 'yes';
+$admin->post($lp . '&a=import', ['_csrf' => $admin->csrf(), 'step' => 'check', 'rows_json' => json_encode($rows65)], ['X-CSVR-CHECK: 1']);
+Checks::true('...corrected in its details (Zero-interest product: Yes): every row ready', count($admin->json['rows'] ?? []) === 3 && !array_filter($admin->json['rows'] ?? [], fn($r) => $r['bad']));
+$admin->post($lp . '&a=import', ['_csrf' => $admin->csrf(), '_once' => $once65[1] ?? '', 'step' => 'post', 'file_name' => 'loan_products.xls', 'rows_json' => json_encode($rows65)]);
+Checks::true('Upload: the three products on Loan Products, as reviewed', str_contains($admin->body, '3 loan products imported: V65A, V65B, V65C') && (int)$q('SELECT COUNT(*) FROM loan_products') === $before65 + 3
+    && (string)$q("SELECT rate_default FROM loan_products WHERE code = 'V65A'") === '12.0000' && (int)$q("SELECT is_active FROM loan_products WHERE code = 'V65B'") === 0, substr(strip_tags($admin->body), 0, 300));
+$admin->post($lp . '&a=import', ['_csrf' => $admin->csrf(), '_once' => $once65[1] ?? '', 'step' => 'post', 'file_name' => 'loan_products.xls', 'rows_json' => json_encode($rows65)]);
+Checks::true('...the same upload sent again (Back, refresh) uploads nothing', (int)$q('SELECT COUNT(*) FROM loan_products') === $before65 + 3);
+// a loan released with V65A (a closed one): that product can no longer be deleted
+$idA = (int)$q("SELECT id FROM loan_products WHERE code = 'V65A'");
+$idB = (int)$q("SELECT id FROM loan_products WHERE code = 'V65B'");
+$idC = (int)$q("SELECT id FROM loan_products WHERE code = 'V65C'");
+$anyAcct = (int)$q('SELECT id FROM accounts ORDER BY id LIMIT 1');
+DB::insert('loan_accounts', ['loan_no' => 'E2E65-0001', 'member_id' => (int)$q('SELECT id FROM members ORDER BY id LIMIT 1'), 'product_id' => $idA, 'principal' => '5000', 'rate' => '12', 'interest_method' => 'diminishing',
+    'amort_type' => 'equal_amortization', 'term' => '6', 'term_unit' => 'months', 'mode_of_payment' => 'monthly', 'release_date' => '2026-01-05', 'start_date' => '2026-02-05', 'due_date' => '2026-07-05',
+    'receivable_account_id' => $anyAcct, 'interest_account_id' => $anyAcct, 'status' => 'paid']);
+$admin->get($lp);
+Checks::true('the list: Delete and a box for the products with no loan released, none for the one with a loan', (bool)preg_match('/data-lp-del\s+data-lp-id="' . $idB . '"/', $admin->body) && str_contains($admin->body, 'data-lp-pick data-lp-id="' . $idC . '"')
+    && !str_contains($admin->body, 'data-lp-id="' . $idA . '"') && str_contains($admin->body, 'id="lpDelete"') && str_contains($admin->body, 'Delete the selected') && !$bad64($admin->body));
+$admin->get($lp . '&id=' . $idA);
+Checks::true('...the product\'s page of the one with a loan: no Delete, the reason why', str_contains($admin->body, 'This product cannot be deleted.') && str_contains($admin->body, 'E2E65-0001') && !str_contains($admin->body, 'data-bs-target="#lpDelete"'));
+$admin->post($lp, ['_csrf' => $admin->csrf(), 'action' => 'delete', 'ids' => [$idA], 'reason' => 'Try']);
+Checks::true('...deleting it is refused all the same', str_contains($admin->body, 'a loan product with loan releases cannot be deleted') && (int)$q('SELECT COUNT(*) FROM loan_products WHERE id = :p', ['p' => $idA]) === 1);
+$admin->get($lp . '&id=' . $idB);
+Checks::true('the product\'s page of one with no loan: Delete, with the window that asks the reason', str_contains($admin->body, 'data-bs-target="#lpDelete"') && str_contains($admin->body, 'name="ids[]" value="' . $idB . '"') && str_contains($admin->body, 'name="reason"'));
+$admin->post($lp, ['_csrf' => $admin->csrf(), 'action' => 'delete', 'ids' => [$idB, $idC], 'reason' => '', 'back' => $idB]);
+Checks::true('...without a reason: refused, back on the product', str_contains($admin->body, 'Enter the reason for deleting') && (int)$q('SELECT COUNT(*) FROM loan_products WHERE id IN (:a, :b)', ['a' => $idB, 'b' => $idC]) === 2);
+$cas->post($lp, ['_csrf' => $cas->csrf(), 'action' => 'delete', 'ids' => [$idB], 'reason' => 'Not mine']);
+Checks::true('...a user without the Delete right of Loan Products cannot delete', (int)$q('SELECT COUNT(*) FROM loan_products WHERE id = :p', ['p' => $idB]) === 1);
+$cas->get($lp . '&a=import');
+Checks::true('...nor import', $cas->status === 403 || str_contains($cas->body, 'denied'));
+$admin->post($lp, ['_csrf' => $admin->csrf(), 'action' => 'delete', 'ids' => [$idB, $idC], 'reason' => 'Imported by mistake']);
+Checks::true('Delete the selected (two products, one reason): both deleted, in the audit trail with the reason', str_contains($admin->body, '2 loan products deleted: V65B Calamity Loan V65, V65C Zero Loan V65')
+    && (int)$q('SELECT COUNT(*) FROM loan_products WHERE id IN (:a, :b)', ['a' => $idB, 'b' => $idC]) === 0
+    && (int)$q("SELECT COUNT(*) FROM audit_trail WHERE action = 'delete' AND record_type = 'loan_product' AND reason = 'Imported by mistake'") === 2);
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

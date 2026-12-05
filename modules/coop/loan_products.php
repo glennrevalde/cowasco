@@ -6,6 +6,71 @@ $pageKey = 'loan.products';
 $edit = gint('id') ? DB::row('SELECT * FROM loan_products WHERE id = :id', ['id' => gint('id')]) : null;
 $isNew = g('a') === 'new';
 
+// ------------------------------------------------------------------ Import loan products (version 65): a CSV file or an
+// Excel workbook (.xlsx, .xls), one row per product; every row is shown for review (its details as a form under it),
+// corrected or removed, then uploaded: all the products, or none (app/LoanProductImport.php)
+if (g('a') === 'import') {
+    Access::require($pageKey, 'create');
+    $cfg = [
+        'cols' => LoanProductImport::cols(), 'aliases' => LoanProductImport::aliases(), 'noun' => ['loan product', 'loan products'], 'excel' => true, 'percent' => true,
+        'template_name' => 'loan_products_template.csv', 'samples' => LoanProductImport::samples(), 'opt' => fn() => [],
+        'xlsx_template' => fn() => LoanProductImport::templateWorkbook(),
+        'check' => fn(array $rows, array $o) => LoanProductImport::check($rows, $o),
+        'post' => function (array $rows, array $o, string $file) use ($pageKey) {
+            $r = LoanProductImport::post($rows, $o, $file, $pageKey);
+            return $r['count'] . ' loan product' . ($r['count'] === 1 ? '' : 's') . ' imported: ' . implode(', ', array_slice($r['codes'], 0, 12)) . (count($r['codes']) > 12 ? ' ...' : '')
+                . '. A product with rates by term and amount gets them on its page.';
+        },
+        'can_post' => true, 'post_label' => 'Upload', 'done' => url($pageKey),
+        'confirm' => 'Upload the loan products? Each one is added to Loan Products as it is reviewed here.',
+        'more_btn' => ['icon' => 'ui-checks-grid', 'text' => 'Details', 'title' => 'Every detail of the product, as on its page: correct any of them here'],
+        'intro' => 'The loan products, one row per product, from a CSV file or an Excel workbook (.xlsx or .xls): the code, the name, the interest method and rate, the mode of payment and the terms, '
+            . 'and if you have them every other detail of the product\'s page (the accounts, the penalty, who may borrow, the documents and the charges on release). '
+            . 'Every product is shown for review before anything is saved: <strong>Details</strong> opens its form, a row with a problem is in red with its reason, any cell can be corrected and any row removed.',
+        'help' => 'The choices (mode of payment, interest method ...) as their names on the product\'s page; the accounts, loan passbook, segmentation and charges as on file (the Excel template lists them). '
+            . 'A blank cell takes what a new product has on its page. The rates by term and amount are added on the product\'s page after the upload. A code already on Loan Products is refused: a product imported wrong is deleted on Loan Products, then imported again.',
+    ];
+    $state = CsvReview::handle($cfg);
+    coop_layout('Import loan products', ['actions' => btn_link(url($pageKey), 'Loan Products', 'btn-outline-secondary', 'arrow-left'), 'js' => ['js/csv_review.js']]);
+    echo CsvReview::render($cfg, $state);
+    layout_end();
+    exit;
+}
+
+// ------------------------------------------------------------------ Delete (version 65): a product made by mistake, while no
+// loan was released with it (app/LoanProducts.php), one or several, with the reason in the audit trail
+if (is_post() && p('action') === 'delete') {
+    Access::require($pageKey, 'delete');
+    $backId = (int)p('back');
+    try {
+        $done = LoanProducts::delete(array_map('intval', (array)($_POST['ids'] ?? [])), (string)p('reason'), $pageKey);
+        flash('success', count($done) === 1 ? 'Loan product ' . $done[0] . ' deleted.' : count($done) . ' loan products deleted: ' . implode(', ', $done) . '.');
+        redirect(url($pageKey));
+    } catch (UserError $e) {
+        if (DB::inTransaction()) {
+            DB::rollBack();
+        }
+        flash('danger', $e->getMessage());
+        redirect($backId && DB::value('SELECT id FROM loan_products WHERE id = :id', ['id' => $backId]) ? url($pageKey, ['id' => $backId]) : url($pageKey));
+    }
+}
+
+/** The window that deletes loan products: $p fills it for one product; the list's buttons fill it (assets/js/loan_products.js) */
+function lp_delete_modal(string $pageKey, ?array $p): string
+{
+    return '<div class="modal fade" id="lpDelete" tabindex="-1" aria-labelledby="lpDeleteT"><div class="modal-dialog modal-dialog-centered">'
+        . '<form class="modal-content app-del" method="post" action="' . h(url($pageKey)) . '" data-once>' . csrf_field() . '<input type="hidden" name="action" value="delete">'
+        . '<input type="hidden" name="back" value="' . (int)($p['id'] ?? 0) . '"><div data-lp-ids>' . ($p ? '<input type="hidden" name="ids[]" value="' . (int)$p['id'] . '">' : '') . '</div>'
+        . '<div class="modal-header"><h5 class="modal-title" id="lpDeleteT" data-lp-title>Delete the loan product</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>'
+        . '<div class="modal-body"><div class="app-del-head"><i class="bi bi-trash3"></i><ul class="lp-del-list" data-lp-names>' . ($p ? '<li><strong>' . h($p['code']) . '</strong> ' . h($p['name']) . '</li>' : '') . '</ul></div>'
+        . '<p class="small mb-2">Each product chosen has no loan released with it and no loan application. It is removed with its charges on release, its rates by term and amount and its lines of the Loan Approval Matrix. '
+        . 'This cannot be undone; the product as it was stays in the audit trail, and its code may be used again.</p>'
+        . '<label class="form-label" for="lpDeleteR">Reason (required, recorded in the audit trail)</label>'
+        . '<textarea class="form-control" id="lpDeleteR" name="reason" rows="2" maxlength="255" required></textarea></div>'
+        . '<div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep it</button>'
+        . '<button class="btn btn-danger"><i class="bi bi-trash3"></i> Delete</button></div></form></div></div>';
+}
+
 handle_post(function () use ($edit, $pageKey) {
     Access::require($pageKey, $edit ? 'edit' : 'create');
     $num = fn(string $k, int $scale = 2) => Dec::fix(Dec::of(p($k)), $scale);
@@ -108,15 +173,40 @@ if (!$edit && !$isNew && !is_post()) {
     $rows = DB::all("SELECT p.*, (SELECT COUNT(*) FROM loan_accounts l WHERE l.product_id = p.id AND l.status IN ('current','past_due','restructured')) AS open_loans,
                             (SELECT COALESCE(SUM(l.principal_balance),0) FROM loan_accounts l WHERE l.product_id = p.id AND l.status IN ('current','past_due','restructured')) AS balance
                        FROM loan_products p ORDER BY p.sort_order, p.code");
-    coop_layout('Loan Products', ['actions' => Access::can($pageKey, 'create') ? btn_link(url($pageKey, ['a' => 'new']), 'New loan product', 'btn-primary', 'plus-lg') : '']);
+    $usage = LoanProducts::usage();
+    $canCreate = Access::can($pageKey, 'create');
+    $canDelete = Access::can($pageKey, 'delete');
+    $canApps = Access::can('loan.applications', 'view');
+    $deletable = $canDelete ? array_filter($rows, fn($r) => !($usage[(int)$r['id']]['loans'] ?? 0) && !($usage[(int)$r['id']]['applications'] ?? 0)) : [];
+    coop_layout('Loan Products', ['actions' => ($canCreate ? btn_link(url($pageKey, ['a' => 'import']), 'Import loan products', 'btn-outline-primary', 'box-arrow-in-down') . ' '
+        . btn_link(url($pageKey, ['a' => 'new']), 'New loan product', 'btn-primary', 'plus-lg') : ''), 'js' => ['js/loan_products.js']]);
     ?>
-    <div class="card"><table class="table table-sm table-hover"><thead><tr><th>Code</th><th>Product</th><th>Interest</th><th class="num">Rate</th><th>Payment</th><th>Term</th><th class="num">Amount</th><th class="num">Open loans</th><th class="num">Balance</th></tr></thead><tbody>
-    <?php foreach ($rows as $r): ?><tr class="<?= (int)$r['is_active'] ? '' : 'text-muted' ?>"><td><?= h($r['code']) ?></td><td><a href="<?= h(url($pageKey, ['id' => $r['id']])) ?>"><?= h($r['name']) ?></a><div class="small text-muted"><?= h((string)$r['loan_type']) ?></div></td>
-      <td class="small"><?= h(Loans::INTEREST_METHODS[$r['interest_method']] ?? '') ?><?= $r['interest_method'] === 'diminishing' ? ', ' . h(mb_strtolower(Loans::AMORT_TYPES[$r['amort_type']] ?? '')) : '' ?></td>
-      <td class="num"><?= h(Dec::fix($r['rate_default'], 2)) ?> %</td><td class="small"><?= h(Coop::modeLabel($r['mode_of_payment'])) ?></td><td class="small"><?= h(Dec::fix($r['term_min'], 0) . '-' . Dec::fix($r['term_max'], 0) . ' ' . $r['term_unit']) ?></td>
-      <td class="num small"><?= cm($r['amount_min']) ?> - <?= Dec::isPos($r['amount_max']) ? cm($r['amount_max']) : 'no limit' ?></td><td class="num"><?= (int)$r['open_loans'] ?></td><td class="num"><?= cm($r['balance']) ?></td></tr><?php endforeach; ?>
-    <?php if (!$rows): ?><tr><td colspan="9" class="text-muted">No loan product yet.</td></tr><?php endif; ?>
-    </tbody></table></div>
+    <?php if ($deletable): ?>
+    <div class="lp-bar" data-lp-bar hidden><span class="lp-bar-n" data-lp-count></span><span class="lp-bar-btns"><button type="button" class="btn btn-sm btn-outline-secondary" data-lp-clear>Clear</button>
+      <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#lpDelete" data-lp-bulk><i class="bi bi-trash3"></i> Delete the selected</button></span></div>
+    <?php endif; ?>
+    <div class="card"><div class="table-responsive"><table class="table table-sm table-hover stack-sm lp-table" data-lp-list><thead><tr>
+      <?php if ($deletable): ?><th class="lp-pick"><input class="form-check-input" type="checkbox" data-lp-all aria-label="Select every product that can be deleted" title="Every product that can be deleted"></th><?php endif; ?>
+      <th>Code</th><th>Product</th><th>Interest</th><th class="num">Rate</th><th>Payment</th><th>Term</th><th class="num">Amount</th><th class="num" title="Loans released with the product, open or closed">Released</th><th class="num">Open loans</th><th class="num">Balance</th>
+      <?php if ($canDelete): ?><th class="text-end"><span class="visually-hidden">Delete</span></th><?php endif; ?></tr></thead><tbody>
+    <?php foreach ($rows as $r): $u = $usage[(int)$r['id']] ?? ['loans' => 0, 'applications' => 0]; $free = !$u['loans'] && !$u['applications']; ?>
+      <tr class="<?= (int)$r['is_active'] ? '' : 'text-muted' ?>">
+      <?php if ($deletable): ?><td class="lp-pick"><?php if ($free): ?><input class="form-check-input" type="checkbox" data-lp-pick data-lp-id="<?= (int)$r['id'] ?>" data-lp-code="<?= h($r['code']) ?>" data-lp-name="<?= h($r['name']) ?>" aria-label="Select <?= h($r['code']) ?>"><?php endif; ?></td><?php endif; ?>
+      <td data-label="Code" class="lp-code"><?= h($r['code']) ?></td>
+      <td data-label="Product" class="lp-name"><a href="<?= h(url($pageKey, ['id' => $r['id']])) ?>"><?= h($r['name']) ?></a><div class="small text-muted"><?= h((string)$r['loan_type']) ?><?= (int)$r['is_active'] ? '' : ((string)$r['loan_type'] !== '' ? ', ' : '') . 'inactive' ?></div></td>
+      <td data-label="Interest" class="small"><?= h(Loans::INTEREST_METHODS[$r['interest_method']] ?? '') ?><?php if ($r['interest_method'] === 'diminishing'): ?><div class="text-muted"><?= h((string)preg_replace('/\s*\(.*$/', '', Loans::AMORT_TYPES[$r['amort_type']] ?? '')) ?></div><?php endif; ?></td>
+      <td data-label="Rate" class="num text-nowrap"><?= h(Dec::fix($r['rate_default'], 2)) ?> %</td><td data-label="Payment" class="small"><?= h(Coop::modeLabel($r['mode_of_payment'])) ?></td><td data-label="Term" class="small text-nowrap"><?= h(Dec::fix($r['term_min'], 0) . '-' . Dec::fix($r['term_max'], 0) . ' ' . $r['term_unit']) ?></td>
+      <td data-label="Amount" class="num small"><?= cm($r['amount_min']) ?><div><?= Dec::isPos($r['amount_max']) ? 'to ' . cm($r['amount_max']) : 'no limit' ?></div></td>
+      <td data-label="Loans released" class="num"><?= (int)$u['loans'] ?></td><td data-label="Open loans" class="num"><?= (int)$r['open_loans'] ?></td><td data-label="Balance" class="num"><?= cm($r['balance']) ?></td>
+      <?php if ($canDelete): ?><td class="text-end lp-act"><?php if ($free): ?><button type="button" class="btn btn-sm btn-outline-danger app-del-btn" data-bs-toggle="modal" data-bs-target="#lpDelete" data-lp-del
+          data-lp-id="<?= (int)$r['id'] ?>" data-lp-code="<?= h($r['code']) ?>" data-lp-name="<?= h($r['name']) ?>" title="Delete <?= h($r['code'] . ' ' . $r['name']) ?>"><i class="bi bi-trash3"></i><span> Delete</span></button>
+        <?php elseif (!$u['loans'] && $canApps): ?><a class="btn btn-sm btn-outline-secondary lp-apps" href="<?= h(url('loan.applications', ['product' => $r['id'], 'all' => 1])) ?>" title="Its loan applications: delete them first to delete the product"><i class="bi bi-file-earmark-text"></i><span> <?= (int)$u['applications'] ?> application<?= $u['applications'] === 1 ? '' : 's' ?></span></a>
+        <?php elseif (!$u['loans']): ?><span class="small text-muted" title="Its loan applications are deleted first on the Loan Application Center"><?= (int)$u['applications'] ?> application<?= $u['applications'] === 1 ? '' : 's' ?></span><?php endif; ?></td><?php endif; ?></tr>
+    <?php endforeach; ?>
+    <?php if (!$rows): ?><tr><td colspan="<?= 10 + ($canDelete ? 1 : 0) ?>" class="text-muted lp-empty">No loan product yet.<?= $canCreate ? ' Make one with New loan product, or bring them in from a CSV file or an Excel workbook with Import loan products.' : '' ?></td></tr><?php endif; ?>
+    </tbody></table></div></div>
+    <?php if ($canDelete && $rows): ?><div class="small text-muted mt-2 lp-foot">A loan product can be deleted while no loan was released with it and no loan application names it. A product with loan releases stays: untick Active on its page so no new loan is made with it.</div><?php endif; ?>
+    <?php if ($deletable): ?><?= lp_delete_modal($pageKey, null) ?><?php endif; ?>
     <?php
     layout_end();
     exit;
@@ -133,7 +223,10 @@ $reqText = implode("\n", (array)json_decode((string)fv('requirements_json', $rec
 if (is_post()) {
     $reqText = (string)p('requirements');
 }
-coop_layout($edit ? $edit['code'] . ' ' . $edit['name'] : 'New loan product', ['actions' => btn_link(url($pageKey), 'All products', 'btn-outline-secondary', 'arrow-left')]);
+$delBlock = $edit && Access::can($pageKey, 'delete') ? LoanProducts::deleteBlocker($edit) : null;
+$canDel = $edit && Access::can($pageKey, 'delete') && $delBlock === null;
+coop_layout($edit ? $edit['code'] . ' ' . $edit['name'] : 'New loan product', ['actions' => btn_link(url($pageKey), 'All products', 'btn-outline-secondary', 'arrow-left')
+    . ($canDel ? ' <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#lpDelete"><i class="bi bi-trash3"></i> Delete</button>' : ''), 'js' => ['js/loan_products.js']]);
 ?>
 <form method="post" data-once>
   <?= csrf_field() ?>
@@ -224,5 +317,10 @@ coop_layout($edit ? $edit['code'] . ' ' . $edit['name'] : 'New loan product', ['
   </fieldset>
   <?php if (Access::can($pageKey, $edit ? 'edit' : 'create')): ?><div class="sticky-actions mt-3"><?= save_buttons('Save loan product', url($pageKey), false) ?></div><?php endif; ?>
 </form>
+<?php if ($delBlock !== null): ?>
+<div class="lp-del-note mt-3"><i class="bi bi-shield-lock" aria-hidden="true"></i><div><strong>This product cannot be deleted.</strong> <?= h($delBlock) ?>
+  <?php if (!DB::value('SELECT id FROM loan_accounts WHERE product_id = :p LIMIT 1', ['p' => $edit['id']]) && Access::can('loan.applications', 'view')): ?> <a href="<?= h(url('loan.applications', ['product' => $edit['id'], 'all' => 1])) ?>">Open its loan applications</a><?php endif; ?></div></div>
+<?php endif; ?>
+<?php if ($canDel): ?><?= lp_delete_modal($pageKey, $edit) ?><?php endif; ?>
 <?php
 layout_end();

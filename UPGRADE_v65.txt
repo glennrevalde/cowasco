@@ -1,0 +1,61 @@
+G-SMaRT Integrated Cooperative System - version 65 (2026-12-05)
+=================================================================
+
+The requests of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v27.xlsx: import loan products from a file (.xls, .xlsx or
+.csv) with its import format, every product shown in a form for correction before the upload, and the delete of a
+loan product made by mistake while no loan was released with it.
+
+This package holds only the files changed or added since version 64. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 64 must be in place first.
+
+What to run on the database
+---------------------------
+Nothing. Version 65 has no update script: the import and the delete are on the Loan Products page, with its
+rights (Create to import, Delete to delete; Page Access Configuration). Press Ctrl+F5 once in the browser.
+
+What changed
+------------
+Loans > Setup > Loan Products
+- Import loan products (beside New loan product, with the Create right): loan products from a CSV file, an Excel
+  workbook (.xlsx) or an Excel 97-2003 workbook (.xls), one row per product.
+    Download the Excel template   a workbook with three sheets: Import (the column names and two example
+                                  products to overwrite or delete), Columns (what each column holds, which are
+                                  required) and Lists (what the choice columns may hold, with your accounts, loan
+                                  passbooks, segmentations and loan charges)
+    CSV template                  the same columns as a CSV file
+  Required: code, name, interest_method, rate_default (12, 12% or 1% a month), mode_of_payment and term_max.
+  Every other detail of the product's page may be in the file (the accounts, the passbook, the order, Active, the
+  amounts, the terms, the charges method, the amortization, the rate options, the interest period, the days in a
+  year, the interest accrual, the penalty, the additional interest, who may borrow, the documents to complete
+  before release, the charges on release); a blank cell takes what a new product has on its page. The headings of
+  the product's page and the usual names of a former system are read too; a rate typed as 12% in Excel is 12.
+- Before anything is saved, every product is shown for review: a row of the grid with the main terms, and Details
+  opens the product's form (in the parts of the product's page) where any detail can be corrected. A row with a
+  problem is in red with its reason; it is checked again as you type; a row can be removed. Upload saves every
+  product, or none while a row is in red. The checks are those of the product's page (a code of up to 10 characters
+  not yet on file nor twice in the file, the term and amount ranges, a zero rate only when meant, the accounts of
+  the right kind, a loan passbook, the charges on Loan Charges). The import adds new products only; the rates by
+  term and amount are added on the product's page.
+- Delete (with the Delete right): on the row of a product no loan was released with, and on its page. It asks the
+  reason, kept in the audit trail with the product as it was. Several products are deleted at once by ticking
+  their boxes (Delete the selected). The product goes with its charges, its rates by term and amount and its lines
+  of the Loan Approval Matrix.
+  A loan product with loan releases cannot be deleted (a loan released with it, open or closed, imported too):
+  it has no Delete, its page says why. Untick Active so no new loan is made with it. A product named by a loan
+  application not released is deleted after its applications (the list opens them).
+- The list has a Released column (the loans ever released with the product) and is a card per product on a phone.
+
+Financial > Chart of Accounts > Import
+- An Excel 97-2003 workbook (.xls) is read too, as the .xlsx and the CSV file.
+
+Loans > Loan Application Center
+- At 1024 px the page is no longer wider than the screen (the hidden heading of the Delete column).
+
+Every import reviewed in a grid (members, savings, time deposits, loans, the chart of accounts, items ...)
+- On a phone the details of a row take the whole width of its card.
+
+The Help button of Loan Products opens its section of the manual (chapter 13, Cooperative Management), with
+Import loan products and Delete a loan product.

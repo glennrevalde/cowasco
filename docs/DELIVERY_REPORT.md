@@ -646,3 +646,25 @@ statements by class are in Members & Others > Reports, each right after the repo
 class share the headings and the classification of the statements (moved into functions both use, the statements'
 output unchanged), and their Total is the statement. One migration (four report pages and their rights, MySQL 5.5); the
 manual (chapter 13) has the window and the four reports. See `UPGRADE_v64.txt`.
+
+## 41. Version 65: import loan products (.xls, .xlsx, .csv) reviewed before the upload, and the delete of a loan product (workbook v27)
+
+Asked (`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v27.xlsx`, one sheet: a screenshot of Loan Products with a box
+"Import Loan Product" drawn beside New loan product, and five requests; mapped request by request in
+`docs/ADDITIONAL_MODULE_V27_CHECKLIST.md`):
+- a facility to import loan products, with its import format, from an .xls, .xlsx or .csv file;
+- the loan products viewed in a form, for editing, before they are uploaded;
+- a facility to delete wrong loan products not yet used for loan releases; a loan product with loan releases cannot be
+  deleted.
+
+Built: Import loan products on Loan Products (Create right), on the review grid of the other imports
+(`app/CsvReview.php`): the Excel template (Import, Columns and Lists sheets) and the CSV template; a file of one row
+per product with every detail of the product's page (`app/LoanProductImport.php`), read from a CSV file, an .xlsx
+workbook or an Excel 97-2003 .xls workbook (a new pure-PHP reader of the compound document and its BIFF8 / BIFF5
+records, `app/XlsReader.php`; also used by the chart of accounts import); every product shown in the grid with its
+Details form in the parts of the product's page, checked with the rules of the page as you type, uploaded all or none.
+Delete on Loan Products (Delete right), one product or several ticked, with the reason, only while no loan was released
+with the product and no loan application names it (`app/LoanProducts.php`); the product goes with its charges, rates
+and lines of the Loan Approval Matrix, and stays in the audit trail. The list has a Released column and is a card per
+product on a phone. No migration. The manual (chapter 13, Loan Products) has the import and the delete. See
+`UPGRADE_v65.txt`.

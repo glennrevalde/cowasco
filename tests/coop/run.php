@@ -277,6 +277,7 @@ require __DIR__ . '/cases_v60.php';
 require __DIR__ . '/cases_v61.php';
 require __DIR__ . '/cases_v63.php';
 require __DIR__ . '/cases_v64.php';
+require __DIR__ . '/cases_v65.php';
 
 // ---------------------------------------------------------------------------------------- summary
 $pass = count(array_filter($results, fn($r) => $r['ok']));

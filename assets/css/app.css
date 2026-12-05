@@ -3866,3 +3866,52 @@ a.att-name:hover { text-decoration: underline; }
   .att-drop { padding: .75rem; }
 }
 @media print { .att-card { display: none !important; } }
+
+/* ------------------------------------------------------------------ version 65: Loan Products (import, delete) */
+/* the review grid: a row's details as a form, in the parts of the record's page */
+.csvr-btn.is-text { width: auto; padding: 0 .55rem; gap: .3rem; grid-auto-flow: column; font-size: .76rem; font-weight: 650; color: var(--blue-deep); border-color: var(--line); background: var(--surface); }
+.csvr-btn.is-text:hover, .csvr-btn.is-text.is-on { background: #eef4ff; border-color: #b9d0f7; color: var(--blue-deep); }
+.csvr-more-sec { grid-column: 1 / -1; margin-top: .35rem; padding-bottom: .2rem; border-bottom: 1px solid var(--line); font-size: .72rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--ink); }
+.csvr-more-sec:first-child { margin-top: 0; }
+.csvr-more-grid label.is-wide { grid-column: span 2; }
+.csvr-sec-cols { margin-top: .55rem; padding-top: .45rem; border-top: 1px solid var(--line-soft); }
+.csvr-sec-cols > .csvr-cols { margin-top: .35rem; }
+/* a heading only a screen reader reads (the Delete column), inside a table that scrolls on its own: pinned to the left so it
+   never widens the page (Loan Products, Loan Application Center at 1024 px) */
+.table-responsive .visually-hidden { left: 0 !important; top: 0 !important; }
+/* the list: the products ticked, the bar that deletes them */
+.lp-table .lp-pick { width: 1%; padding-right: .2rem; }
+.lp-table .lp-code { font-weight: 650; white-space: nowrap; }
+.lp-table .lp-act { width: 1%; white-space: nowrap; }
+.lp-table .lp-apps { display: inline-flex; align-items: center; gap: .3rem; }
+.lp-table tr.is-picked > td { background: #fff5f5; }
+.lp-bar { position: sticky; top: .5rem; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .75rem; padding: .55rem .8rem;
+  border: 1px solid #f1c9cd; border-radius: var(--radius); background: linear-gradient(180deg, #fff 0%, #fdf3f4 100%); box-shadow: var(--raise-1); }
+.lp-bar[hidden] { display: none; }
+.lp-bar-n { font-weight: 650; color: #8a1f2b; }
+.lp-bar-btns { display: flex; gap: .5rem; }
+.lp-del-list { list-style: none; margin: 0; padding: 0; max-height: 9.5rem; overflow: auto; }
+.lp-del-list li { line-height: 1.35; }
+.lp-del-note { display: flex; gap: .75rem; align-items: flex-start; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); font-size: .86rem; color: var(--muted); }
+.lp-del-note > .bi { font-size: 1.15rem; color: var(--ink); line-height: 1.2; }
+.lp-del-note strong { color: var(--ink); }
+@media (max-width: 575.98px) {
+  /* a row's details take the card's whole width on a phone (the grid is a card per row there, nothing scrolls sideways) */
+  .csvr-more-grid { position: static; max-width: none; }
+  .csvr-more-grid label.is-wide { grid-column: 1 / -1; }
+  /* each product a card: the box on the left of its code, Delete on the right */
+  .lp-table > tbody > tr { position: relative; }
+  .lp-table td.lp-pick { position: absolute; top: .78rem; left: 0; width: auto; line-height: 1; }
+  .lp-table td.lp-pick:empty { display: none; }
+  .lp-table td.lp-code { font-size: 1.02rem; line-height: 1.5rem; }
+  .lp-table td.lp-code::before { display: none !important; }
+  .lp-table > tbody > tr:has(td.lp-pick input) td.lp-code { padding-left: 1.7rem !important; }
+  .lp-table td.lp-act { position: absolute; top: .55rem; right: .7rem; width: auto; }
+  .lp-table td.lp-code, .lp-table td.lp-name { padding-right: 6.5rem !important; }
+  .lp-table td.lp-code { grid-column: 1 / -1; }
+  .lp-table td.lp-name { grid-column: 1 / -1; }
+  .lp-table td.lp-empty { padding-right: 0 !important; }
+  .lp-table .app-del-btn span, .lp-table .lp-apps span { display: none; }
+  .lp-bar { top: .25rem; }
+  .lp-bar-btns, .lp-bar-btns .btn { flex: 1 1 auto; }
+}

@@ -26,6 +26,9 @@ final class XlsxReader
     /** The last row read: a cell far below the data is not read */
     private const MAX_ROW = 200000;
 
+    /** A number shown as a percentage (0.12 shown 12%) is read as "12%" (the import of loan products: its rates) */
+    public static bool $percentSign = false;
+
     /**
      * The rows of the first worksheet (a list of lists of strings, the empty cells as ''), at most $max rows that hold
      * something (rows of empty, merely formatted cells are left out). Fails with a message the user can act on when
@@ -53,6 +56,7 @@ final class XlsxReader
             $sheetPath = self::firstSheetPath($zip);
             $strings = self::sharedStrings($zip);
             $dateStyles = self::dateStyles($zip);
+            $pctStyles = self::$percentSign ? self::percentStyles($zip) : [];
             $xml = self::part($zip, $sheetPath);
             if ($xml === null) {
                 fail('The workbook has no worksheet.');
@@ -87,7 +91,7 @@ final class XlsxReader
                 if ($col >= $maxCols) {
                     continue;
                 }
-                $text = self::cellText($c, $strings, $dateStyles);
+                $text = self::cellText($c, $strings, $dateStyles, $pctStyles);
                 if ($text !== '') {
                     $cells[$col] = $text;
                 }
@@ -208,7 +212,32 @@ final class XlsxReader
         return $out;
     }
 
-    private static function cellText(SimpleXMLElement $c, array $strings, array $dateStyles): string
+    /** The style indexes whose number format shows a percentage (0%, 0.00%, or a format of the workbook with %) */
+    private static function percentStyles(ZipArchive $zip): array
+    {
+        $xml = self::part($zip, 'xl/styles.xml');
+        if ($xml === null) {
+            return [];
+        }
+        $custom = [];
+        if (preg_match_all('/<numFmt\b[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/', $xml, $m, PREG_SET_ORDER)) {
+            foreach ($m as $f) {
+                $custom[(int)$f[1]] = str_contains((string)preg_replace('/"[^"]*"|\[[^\]]*\]|\\\\./', '', html_entity_decode($f[2])), '%');
+            }
+        }
+        $out = [];
+        if (preg_match('/<cellXfs\b[^>]*>(.*?)<\/cellXfs>/s', $xml, $x) && preg_match_all('/<xf\b[^>]*?\/?>/', $x[1], $xfs)) {
+            foreach ($xfs[0] as $i => $xf) {
+                $id = preg_match('/numFmtId="(\d+)"/', $xf, $n) ? (int)$n[1] : 0;
+                if ($id === 9 || $id === 10 || ($custom[$id] ?? false)) {
+                    $out[$i] = true;
+                }
+            }
+        }
+        return $out;
+    }
+
+    private static function cellText(SimpleXMLElement $c, array $strings, array $dateStyles, array $pctStyles = []): string
     {
         $attr = $c->attributes();
         $t = (string)($attr['t'] ?? '');
@@ -235,6 +264,10 @@ final class XlsxReader
         if ($v !== '' && is_numeric($v) && isset($dateStyles[(int)($attr['s'] ?? 0)]) && (float)$v > 0 && (float)$v < 2958466) {
             // an Excel date (days since 1899-12-30)
             return gmdate('Y-m-d', (int)round(((float)$v - 25569) * 86400));
+        }
+        if ($v !== '' && is_numeric($v) && isset($pctStyles[(int)($attr['s'] ?? 0)])) {
+            // shown as a percentage: what Excel shows (0.125 => 12.5%)
+            return rtrim(rtrim(number_format((float)$v * 100, 6, '.', ''), '0'), '.') . '%';
         }
         if ($v !== '' && preg_match('/^-?\d+\.\d{6,}$/', $v)) {
             // a binary fraction (12.300000000000001): back to what Excel shows

@@ -10,7 +10,11 @@ declare(strict_types=1);
  * A column: key => ['label' => .., 'req' => bool, 'type' => text|date|money|num|select, 'options' => [value => label]
  * (select), 'size' => xs|sm|md|lg (width of the cell), 'more' => bool (shown under "More" of the row instead of in
  * the grid), 'hint' => text for the template note, 'extra' => bool (a detail of the full template only: in the grid
- * only when the file has it), 'group' => heading of an extra column on the page].
+ * only when the file has it), 'group' => heading of an extra column on the page, 'section' => heading of a "more" column in
+ * the row's details].
+ * The page ($cfg of handle() and render()) may add 'excel' (an Excel workbook is read too), 'xlsx_template' (fn(): Xlsx,
+ * the Excel template), 'percent' (a cell shown as a percentage is read as 12%) and 'more_btn' (icon, text, title of the
+ * button that opens a row's details).
  * A row: the column keys, '_line' (its line in the file), and after a check '_errors' (list), '_notes' (list) and
  * '_info' (HTML: what the row was matched to, e.g. the member on file).
  *
@@ -35,7 +39,8 @@ final class CsvReview
 
     /**
      * Rows of an uploaded CSV file (field $field), keyed by the column keys; other columns of the file are kept as they
-     * are named. $excel: an Excel workbook (.xlsx) is read too (its first worksheet, as a CSV file of it would be)
+     * are named. $excel: an Excel workbook (.xlsx, or .xls of Excel 97-2003) is read too (its first worksheet, as a CSV
+     * file of it would be)
      */
     public static function readUpload(array $cols, array $aliases = [], string $field = 'file', bool $excel = false): array
     {
@@ -46,11 +51,12 @@ final class CsvReview
         if ($up['error'] !== UPLOAD_ERR_OK) {
             fail('The file could not be uploaded' . (in_array($up['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? ': it is too large.' : '.'));
         }
-        if ($excel && preg_match('/\.xlsx$/i', (string)$up['name'])) {
-            return self::readText(XlsxReader::csvText((string)$up['tmp_name'], self::MAX_ROWS + 50), $cols, $aliases);
+        if ($excel && preg_match('/\.xlsx?$/i', (string)$up['name'])) {
+            // an Excel workbook (.xlsx, or .xls of Excel 97-2003), read by what it holds whatever its name says
+            return self::readText(XlsReader::anyCsvText((string)$up['tmp_name'], self::MAX_ROWS + 50), $cols, $aliases);
         }
         if (!preg_match('/\.(csv|txt|tsv)$/i', (string)$up['name'])) {
-            fail($excel ? 'Choose a CSV file (.csv) or an Excel workbook (.xlsx).' : 'Choose a CSV file (.csv). In Excel: File > Save As > CSV (Comma delimited).');
+            fail($excel ? 'Choose a CSV file (.csv) or an Excel workbook (.xlsx or .xls).' : 'Choose a CSV file (.csv). In Excel: File > Save As > CSV (Comma delimited).');
         }
         $fh = Importer::openAsUtf8((string)$up['tmp_name']);
         $text = (string)stream_get_contents($fh);
@@ -173,12 +179,26 @@ final class CsvReview
     {
         $row = fn(string $k, array $c) => '<div><dt>' . (!empty($c['req']) ? '<strong>' . h($k) . '</strong>' : h($k)) . '</dt><dd>' . h($c['label']) . (!empty($c['hint']) ? '<span>' . h($c['hint']) . '</span>' : '') . '</dd></div>';
         $out = '<dl class="csvr-cols">';
+        $sections = [];
         foreach ($cols as $k => $c) {
-            if (empty($c['extra'])) {
-                $out .= $row($k, $c);
+            if (!empty($c['extra'])) {
+                continue;
             }
+            if (isset($c['section'])) {
+                // the details of the record: under their part of the record's page, folded
+                $sections[(string)$c['section']][$k] = $c;
+                continue;
+            }
+            $out .= $row($k, $c);
         }
         $out .= '</dl>';
+        foreach ($sections as $sec => $list) {
+            $out .= '<details class="csvr-more-cols csvr-sec-cols"><summary>' . h($sec) . ' <span class="text-muted fw-normal">(' . count($list) . ' column' . (count($list) === 1 ? '' : 's') . ')</span></summary><dl class="csvr-cols">';
+            foreach ($list as $k => $c) {
+                $out .= $row($k, $c);
+            }
+            $out .= '</dl></details>';
+        }
         $extras = self::extras($cols);
         if ($extras) {
             $groups = [];
@@ -277,12 +297,20 @@ final class CsvReview
                 $o .= '<td class="csvr-c-' . h($c['size'] ?? 'md') . '" data-label="' . h($c['label']) . '">' . self::input($k, $c, (string)($r[$k] ?? ''), isset($named[$k])) . '</td>';
             }
             $openMore = $more && array_intersect_key($more, $named);
-            $o .= '<td class="csvr-act">' . ($more ? '<button type="button" class="csvr-btn' . ($openMore ? ' is-on' : '') . '" data-csvr-more aria-expanded="' . ($openMore ? 'true' : 'false') . '" title="The other columns of the row"><i class="bi bi-three-dots"></i></button>' : '')
+            $mb = (array)($opt['more_btn'] ?? []);
+            $o .= '<td class="csvr-act">' . ($more ? '<button type="button" class="csvr-btn' . (!empty($mb['text']) ? ' is-text' : '') . ($openMore ? ' is-on' : '') . '" data-csvr-more aria-expanded="' . ($openMore ? 'true' : 'false') . '" title="' . h((string)($mb['title'] ?? 'The other columns of the row')) . '">'
+                . '<i class="bi bi-' . h((string)($mb['icon'] ?? 'three-dots')) . '" aria-hidden="true"></i>' . (!empty($mb['text']) ? '<span>' . h((string)$mb['text']) . '</span>' : '') . '</button>' : '')
                 . '<button type="button" class="csvr-btn is-danger" data-csvr-remove title="Remove this row from the upload" aria-label="Remove line ' . (int)$r['_line'] . '"><i class="bi bi-x-lg"></i></button></td></tr>';
             if ($more) {
                 $o .= '<tr class="csvr-more"' . ($openMore ? '' : ' hidden') . '><td></td><td colspan="' . (count($grid) + 1) . '"><div class="csvr-more-grid">';
+                $section = null;
                 foreach ($more as $k => $c) {
-                    $o .= '<label><span' . (!empty($c['hint']) ? ' title="' . h($c['hint']) . '"' : '') . '>' . h($c['label']) . (!empty($c['req']) ? ' *' : '') . '</span>' . self::input($k, $c, (string)($r[$k] ?? ''), isset($named[$k])) . '</label>';
+                    if (isset($c['section']) && $c['section'] !== $section) {
+                        // the row's details in the parts of the record's page ('section' of the column)
+                        $section = (string)$c['section'];
+                        $o .= '<div class="csvr-more-sec">' . h($section) . '</div>';
+                    }
+                    $o .= '<label' . (($c['size'] ?? '') === 'lg' ? ' class="is-wide"' : '') . '><span' . (!empty($c['hint']) ? ' title="' . h($c['hint']) . '"' : '') . '>' . h($c['label']) . (!empty($c['req']) ? ' *' : '') . '</span>' . self::input($k, $c, (string)($r[$k] ?? ''), isset($named[$k])) . '</label>';
                 }
                 $o .= '</div></td></tr>';
             }
@@ -368,6 +396,10 @@ final class CsvReview
      */
     public static function handle(array $cfg): array
     {
+        if (g('t') === 'template' && g('f') === 'xlsx' && isset($cfg['xlsx_template']) && Xlsx::available()) {
+            // the Excel template of the page: its columns, examples and the lists of what the columns may hold
+            ($cfg['xlsx_template'])()->download(preg_replace('/\.csv$/', '', $cfg['template_name']) . '.xlsx');
+        }
         if (g('t') === 'template') {
             $full = g('set') === 'full' && self::extras($cfg['cols']);
             self::template($full ? preg_replace('/\.csv$/', '_full.csv', $cfg['template_name']) : $cfg['template_name'],
@@ -387,6 +419,8 @@ final class CsvReview
         try {
             $opt = ($cfg['opt'])();
             if ($step === 'read') {
+                // a cell of the workbook shown as a percentage (12%) is read as 12%, not as 0.12
+                XlsxReader::$percentSign = XlsReader::$percentSign = !empty($cfg['percent']);
                 $rows = self::readUpload($cfg['cols'], $cfg['aliases'] ?? [], 'file', !empty($cfg['excel']));
                 $state['file'] = mb_substr((string)($_FILES['file']['name'] ?? ''), 0, 190);
             } else {
@@ -481,26 +515,27 @@ final class CsvReview
             $o .= '<div class="row g-3 csvr-start"><div class="col-xl-7"><form method="post" enctype="multipart/form-data" class="card csvr-step" data-csvr-read>' . csrf_field()
                 . '<input type="hidden" name="step" value="read"><div class="card-header">1. The file</div><div class="card-body">'
                 . (!empty($cfg['intro']) ? '<p class="small text-muted">' . $cfg['intro'] . '</p>' : '')
-                . '<div class="row g-2">' . ($cfg['fields'] ?? '') . '<div class="col-12"><label class="form-label" for="csvrFile">' . (!empty($cfg['excel']) ? 'CSV file or Excel workbook' : 'CSV file') . '</label>'
-                . '<input class="form-control" type="file" id="csvrFile" name="file" accept="' . (!empty($cfg['excel']) ? '.csv,.txt,.tsv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : '.csv,.txt,.tsv,text/csv') . '" required></div></div>'
+                . '<div class="row g-2">' . ($cfg['fields'] ?? '') . '<div class="col-12"><label class="form-label" for="csvrFile">' . (!empty($cfg['excel']) ? 'CSV file or Excel workbook (.csv, .xlsx, .xls)' : 'CSV file') . '</label>'
+                . '<input class="form-control" type="file" id="csvrFile" name="file" accept="' . (!empty($cfg['excel']) ? '.csv,.txt,.tsv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel' : '.csv,.txt,.tsv,text/csv') . '" required></div></div>'
                 . '<div class="csvr-step-foot"><button class="btn btn-primary"><i class="bi bi-table"></i> Read the file for review</button>'
-                . '<a class="btn btn-outline-secondary" href="' . h($tpl) . '"><i class="bi bi-download"></i> Download the CSV template</a>'
+                . (isset($cfg['xlsx_template']) && Xlsx::available() ? '<a class="btn btn-outline-secondary" href="' . h(current_url(['t' => 'template', 'f' => 'xlsx'])) . '"><i class="bi bi-file-earmark-excel"></i> Download the Excel template</a>' : '')
+                . '<a class="btn btn-outline-secondary" href="' . h($tpl) . '"><i class="bi bi-download"></i> ' . (isset($cfg['xlsx_template']) && Xlsx::available() ? 'CSV template' : 'Download the CSV template') . '</a>'
                 . (self::extras($cfg['cols']) ? '<a class="btn btn-outline-secondary" href="' . h(current_url(['t' => 'template', 'set' => 'full'])) . '" title="Every detail of the record as a column: keep the ones you have"><i class="bi bi-file-earmark-spreadsheet"></i> Full template (every detail)</a>' : '')
                 . '</div>'
                 . '<div class="small text-muted mt-2">Nothing is saved yet: every row is shown for review first, where it can be corrected or removed, then uploaded.</div>'
                 . '</div></form></div>'
                 . '<div class="col-xl-5"><div class="card"><div class="card-header d-flex justify-content-between align-items-center"><span>The columns</span><a class="small" href="' . h($tpl) . '">Template</a></div><div class="card-body small">'
                 . self::columnHelp($cfg['cols']) . '<div class="text-muted mt-2">Required columns in bold. The first line of the file holds the column names; one ' . h($noun[0]) . ' per line after it. '
-                . (!empty($cfg['excel']) ? 'An Excel workbook is read from its first worksheet.' : 'Save from Excel as CSV (Comma delimited).') . (!empty($cfg['help']) ? ' ' . $cfg['help'] : '') . '</div></div></div></div></div>';
+                . (!empty($cfg['excel']) ? 'An Excel workbook (.xlsx or .xls) is read from its first worksheet.' : 'Save from Excel as CSV (Comma delimited).') . (!empty($cfg['help']) ? ' ' . $cfg['help'] : '') . '</div></div></div></div></div>';
             return $o;
         }
         $sum = $state['summary'] ?? ['rows' => count($state['rows']), 'bad' => 0];
         $o .= '<form method="post" class="csvr-form" data-csvr-form>' . csrf_field() . Coop::onceField() . '<input type="hidden" name="file_name" value="' . h($state['file']) . '">';
-        $o .= '<div class="card csvr-head mb-3"><div class="card-body"><div class="csvr-head-row"><div class="csvr-file"><i class="bi bi-filetype-csv" aria-hidden="true"></i><div><strong>' . h($state['file'] ?: 'The file') . '</strong>'
+        $o .= '<div class="card csvr-head mb-3"><div class="card-body"><div class="csvr-head-row"><div class="csvr-file"><i class="bi bi-' . (preg_match('/\.xlsx?$/i', $state['file']) ? 'file-earmark-excel' : 'filetype-csv') . '" aria-hidden="true"></i><div><strong>' . h($state['file'] ?: 'The file') . '</strong>'
             . '<div class="small text-muted">Correct a cell by typing in it (the row is checked again as you type), remove a row with <i class="bi bi-x-lg"></i>. ' . h($cfg['post_label'] ?? 'Upload') . ' saves every row, or none if a row still has a problem.</div></div></div></div>'
             . (!empty($cfg['fields']) ? '<div class="row g-2 mt-1">' . $cfg['fields'] . '</div>' : '') . '</div></div>';
         $o .= '<div class="alert alert-danger small csvr-general" data-csvr-general' . ($state['general'] ? '' : ' hidden') . '>' . implode('<br>', array_map('h', $state['general'])) . '</div>';
-        $o .= self::grid(self::shown($cfg['cols'], $state['rows']), $state['rows'], ['noun' => $noun, 'total' => $cfg['total'] ?? null, 'total_label' => $cfg['total_label'] ?? 'Total']);
+        $o .= self::grid(self::shown($cfg['cols'], $state['rows']), $state['rows'], ['noun' => $noun, 'total' => $cfg['total'] ?? null, 'total_label' => $cfg['total_label'] ?? 'Total', 'more_btn' => $cfg['more_btn'] ?? null]);
         $bad = (int)($sum['bad'] ?? 0);
         $o .= isset($cfg['extra']) && $cfg['extra'] instanceof Closure ? ($cfg['extra'])() : ($cfg['extra'] ?? '');
         $o .= '<div class="csvr-actions"><div class="csvr-actions-msg" data-csvr-status>' . ($bad || $state['general'] ? '<span class="text-danger"><i class="bi bi-exclamation-circle"></i> ' . self::badText($bad) . '</span>'
