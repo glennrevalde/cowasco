@@ -1,0 +1,86 @@
+G-SMaRT Integrated Cooperative System - version 67 (2026-12-06)
+=================================================================
+
+The request of 6 December 2026: a facility to edit or delete what the imports brought over, and only
+that:
+  - Savings: the amounts edited or deleted while the savings is not yet printed on the passbook;
+  - Loans: the amounts edited or deleted while the loan is not yet printed on the passbook; the
+    amortization schedule made again when the mode of payment or the term is corrected; past due
+    interest and penalties added to an imported loan;
+  - Time deposits: the amounts edited or deleted, the member or the term changed;
+  - Water bills: the bill amount edited or deleted, the member or customer changed.
+
+This package holds only the files changed or added since version 66. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 66 must be in place first.
+
+What to run on the database
+---------------------------
+database/migrations/2027_05_30_imported_records.sql (back up the database first)
+    phpMyAdmin: click the database > Import > choose the file > Go
+    Navicat:    right-click the database > Execute SQL File
+It adds the table of the corrections (import_corrections) and the page Members & Others > Imported
+Records, given to the roles that have Consolidated Import with the same rights. No amount is changed.
+It can be run again safely: a right changed later on Page Access Configuration stays as set. Until it
+is run, the program asks for it. Then press Ctrl+F5 once in the browser.
+The bundled databases (database/accounting_system.sql and database/accounting_system_clean.sql, from
+which a new company is made) already have it.
+
+What changed
+------------
+Members & Others > Imported Records (new, after Consolidated Import)
+- The savings and share capital balances, loans, time deposits and water bill balances brought over by
+  Opening Balances Import, Import Savings, Import Loans, Import Time Deposits, Upload Bill Balances and
+  Consolidated Import, and only those: four boxes (Savings, Loans, Time Deposits, Water Bills) with how
+  many are on file, a list of each with its import (cut-off date, import page and file), its amounts
+  and whether it can still be corrected or why not. Find by name, member no. or account / loan /
+  certificate / bill no.; On file or Deleted. Below, the corrections made: when, the record, what was
+  done, the voucher (or the water invoices), the reason and who.
+- Correcting takes the Edit right on the page (adding past due interest or penalties too), deleting the
+  Delete right. Every correction and deletion asks for its reason (kept with it and in the audit trail).
+
+    Savings        Edit the imported balance; Delete it (the account stays open). Not once the entry
+                   is printed on the passbook (or a later line of the account), the account is closed,
+                   or the change would overdraw the account after its withdrawals.
+    Loans          Correct: the loan as its import was given (Import Loans / Consolidated Import: the
+                   loan as released and what was paid up to the cut-off date; Opening Balances Import:
+                   the balances at the cut-off date and the remaining amortizations), the loan as it
+                   will be shown as you type, then made again exactly as the import makes it: a mode
+                   of payment or a term corrected gives a new amortization schedule. Delete: the loan
+                   cancelled. Not once anything of the loan is printed on its passbook, or a payment,
+                   adjustment, waiver, rebate, error correction or interest accrual was recorded on it.
+                   Charges: past due interest (an amortization due on its date) and penalties (the
+                   penalty balance) added as of a date from the cut-off date to today, in the loan's
+                   ledger (income when collected); a charge added is taken off while nothing was
+                   collected on it. Charges are kept when the loan is made again.
+    Time deposits  Edit the principal, the accrued interest at the cut-off date, the member (the time
+                   deposit and its account move to that member), the term and the rate (blank: the
+                   product's); the maturity date and value follow. Delete: cancelled, its account
+                   closed. Not once it matured, was paid, renewed or pre-terminated, or interest was
+                   accrued or withdrawn since the import.
+    Water bills    Edit the amount (an installment contract's spread again over its installments) and
+                   the member or customer (another water-service account, checked as Upload Bill
+                   Balances checks a line); Delete. Not once anything is collected on it.
+
+- The ledgers stay in agreement. An import posted one journal voucher for many members: it is never
+  changed or voided. A correction posts its own adjusting voucher (a cooperative journal voucher) on the
+  cut-off date of the import: the member's account by the difference against the offset account of the
+  import. That voucher cannot be voided on its own (correct the record again instead). A water bill
+  balance's invoice is voided and the corrected invoice <no>-R1 (-R2 ...) posted on the bill date
+  against the Legacy Water Balances Clearing account, as the upload made it (a fixed share capital
+  balance has no journal entry). A record in a closed period is not corrected.
+- On a phone each record is a card and the window takes the whole screen.
+
+Opening Balances Import, Consolidated Import, Import savings, Import loans, Import time deposits,
+Water Billing > Upload Bill Balances
+- An Imported Records button (for a user who opens the page).
+
+Import Loans and Opening Balances Import
+- No change in what they import. Their schedule and ledger part is shared with Imported Records, so a
+  loan made again there is made exactly as the import made it.
+
+Help
+- The User's Manual (Cooperative Management > Imported Records, with two pictures); the water billing
+  manual 2.9 (Upload Bill Balances and a question of the FAQ; its Word and PDF downloads).

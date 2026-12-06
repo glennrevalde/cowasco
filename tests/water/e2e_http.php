@@ -2344,6 +2344,122 @@ $admin->postJson('water/process/processUnifiedPayment.php', ['member_id' => $B, 
 Checks::true('...and the share capital bill of account B', ($admin->json['success'] ?? false) === true && (string)$q('SELECT status FROM share_capital_bills WHERE bill_id = :b', ['b' => (int)$scRec66[0]['db_id']]) === 'paid',
     $admin->json['error'] ?? substr($admin->body, 0, 200));
 
+// ======================================================================================== v67
+Checks::section('v67 Imported Records: the savings, loans, time deposits and water bill balances of the imports corrected or deleted');
+$ir = 'index.php?p=coop.imported_records';
+$irPost = function (Browser $b, array $fields) use ($ir) {
+    return $b->post($ir, $fields + ['_csrf' => $b->csrf()], ['Accept: application/json']);
+};
+$admin->get($ir);
+Checks::true('Members & Others > Imported Records opens: the four kinds, the list, the window', $admin->status === 200 && str_contains($admin->body, '<h1>Imported Records</h1>')
+    && substr_count($admin->body, '<a class="imr-tile') === 4 && str_contains($admin->body, 'id="imrModal"') && str_contains($admin->body, 'imported_records.js') && !$bad64($admin->body));
+Checks::true('...in the menu after Consolidated Import', (bool)preg_match('/Consolidated Import<\/a>\s*<a class="menu-link[^"]*" href="[^"]*coop\.imported_records/', $admin->body));
+foreach (['loans', 'td', 'water'] as $k) {
+    $admin->get($ir . '&kind=' . $k);
+    Checks::true('...its ' . $k . ' tab', $admin->status === 200 && str_contains($admin->body, 'imr-tile is-on') && !$bad64($admin->body));
+}
+foreach (['index.php?p=coop.import' => 'Opening Balances Import', 'index.php?p=coop.consolidated_import' => 'Consolidated Import', 'index.php?p=sav.accounts&a=import' => 'Import savings',
+          'index.php?p=loan.accounts&a=import' => 'Import loans', 'index.php?p=sav.td&a=import' => 'Import time deposits', 'water/views/bill_balance_upload.php' => 'Upload Bill Balances'] as $path => $what) {
+    $admin->get($path);
+    Checks::true($what . ': an Imported Records button', $admin->status === 200 && str_contains($admin->body, 'p=coop.imported_records'));
+}
+// a savings balance of the Consolidated Import of v56
+$sav67 = 0;
+foreach (DB::column("SELECT id FROM sav_txns WHERE ref_type = 'import' AND is_voided = 0 ORDER BY id") as $sid) {
+    if (ImportedRecords::savings((int)$sid)['lock'] === null) {
+        $sav67 = (int)$sid;
+        break;
+    }
+}
+$admin->get($ir . '&a=record&kind=savings&id=' . $sav67);
+$rec67 = (array)($admin->json['record'] ?? []);
+Checks::true('a savings balance of the Consolidated Import (v56) read for the window: its account, cut-off date and import', $sav67 > 0 && ($rec67['kind'] ?? '') === 'savings' && ($rec67['source'] ?? '') === 'Consolidated Import'
+    && array_key_exists('lock', $rec67) && $rec67['lock'] === null, substr($admin->body, 0, 300));
+$old67 = (string)$q('SELECT credit FROM sav_txns WHERE id = :i', ['i' => $sav67]);
+$new67 = number_format((float)$old67 + 125, 2, '.', '');
+$irPost($admin, ['a' => 'save', 'kind' => 'savings', 'id' => $sav67, 'f' => ['amount' => $new67], 'reason' => '']);
+Checks::true('...a correction without its reason is refused (422), nothing changed', $admin->status === 422 && str_contains((string)($admin->json['error'] ?? ''), 'reason')
+    && (string)$q('SELECT credit FROM sav_txns WHERE id = :i', ['i' => $sav67]) === $old67, substr($admin->body, 0, 200));
+$casEdit67 = (int)$q("SELECT COUNT(*) FROM role_page_access r JOIN pages p ON p.id = r.page_id JOIN user_roles ur ON ur.role_id = r.role_id JOIN users u ON u.id = ur.user_id
+                        WHERE p.page_key = 'coop.imported_records' AND u.username = 'cashier' AND r.allowed = 1 AND r.can_edit = 1");
+$irPost($cas, ['a' => 'save', 'kind' => 'savings', 'id' => $sav67, 'f' => ['amount' => $new67], 'reason' => 'The cashier tries']);
+$casPage67 = Access::can('coop.imported_records', 'view', (int)$q("SELECT id FROM users WHERE username = 'cashier'"));
+Checks::true('...a user without the Edit right on Imported Records is refused (' . ($casPage67 ? 'the cashier opens the page: in words' : 'the cashier does not have the page: access denied') . ')',
+    ($casEdit67 ? true : ($casPage67 ? $cas->status === 422 && str_contains((string)($cas->json['error'] ?? ''), 'Edit right') : $cas->status === 403))
+    && (string)$q('SELECT credit FROM sav_txns WHERE id = :i', ['i' => $sav67]) === $old67, substr($cas->body, 0, 200));
+$irPost($admin, ['a' => 'save', 'kind' => 'savings', 'id' => $sav67, 'f' => ['amount' => $new67], 'reason' => 'The former ledger had 125.00 more']);
+$c67 = $row('SELECT * FROM import_corrections WHERE kind = \'savings\' AND record_id = :r ORDER BY id DESC LIMIT 1', ['r' => $sav67]);
+$t67 = $c67 ? $row('SELECT * FROM transactions WHERE id = :t', ['t' => $c67['txn_id']]) : null;
+Checks::true('...corrected: the entry ' . $new67 . ', an adjusting voucher on the cut-off date, kept with its reason', $admin->status === 200 && (string)$q('SELECT credit FROM sav_txns WHERE id = :i', ['i' => $sav67]) === $new67
+    && $t67 && $t67['txn_type'] === 'coop_jv' && $t67['txn_date'] === (string)$q('SELECT txn_date FROM sav_txns WHERE id = :i', ['i' => $sav67]) && $c67['reason'] === 'The former ledger had 125.00 more', substr($admin->body, 0, 300));
+$admin->get($ir);
+Checks::true('...the page lists the correction with its voucher', str_contains($admin->body, 'The former ledger had 125.00 more') && str_contains($admin->body, (string)($t67['txn_no'] ?? '#')));
+// a time deposit of the Consolidated Import of v58: the term
+$td67 = 0;
+foreach (DB::column("SELECT t.id FROM td_placements t JOIN coop_imports c ON c.txn_id = t.placement_txn_id WHERE t.status = 'active' ORDER BY t.id") as $tid) {
+    if (ImportedRecords::td((int)$tid)['lock'] === null) {
+        $td67 = (int)$tid;
+        break;
+    }
+}
+$tdRow67 = $row('SELECT * FROM td_placements WHERE id = :i', ['i' => $td67]);
+$tdIn67 = ['principal' => (string)($tdRow67['principal'] ?? ''), 'accrued_interest' => (string)$q('SELECT COALESCE(SUM(amount),0) FROM td_accruals WHERE placement_id = :p', ['p' => $td67]), 'term' => '9 months', 'rate' => ''];
+$irPost($admin, ['a' => 'preview', 'kind' => 'td', 'id' => $td67, 'f' => $tdIn67]);
+$days67 = Coop::daysBetween((string)($tdRow67['placement_date'] ?? today()), Coop::addMonths((string)($tdRow67['placement_date'] ?? today()), 9));
+Checks::true('a time deposit of the Consolidated Import (v58): a term of 9 months worked out in the window', $td67 > 0 && (int)($admin->json['days'] ?? 0) === $days67, substr($admin->body, 0, 300));
+$irPost($admin, ['a' => 'save', 'kind' => 'td', 'id' => $td67, 'f' => $tdIn67, 'reason' => 'Nine months on the certificate']);
+Checks::true('...saved: its term, maturity date and value', $admin->status === 200 && (int)$q('SELECT term_days FROM td_placements WHERE id = :i', ['i' => $td67]) === $days67
+    && (string)$q('SELECT maturity_date FROM td_placements WHERE id = :i', ['i' => $td67]) === Coop::addMonths((string)$tdRow67['placement_date'], 9), substr($admin->body, 0, 300));
+// a loan of Import Loans: its mode of payment and term corrected, past due interest added, then deleted
+$m67 = $row("SELECT * FROM members WHERE status = 'active' AND hold_flag = 0 AND member_no <> '' ORDER BY id DESC LIMIT 1");
+$p67 = (string)$q("SELECT code FROM loan_products WHERE is_active = 1 ORDER BY sort_order, id LIMIT 1");
+$eq67 = (string)$q('SELECT code FROM accounts WHERE id = :a', ['a' => Accts::get('opening_equity')]);
+$lr67 = ['_line' => 2];
+foreach (array_keys(LoanImport::cols()) as $k) {
+    $lr67[$k] = '';
+}
+$lr67 = array_merge($lr67, ['member_code' => $m67['member_no'], 'member_name' => $m67['full_name'], 'loan_name' => $p67, 'principal' => '24000', 'term' => '12 months', 'mode' => 'Monthly',
+    'amort_type' => 'Diminishing, equal amortization', 'rate' => '18', 'release_date' => Coop::addMonths($today, -4), 'principal_paid' => '6000', 'interest_paid' => '1000', 'penalties_paid' => '0', 'cut_off_date' => $today]);
+$loan67 = Loans::byNo(LoanImport::post([$lr67], ['cut_off_date' => $today, 'balancing_account' => $eq67], 'e2e67 loans.csv', 'loan.accounts')['refs'][0]);
+$admin->get($ir . '&a=record&kind=loans&id=' . $loan67['id']);
+$lt67 = (array)($admin->json['record']['terms'] ?? []);
+Checks::true('a loan of Import Loans read for the window: what the import was given', ($admin->json['record']['origin'] ?? '') === 'former' && ($lt67['principal_paid'] ?? '') === '6000.00' && ($lt67['term'] ?? '') === '12 months',
+    substr($admin->body, 0, 300));
+$irPost($admin, ['a' => 'preview', 'kind' => 'loans', 'id' => $loan67['id'], 'f' => ['mode' => 'semi_monthly', 'term' => '15 months'] + $lt67]);
+Checks::true('...semi-monthly for 15 months worked out in the window: 30 amortizations', count((array)($admin->json['rows'] ?? [])) >= 30 && ($admin->json['errors'] ?? ['x']) === [], substr($admin->body, 0, 300));
+$irPost($admin, ['a' => 'save', 'kind' => 'loans', 'id' => $loan67['id'], 'f' => ['mode' => 'semi_monthly', 'term' => '15 months'] + $lt67, 'reason' => 'Semi-monthly in the promissory note']);
+Checks::true('...made again: the schedule of the corrected mode and term, the same principal balance', $admin->status === 200 && (string)$q('SELECT mode_of_payment FROM loan_accounts WHERE id = :l', ['l' => $loan67['id']]) === 'semi_monthly'
+    && (int)$q('SELECT COUNT(*) FROM loan_schedule WHERE loan_id = :l AND principal > 0', ['l' => $loan67['id']]) === 30 && (string)$q('SELECT principal_balance FROM loan_accounts WHERE id = :l', ['l' => $loan67['id']]) === '18000.00',
+    substr($admin->body, 0, 300));
+$ib67 = (string)$q('SELECT interest_balance FROM loan_accounts WHERE id = :l', ['l' => $loan67['id']]);
+$irPost($admin, ['a' => 'charge', 'kind' => 'loans', 'id' => $loan67['id'], 'date' => $today, 'pdi' => '150', 'pen' => '40', 'reason' => 'Charged by the former system']);
+Checks::true('...past due interest 150.00 and penalties 40.00 added', $admin->status === 200 && (string)$q('SELECT interest_balance FROM loan_accounts WHERE id = :l', ['l' => $loan67['id']]) === number_format((float)$ib67 + 150, 2, '.', '')
+    && (string)$q('SELECT penalty_balance FROM loan_accounts WHERE id = :l', ['l' => $loan67['id']]) === '40.00', substr($admin->body, 0, 300));
+$irPost($admin, ['a' => 'delete', 'kind' => 'loans', 'id' => $loan67['id'], 'reason' => 'Imported twice']);
+Checks::true('...deleted: cancelled, its principal balance taken back from Loans Receivable', $admin->status === 200 && (string)$q('SELECT status FROM loan_accounts WHERE id = :l', ['l' => $loan67['id']]) === 'cancelled'
+    && abs((float)$q('SELECT COALESCE(SUM(jl.debit - jl.credit),0) FROM journal_lines jl JOIN members m ON m.other_name_id = jl.other_name_id WHERE m.id = :m AND jl.account_id = :a', ['m' => $m67['id'], 'a' => (int)$loan67['receivable_account_id']])) < 0.005,
+    substr($admin->body, 0, 300));
+// a water bill balance uploaded (v55): the amount, then deleted
+$wl67 = 0;
+foreach (DB::column('SELECT line_id FROM water_balance_upload_lines ORDER BY line_id') as $lid) {
+    $b67 = ImportedRecords::bill((int)$lid);
+    if ($b67 && !$b67['deleted'] && $b67['lock'] === null && $b67['billing_type'] === 'one_time') {
+        $wl67 = (int)$lid;
+        break;
+    }
+}
+$wb67 = ImportedRecords::bill($wl67);
+$irPost($admin, ['a' => 'save', 'kind' => 'water', 'id' => $wl67, 'f' => ['amount' => number_format((float)$wb67['amount_now'] + 50, 2, '.', ''), 'account_no' => $wb67['account']], 'reason' => 'The fee was 50.00 more']);
+$live67 = WaterPosting::billPostings('one_time', (int)$wb67['bill_id']);
+Checks::true('an uploaded one-time balance: 50.00 more, its invoice voided and the corrected one "-R" posted', $wl67 > 0 && $admin->status === 200 && count($live67) === 1
+    && abs((float)$live67[0]['total'] - ((float)$wb67['amount_now'] + 50)) < 0.005 && str_contains((string)$live67[0]['txn_no'], '-R'), substr($admin->body, 0, 300));
+$irPost($admin, ['a' => 'delete', 'kind' => 'water', 'id' => $wl67, 'reason' => 'Paid before the cut-off']);
+Checks::true('...deleted: the bill marked deleted, no invoice left', $admin->status === 200 && (string)$q('SELECT status FROM one_time_bills WHERE bill_id = :b', ['b' => $wb67['bill_id']]) === 'deleted'
+    && !WaterPosting::billPostings('one_time', (int)$wb67['bill_id']), substr($admin->body, 0, 300));
+$admin->get($ir . '&kind=water&status=deleted');
+Checks::true('...listed with the deleted ones', $admin->status === 200 && str_contains($admin->body, 'imr-state is-gone'));
+Checks::true('the correction vouchers balance and are not voided on their own', (int)$q("SELECT COUNT(*) FROM import_corrections c JOIN transactions t ON t.id = c.txn_id WHERE t.is_voided = 1") === 0);
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

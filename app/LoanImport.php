@@ -494,8 +494,9 @@ final class LoanImport
             }
             // the same loan twice: on file already (imported before), or twice in the file
             if ($m && $p && $principal !== null && $release) {
-                $dup = DB::value("SELECT loan_no FROM loan_accounts WHERE member_id = :m AND product_id = :p AND release_date = :r AND principal = :a AND status <> 'cancelled' ORDER BY id LIMIT 1",
-                    ['m' => $m['id'], 'p' => $p['id'], 'r' => $release, 'a' => $principal]);
+                // (a loan whose terms are corrected on Imported Records is not its own duplicate)
+                $dup = DB::value("SELECT loan_no FROM loan_accounts WHERE member_id = :m AND product_id = :p AND release_date = :r AND principal = :a AND status <> 'cancelled' AND id <> :x ORDER BY id LIMIT 1",
+                    ['m' => $m['id'], 'p' => $p['id'], 'r' => $release, 'a' => $principal, 'x' => (int)($opt['except_loan_id'] ?? 0)]);
                 $key = 'same:' . $m['id'] . '|' . $p['id'] . '|' . $release . '|' . $principal;
                 if ($dup) {
                     $err[] = 'This loan is already on file as ' . $dup . ' (the same member, loan, release date and principal).';
@@ -650,8 +651,7 @@ final class LoanImport
         $cutoff = $r['cut_off_date'];
         $loanNo = trim((string)$r['loan_no']) !== '' ? mb_substr(trim((string)$r['loan_no']), 0, 30) : Coop::loanNo($p, $branchId);
         $rate = Dec::fix((string)self::rate((string)$r['rate']), 4);
-        $note = 'Imported from the former system as of ' . fdate($cutoff) . ': paid before the cut-off ' . Dec::money($r['principal_paid']) . ' principal, ' . Dec::money($r['interest_paid'])
-            . ' interest, ' . Dec::money($r['penalties_paid']) . ' penalties (taken as paid on the due dates)';
+        $note = self::note($r);
         $loanId = DB::insert('loan_accounts', [
             'loan_no' => $loanNo, 'application_id' => null, 'member_id' => $m['id'], 'product_id' => $p['id'], 'branch_id' => $branchId, 'pn_no' => trim((string)$r['pn_no']) ?: null,
             'principal' => Dec::fix($r['principal']), 'rate' => $rate, 'interest_method' => $am === 'straight' ? 'straight' : 'diminishing', 'amort_type' => $am === 'straight' ? 'equal_amortization' : $am,
@@ -664,6 +664,34 @@ final class LoanImport
             // penalties up to the cut-off date are counted in the import; new ones run from the day after
             'last_penalty_date' => $cutoff, 'release_txn_id' => $txnId, 'notes' => mb_substr($note, 0, 255), 'created_by' => Auth::id(),
         ]);
+        self::writeLedger($loanId, $r, $res, $txnId);
+        // the status as of today (amortizations due since the cut-off date count)
+        Loans::refreshBalances($loanId, max($cutoff, today()));
+        $loan = Loans::loan($loanId);
+        if (Dec::cmp($loan['principal_balance'], $res['principal_balance']) !== 0 || Dec::cmp($loan['interest_balance'], $res['interest_balance']) !== 0 || Dec::cmp($loan['penalty_balance'], $res['penalty_balance']) !== 0) {
+            fail('Loan ' . $loanNo . ': the ledger does not give the balances worked out. Nothing was saved.');
+        }
+        Audit::log('import', 'loan', 'loan_account', $loanId, $loanNo . ' ' . $m['full_name'], ['page_key' => $pageKey, 'amount' => (float)$res['principal_balance'], 'reason' => mb_substr($note, 0, 190)]);
+        return $loanNo;
+    }
+
+    /** The note a loan of the former system carries: the cut-off date and the totals paid before it */
+    public static function note(array $r): string
+    {
+        return 'Imported from the former system as of ' . fdate($r['cut_off_date']) . ': paid before the cut-off ' . Dec::money($r['principal_paid']) . ' principal, ' . Dec::money($r['interest_paid'])
+            . ' interest, ' . Dec::money($r['penalties_paid']) . ' penalties (taken as paid on the due dates)';
+    }
+
+    /**
+     * The schedule and the ledger of a loan of the former system, rebuilt by rebuild() ($res) from its row $r: the
+     * amortizations in date order with what is paid on each, the release, the payments of the former system on the due
+     * dates, the past due interest and penalties at the cut-off date and the interest accrued before it. The release
+     * and the accrual carry the import voucher $txnId. Used by the import (a new loan) and by Imported Records (the
+     * same loan made again with corrected terms, its import ledger removed first).
+     */
+    public static function writeLedger(int $loanId, array $r, array $res, ?int $txnId): void
+    {
+        $cutoff = $r['cut_off_date'];
         // the schedule in date order: the past due interest is an amortization due at the cut-off date, before those due
         // after it (the collection and the dues take the amortizations by their number)
         $order = [];
@@ -742,13 +770,5 @@ final class LoanImport
             // already income in the former books: it stands in the interest receivable until collected (the accrual run counts it)
             $txn($cutoff, 'accrual', 'Interest accrued before the cut-off (former system)', ['interest_dr' => $acc, 'interest_cr' => $acc]);
         }
-        // the status as of today (amortizations due since the cut-off date count)
-        Loans::refreshBalances($loanId, max($cutoff, today()));
-        $loan = Loans::loan($loanId);
-        if (Dec::cmp($loan['principal_balance'], $res['principal_balance']) !== 0 || Dec::cmp($loan['interest_balance'], $res['interest_balance']) !== 0 || Dec::cmp($loan['penalty_balance'], $res['penalty_balance']) !== 0) {
-            fail('Loan ' . $loanNo . ': the ledger does not give the balances worked out. Nothing was saved.');
-        }
-        Audit::log('import', 'loan', 'loan_account', $loanId, $loanNo . ' ' . $m['full_name'], ['page_key' => $pageKey, 'amount' => (float)$res['principal_balance'], 'reason' => mb_substr($note, 0, 190)]);
-        return $loanNo;
     }
 }

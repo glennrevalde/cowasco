@@ -1107,6 +1107,7 @@
 <li>Typical row errors: "member no. 100101 already exists", "member no. 100101 is not on file (import the members first)", "product 01 is not a savings / deposit product", "time deposits are imported as placements (choose Time deposit placements)", "opened after the cut-off date", "the member already has a Regular Savings account with transactions".</li>
 <li>Balances can only be imported for active, applicant or suspended members.</li>
 <li>The voucher is refused when the books are closed through the cut-off date, unless you may change closed periods.</li>
+<li>A balance imported is corrected or deleted afterwards on <a href="#pg-coop-imported_records">Imported Records</a> (an adjusting voucher on the cut-off date; the import voucher itself is never voided).</li>
 </ul>
 <h2 id="pg-coop-consolidated_import">Consolidated Import<a class="man-hash" href="#pg-coop-consolidated_import" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
 <p>One file for the members and everything they have: the members, their savings and share capital accounts with their balances, their time deposits, their loans with what was paid on them, their water-service account and the unpaid balances of their water bills, each row dated by its cut-off date. It does in one file what <a href="#s-coop-members-import">Import Member</a>, <a href="#s-sav-accounts-import">Import Savings</a>, <a href="#s-sav-td-import">Import Time Deposit</a>, <a href="#s-loan-accounts-import">Import Loans</a> and Upload Bill Balances do one at a time, with the same checks and the same entries. A member may have only savings, savings and time deposits, savings and loans, savings and bill balances, or all of them.</p>
@@ -1208,7 +1209,71 @@
 <li>An existing member is named by its member no. on the line; a person on file under another number is in red with that number ("... is already a member: 100201. To add the accounts to that member, enter member no. 100201 on this line.").</li>
 <li>The entries are those of the five imports: the savings balances with the savings transaction code against its GL account (one voucher per cut-off date and code in each group of members saved), the time deposits' principal (credited to Time Deposits) and accrued interest (credited to the accrued interest payable) against the same GL account, the loans against the balancing account, the recurring, installment and one-time balances each with its invoice against 39999 Legacy Water Balances Clearing, a fixed share capital balance with no journal entry.</li>
 <li>A file is saved once. Reading the same file again shows every account already on file in red.</li>
+<li>What a file brought is corrected or deleted afterwards on <a href="#pg-coop-imported_records">Imported Records</a>.</li>
 <li>On a phone each line of the review is a card with its cells as fields.</li>
+</ul>
+<h2 id="pg-coop-imported_records">Imported Records<a class="man-hash" href="#pg-coop-imported_records" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
+<p>What the imports brought over from the former system, and only that, corrected or deleted after the import: the savings and share capital balances, the loans, the time deposits and the water bill balances of <a href="#pg-coop-import">Opening Balances Import</a>, <a href="#s-sav-accounts-import">Import Savings</a>, Import Loans, <a href="#s-sav-td-import">Import Time Deposit</a>, Upload Bill Balances and <a href="#pg-coop-consolidated_import">Consolidated Import</a>. A record made on the other pages (a deposit, a loan released here, a bill issued) is not listed here: it is corrected on its own page.</p>
+<p><strong>Where to find it:</strong> Members &amp; Others &gt; Imported Records, after Consolidated Import. An <strong>Imported Records</strong> button is also on Opening Balances Import, Consolidated Import, Import savings, Import time deposits, Import loans and Water Billing &gt; Upload Bill Balances. Looking at the records needs the page; correcting them, and adding past due interest or penalties to a loan, needs the Edit right on Imported Records; deleting them the Delete right. The update script gives the page to the roles that have Consolidated Import, with the same rights.</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/coop_imported_records__main.jpg" title="Click to enlarge"><img src="assets/manual/img/coop_imported_records__main.jpg" alt="Imported Records: the four kinds with their counts, the loans imported with their import, balances, terms and whether they can be corrected, and the corrections made" width="1046" height="726" loading="lazy" decoding="async"></a><figcaption>Imported Records: the loans imported and the corrections made</figcaption></figure>
+<p>The four boxes at the top (<strong>Savings</strong>, <strong>Loans</strong>, <strong>Time Deposits</strong>, <strong>Water Bills</strong>) show how many records of each kind are on file and open their list. <strong>Find</strong> narrows the list by name, member no. or account, loan, certificate or bill no.; <strong>On file</strong> or <strong>Deleted</strong> chooses which records. Each record shows its import (the cut-off date, the import page and the file), its amounts and, under <strong>Correction</strong>, whether it can still be corrected or why not. Below the list, <strong>Corrections</strong> lists every correction of that kind: when, the record, what was done, the voucher (or the water invoices), the reason and who made it.</p>
+<h4 id="s-coop-imported-rules">What can be corrected<a class="man-hash" href="#s-coop-imported-rules" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<div class="table-responsive man-table"><table class="table table-sm">
+<thead>
+<tr>
+<th>Kind</th>
+<th>Corrected</th>
+<th>No longer, once</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Savings</td>
+<td><strong>Edit</strong>: the imported balance. <strong>Delete</strong>: the balance taken away (the account stays open, without it).</td>
+<td>Its line is printed on the passbook (or a later line of the account); the account is closed. A change that would overdraw the account after its withdrawals, or leave less than it holds, is refused.</td>
+</tr>
+<tr>
+<td>Loans</td>
+<td><strong>Correct</strong>: the amounts and the terms (the loan made again). <strong>Delete</strong>: the loan cancelled. <strong>Charges</strong>: past due interest and penalties added, while the loan is open.</td>
+<td>Anything of the loan is printed on its passbook; a payment was collected on it, or an adjustment, waiver, rebate, error correction or interest accrual was recorded on it.</td>
+</tr>
+<tr>
+<td>Time deposits</td>
+<td><strong>Edit</strong>: the principal, the accrued interest at the cut-off date, the member, the term and the rate (the maturity date and value follow). <strong>Delete</strong>: cancelled, its account closed.</td>
+<td>It matured, was paid out, renewed or pre-terminated; interest was accrued on it or withdrawn from it since the import.</td>
+</tr>
+<tr>
+<td>Water bills</td>
+<td><strong>Edit</strong>: the amount and the member or customer (the water-service account). <strong>Delete</strong>: the bill marked deleted (a fixed share capital bill cancelled).</td>
+<td>Anything is collected on it.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A record dated in a closed period (the books closed through the date of the import, or the bill date) is not corrected either, unless you may change closed periods. Every correction and every deletion asks for its reason, kept with it and in the audit trail.</p>
+<h4 id="s-coop-imported-ledgers">The ledgers<a class="man-hash" href="#s-coop-imported-ledgers" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>An import posted one journal voucher for many members, and that voucher is never changed or voided. A correction posts its own adjusting voucher, a cooperative journal voucher dated the cut-off date of the import, so the balances at that date are right: the member's account (savings, share capital, time deposits, accrued interest payable, loans receivable, interest receivable) by the difference, against the offset account of the import (the savings transaction code's GL account, the balancing account of the loans or Opening Balance Equity). A deletion takes the whole amount back the same way. A time deposit given to another member moves its lines to that member. The adjusting voucher is not voided on its own ("It is the correction of an imported record ..."): correct the record again here.</p>
+<p>A water bill balance has its own invoice: it is voided and the corrected invoice <em>no.</em>-R1 (then -R2 ...) is posted on the bill date against the Legacy Water Balances Clearing account, as the upload made it, for the account the bill now belongs to. A fixed share capital balance has no journal entry. A deleted bill's invoice is voided.</p>
+<h4 id="s-coop-imported-loans">Correcting a loan<a class="man-hash" href="#s-coop-imported-loans" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/coop_imported_records__loan.jpg" title="Click to enlarge"><img src="assets/manual/img/coop_imported_records__loan.jpg" alt="Correct the loan: the loan as it was released, what was paid up to the cut-off date, the mode of payment and term corrected, and the loan as it will be" width="800" height="1102" loading="lazy" decoding="async"></a><figcaption>Correct the loan: the mode of payment and term corrected, the loan as it will be</figcaption></figure>
+<p><strong>Correct</strong> opens the loan with what its import was given:</p>
+<ul>
+<li><strong>A loan of Import Loans or Consolidated Import</strong>: the loan as it was released (principal loan, release date, rate, term, mode of payment, amortization type, first due date), what was paid up to the cut-off date (principal, interest and penalties) and what was unpaid then (past due interest and overdue penalties, blank when the program worked them out; the accrued interest).</li>
+<li><strong>A loan of Opening Balances Import</strong>: the balances at the cut-off date (principal, interest, penalties, accrued interest) and the remaining amortizations (first due date, remaining term, mode of payment, rate).</li>
+</ul>
+<p>As you type, <strong>The loan as it will be</strong> shows the three balances (each with what it is now), the dates of the amortizations and the schedule. A problem is shown in red on its field, in the words of the import. <strong>Make the loan again</strong> makes the loan again as its import makes it from these values: the amortization schedule (a mode of payment or a term corrected gives a new schedule; a blank first due date is one period of the new mode after the release), the payments of the former system on the due dates, the past due interest and penalties at the cut-off date. Penalties posted since by Post Loan Penalties are worked out again from the new schedule; the charges added on this page are kept. A change of the principal balance or of the accrued interest is posted on the cut-off date.</p>
+<p><strong>Charges</strong> adds past due interest, penalties or both as of a date from the cut-off date to today: the past due interest becomes an amortization due on that date, the penalties go to the penalty balance (Post Loan Penalties goes on from the day after). Both are in the loan's ledger only, income when collected, as the import puts them. Each charge added is listed with its date and reason; <strong>Take off</strong> removes it, with a reason, while nothing was collected on it.</p>
+<h4 id="s-coop-imported-water">Correcting a water bill balance<a class="man-hash" href="#s-coop-imported-water" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p><strong>Edit</strong> changes the amount (an installment contract's is spread again over its installments) and the member or customer: type a name or water account no. and choose the account. The new account is checked as Upload Bill Balances checks a line: active, for a recurring balance its subscription to the plan (an ended subscription holds the balance when the account is not enrolled), for a fixed share capital balance the member's fixed billing (the share capital account when the member has more than one on fixed billing).</p>
+<h4 id="s-coop-imported-messages">Messages<a class="man-hash" href="#s-coop-imported-messages" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<ul>
+<li>"Write the reason for the correction (it is kept with it)."</li>
+<li>"Nothing was changed." The values are those on file.</li>
+<li>"Printed on the passbook (page 1, line 3)." / "A later line of the account (...) is printed on the passbook."</li>
+<li>"Account ... has withdrawals since the import: with ... imported its balance would fall to ..."</li>
+<li>"A payment was collected on it on ... (OR ...)." / "It was adjusted (Loan Adjustments) on ..." / "Its interest was accrued on ..."</li>
+<li>"Interest was accrued on it since the import (...)." A time deposit with an accrual run since the import.</li>
+<li>"Collected: ... is paid on it." A water bill balance with a payment.</li>
+<li>"Its date, ..., is in a closed period (the books are closed through ...)."</li>
 </ul>
 <h2 id="pg-coop-profile">Cooperative Profile &amp; Policies<a class="man-hash" href="#pg-coop-profile" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
 <p>The cooperative's registration details, the names of the signatories that print on documents, and the policies the cooperative pages follow: the minimum share capital, back-dating, approval thresholds, teller rules, account number formats, loan payment rules, alerts and the year-end distribution percentages.</p>

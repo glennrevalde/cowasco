@@ -237,7 +237,11 @@ final class CoopLedger
             $out[] = 'It is the share capital collected on water receipt ' . $rcpt . ' (Fixed Share Capital Billing). Correct the receipt on Water Billing > Collection Corrections instead.';
         }
         if (DB::value('SELECT id FROM coop_imports WHERE txn_id = :t', ['t' => $id])) {
-            $out[] = 'It brought opening balances over from the previous system. Correct an opening balance with an adjusting entry (Loan Adjustments, a debit / credit memo), not by voiding the import.';
+            $out[] = 'It brought opening balances over from the previous system. Correct an imported balance on Members & Others > Imported Records (or with an adjusting entry), not by voiding the import.';
+        }
+        // the adjusting voucher of a correction made on Imported Records: the record it corrected is corrected there again
+        if (class_exists('ImportedRecords') && ($c = ImportedRecords::correctionOf($id))) {
+            $out[] = 'It is the correction of an imported record (' . $c['ref'] . ', ' . fdate(substr((string)$c['created_at'], 0, 10)) . ' on Imported Records). Correct the record again on Members & Others > Imported Records instead of voiding it.';
         }
         if (DB::value('SELECT id FROM dist_batches WHERE txn_id = :t', ['t' => $id])) {
             $out[] = 'It posted a year-end distribution batch. A distribution is corrected with an adjusting entry, not voided.';

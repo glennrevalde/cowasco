@@ -692,3 +692,24 @@ the new bill marked New and ticked (`getAllReceivables.php` names each receivabl
 ticked before kept. The cashier's search also finds an account with nothing open yet, for a user who may bill it. No
 migration. The water billing manual (2.8, in the Help Center and its Word and PDF downloads) has the procedure. See
 `UPGRADE_v66.txt`.
+
+## 43. Version 67: Imported Records, the savings, loans, time deposits and water bill balances of the imports corrected or deleted
+
+Asked (6 December 2026; mapped in `docs/IMPORTED_RECORDS_V67_CHECKLIST.md`): a facility to edit or delete what the
+imports brought, and only that: savings amounts while not printed on the passbook; loan amounts while not printed on the
+passbook, the amortization schedule made again when the mode of payment or term is corrected, past due interest and
+penalties added; time deposit amounts, member and term; water bill amounts and the member or customer.
+
+Built: Members & Others > Imported Records (`modules/coop/imported_records.php`, `app/ImportedRecords.php`,
+`assets/js/imported_records.js`), after Consolidated Import, with a button on every import page. The savings entries,
+loans, time deposits and bill balances of Opening Balances Import, Import Savings, Import Loans, Import Time Deposits,
+Upload Bill Balances and Consolidated Import are listed by kind with their import and whether they can still be
+corrected; a window corrects or deletes one, with its reason (`import_corrections`, the audit trail). The import
+voucher is never changed: a correction posts an adjusting cooperative journal voucher on the cut-off date of the import
+(the member's account against the import's offset), which cannot be voided on its own (`CoopLedger::voidBlockers`). A
+loan is made again by the import's own code (`LoanImport::writeLedger`, `CoopImport::openingLedger`, split out of the
+imports unchanged), the loan as it will be shown as you type; past due interest and penalties are added in its ledger.
+A water bill's invoice is voided and the corrected one ("-R1") posted against the Legacy Water Balances Clearing account.
+One migration, `2027_05_30_imported_records.sql` (the table and the page with the rights of Consolidated Import, MySQL
+5.5), registered in `app/Schema.php`, `tools/install.php` and the bundled databases. The User's Manual has the page (two
+pictures), the water billing manual 2.9 the correction of an uploaded balance. See `UPGRADE_v67.txt`.

@@ -3,8 +3,8 @@
         "product": "Water Billing",
         "title": "Water Billing User Manual",
         "subtitle": "Water operations in the integrated cooperative system",
-        "version": "2.8",
-        "revision_date": "5 December 2026",
+        "version": "2.9",
+        "revision_date": "6 December 2026",
         "audience": "System administrators, billing officers, meter readers, cashiers, accountants, inventory officers and authorized report users",
         "support_note": "Page availability depends on the user's roles and the pages given to them in Page Access Configuration."
     },
@@ -483,7 +483,10 @@
                 "installment balance",
                 "one-time balance",
                 "share capital balance",
-                "import"
+                "import",
+                "Imported Records",
+                "correct an uploaded balance",
+                "delete an uploaded balance"
             ],
             "page": "bill_balance_upload",
             "page_file": "bill_balance_upload.php",
@@ -504,7 +507,8 @@
                 "The balances are collected on Collections (Cashier) as any bill and are on the Individual Statement of Account.",
                 "The same balance is not uploaded twice: a line with the account, billing type, charge category, date and balance of an earlier upload is refused (unless that bill was cancelled); one recurring bill a date on a subscription and one share capital bill a date on a fixed billing.",
                 "A bill date after today, or in closed books (without the right to change a closed period), is refused. Recording takes the Create right on Upload Bill Balances; the page is given by the migration to the roles that have One-Time Billing.",
-                "To bring the members with their savings, loans and bill balances from one file, use Members & Others > Consolidated Import (the Consolidated Import button on this page): each member's bill balances go to the member's water-service account, named by its account no. or opened from a rate code and a pipe size, with the same checks and entries as this page."
+                "To bring the members with their savings, loans and bill balances from one file, use Members & Others > Consolidated Import (the Consolidated Import button on this page): each member's bill balances go to the member's water-service account, named by its account no. or opened from a rate code and a pipe size, with the same checks and entries as this page.",
+                "A balance uploaded is corrected afterwards on Members & Others > Imported Records (the Imported Records button on this page, tab Water Bills) while nothing is collected on it: its amount (an installment contract's spread again over its installments) and its member or customer (another water-service account, checked as this page checks a line), or deleted. Its invoice is voided and the corrected invoice <no>-R1 posted on the bill date against the Legacy Water Balances Clearing account, as the upload made it; a fixed share capital balance has no journal entry. Each correction keeps its reason. Correcting takes the Edit right on Imported Records, deleting the Delete right."
             ]
         },
         {
@@ -1020,6 +1024,10 @@
         {
             "question": "Where do I see every unpaid bill of the members and customers?",
             "answer": "On Water Billing > Billing > Bill Accounts Center: it opens on the open bills, with filters for the bill status (open, overdue, closed or fully paid), the bill code, the zone, the address sub-group, members or customers, the bill type and the bill dates, and exports them to Excel or CSV or prints them."
+        },
+        {
+            "question": "A bill balance was uploaded with the wrong amount or on the wrong account. How is it corrected?",
+            "answer": "On Members & Others > Imported Records, tab Water Bills, while nothing is collected on it: Edit changes the amount or the member or customer (its invoice is voided and the corrected one posted on the bill date), Delete takes it away. Each correction keeps its reason."
         }
     ],
     "glossary": [

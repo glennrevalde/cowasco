@@ -143,7 +143,7 @@ if ($b && $b['status'] === 'cancelled') {
     $b = null;
 }
 
-$actions = btn_link(url('coop.members'), 'Member Center', 'btn-outline-secondary', 'people');
+$actions = trim(page_link(ImportedRecords::PAGE, [], 'Imported Records', 'btn-outline-secondary', 'pencil-square') . ' ' . btn_link(url('coop.members'), 'Member Center', 'btn-outline-secondary', 'people'));
 if ($b) {
     $actions = btn_link(url($pageKey), 'Another file', 'btn-outline-primary', 'file-earmark-plus') . ' ' . $actions;
 }

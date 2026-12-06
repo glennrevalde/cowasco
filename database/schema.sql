@@ -3159,6 +3159,33 @@ CREATE TABLE coop_import_lines (
   KEY ix_cil_water (batch_id, key_water)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Imported Records (version 67): the corrections of what the imports brought over (savings balances, loans, time
+-- deposits, water bill balances): what each was and became, its adjusting voucher (or water invoices) and reason
+DROP TABLE IF EXISTS import_corrections;
+CREATE TABLE import_corrections (
+  id              INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  kind            VARCHAR(10)  NOT NULL,                -- savings / loans / td / water
+  action          VARCHAR(12)  NOT NULL,                -- edit / delete / charge / uncharge
+  record_id       BIGINT UNSIGNED NOT NULL,             -- sav_txns.id / loan_accounts.id / td_placements.id / water_balance_upload_lines.line_id
+  sub_id          BIGINT UNSIGNED NULL,                 -- a charge: its loan_txns.id; a water bill: its bill id
+  ref             VARCHAR(60)  NULL,                    -- the account, loan, certificate or bill no.
+  member_name     VARCHAR(190) NULL,
+  summary         VARCHAR(255) NULL,
+  before_json     TEXT         NULL,
+  after_json      TEXT         NULL,
+  amount_before   DECIMAL(15,2) NULL,
+  amount_after    DECIMAL(15,2) NULL,
+  txn_id          BIGINT UNSIGNED NULL,                 -- the adjusting voucher (transactions.id)
+  doc_refs        VARCHAR(255) NULL,                    -- water: the invoices voided and posted
+  reason          VARCHAR(255) NOT NULL,
+  created_by      INT UNSIGNED NULL,
+  created_at      DATETIME     NULL,
+  KEY ix_ic_record (kind, record_id),
+  KEY ix_ic_txn (txn_id),
+  KEY ix_ic_sub (sub_id),
+  KEY ix_ic_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Files attached to transactions (accounting version 40): the files and their content in 256 KB pieces
 DROP TABLE IF EXISTS txn_attachment_chunks;
 DROP TABLE IF EXISTS txn_attachments;

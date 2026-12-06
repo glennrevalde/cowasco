@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-05 22:48:10 (15.3 s)
+- **Run:** 2026-12-06 07:45:24 (21.6 s)
 - **Server:** http://127.0.0.1:8098
-- **Database:** coop_e2e66 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e67 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 8.0.46-0ubuntu0.24.04.5
-- **Result:** 674 passed, 0 failed, 674 checks
+- **Result:** 701 passed, 0 failed, 701 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261205-224756-99B3 | COL-20261205-224756-99B3 | PASS |
+| payment number = official receipt number | COL-20261206-074504-CC17 | COL-20261206-074504-CC17 | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261205-224756-99B3 | COL-20261205-224756-99B3 | PASS |
+| retry of the same request returns the same receipt | COL-20261206-074504-CC17 | COL-20261206-074504-CC17 | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -261,7 +261,7 @@
 | ...and both carry the class chosen | 0 | 0 | PASS |
 | no charge ticked: nothing is issued | 3 | 3 | PASS |
 | the charge category of the bill changed | 5 | 5 | PASS |
-| ...and its date issued | 2026-12-04 | 2026-12-04 | PASS |
+| ...and its date issued | 2026-12-05 | 2026-12-05 | PASS |
 | ...its amount follows the new category (a material at its sales price) | 1,200.00 | 1,200.00 | PASS |
 | the first invoice is voided as replaced, not deleted | replaced | replaced | PASS |
 | the corrected invoice -R1 is posted on the new date issued | yes | yes | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok 8bd35 B | E2E Purok 8bd35 B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok 1298f B | E2E Purok 1298f B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -535,7 +535,7 @@
 |---|---|---|---|
 | the cashier page has the Loan Due panel (shown once an account is chosen) | yes | yes | PASS |
 | the cashier gets the loans due of a member's water-service account | yes | yes | PASS |
-| a date that is no date is today | 2026-12-05 | 2026-12-05 | PASS |
+| a date that is no date is today | 2026-12-06 | 2026-12-06 | PASS |
 | a non-member's account: no member, no loans (the panel stays hidden) | yes | yes | PASS |
 | not signed in: refused | yes | yes | PASS |
 | Sales by Customer Detail: the Member type filter (All members, the member types, Non-members) | yes | yes | PASS |
@@ -570,7 +570,7 @@
 | ...a material's balance moves no stock | 5.00 | 5.00 | PASS |
 | ...account A, not enrolled in the plan: its recurring balance on an ended subscription | ended | ended | PASS |
 | ...account F, enrolled: on its active subscription | active | active | PASS |
-| ...account B: three monthly installments of 300.00 from the due date | [["2026-12-17","300.00"],["2027-01-17","300.00"],["2027-02-17","300.00"]] | [["2026-12-17","300.00"],["2027-01-17","300.00"],["2027-02-17","300.00"]] | PASS |
+| ...account B: three monthly installments of 300.00 from the due date | [["2026-12-18","300.00"],["2027-01-18","300.00"],["2027-02-18","300.00"]] | [["2026-12-18","300.00"],["2027-01-18","300.00"],["2027-02-18","300.00"]] | PASS |
 | the upload listed with its lines, the bill each made and what is still unpaid | yes | yes | PASS |
 | the same file read again: every balance recorded is in red (uploaded already), with the two lines of before | 8 | 8 | PASS |
 | ...naming the upload | yes | yes | PASS |
@@ -665,12 +665,12 @@
 | ...the member whose cut-off date is not a date: in red, its cell | yes | yes | PASS |
 | ...corrected in the review: no line in red | 0 | 0 | PASS |
 | the time deposit line: its principal, accrued interest, date deposited, term and rate; dated by the member's cut-off date | yes | yes | PASS |
-| ...the savings line of the row under the member with a cut-off date of its own | [null,"2026-11-23",null] | [null,"2026-11-23",null] | PASS |
+| ...the savings line of the row under the member with a cut-off date of its own | [null,"2026-11-24",null] | [null,"2026-11-24",null] | PASS |
 | ...checked again: ready | yes | yes | PASS |
 | Save: both members saved | yes | yes | PASS |
-| the balances entered on their cut-off dates: the member's, the row's own, the date corrected | [["E58-001","time_deposit","2026-11-15","20000.00"],["E58-001","share_capital","2026-11-15","1000.00"],["E58-001","share | [["E58-001","time_deposit","2026-11-15","20000.00"],["E58-001","share_capital","2026-11-15","1000.00"],["E58-001","share_capital","2026-11-23","500.00"],["E58-0 | PASS |
-| the time deposit placed Active: principal, rate, term, date deposited, maturity date, accrued interest | ["20000.00","4.5000",180,"2026-10-16","2027-04-14","active","55.25"] | ["20000.00","4.5000",180,"2026-10-16","2027-04-14","active","55.25"] | PASS |
-| ...its accrued interest booked on the cut-off date | ["2026-11-15","55.25"] | ["2026-11-15","55.25"] | PASS |
+| the balances entered on their cut-off dates: the member's, the row's own, the date corrected | [["E58-001","time_deposit","2026-11-16","20000.00"],["E58-001","share_capital","2026-11-16","1000.00"],["E58-001","share | [["E58-001","time_deposit","2026-11-16","20000.00"],["E58-001","share_capital","2026-11-16","1000.00"],["E58-001","share_capital","2026-11-24","500.00"],["E58-0 | PASS |
+| the time deposit placed Active: principal, rate, term, date deposited, maturity date, accrued interest | ["20000.00","4.5000",180,"2026-10-17","2027-04-15","active","55.25"] | ["20000.00","4.5000",180,"2026-10-17","2027-04-15","active","55.25"] | PASS |
+| ...its accrued interest booked on the cut-off date | ["2026-11-16","55.25"] | ["2026-11-16","55.25"] | PASS |
 | ...every voucher balanced | yes | yes | PASS |
 | the page of the file: Saved, with its time deposit, a link to the Time Deposit Center | yes | yes | PASS |
 | ...the time deposit line with its certificate | yes | yes | PASS |
@@ -841,6 +841,38 @@
 | the cashier then collects the two charges and the first payment of the contract on one receipt | yes | yes | PASS |
 | ...and the share capital bill of account B | yes | yes | PASS |
 
+## v67 Imported Records: the savings, loans, time deposits and water bill balances of the imports corrected or deleted
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Members & Others > Imported Records opens: the four kinds, the list, the window | yes | yes | PASS |
+| ...in the menu after Consolidated Import | yes | yes | PASS |
+| ...its loans tab | yes | yes | PASS |
+| ...its td tab | yes | yes | PASS |
+| ...its water tab | yes | yes | PASS |
+| Opening Balances Import: an Imported Records button | yes | yes | PASS |
+| Consolidated Import: an Imported Records button | yes | yes | PASS |
+| Import savings: an Imported Records button | yes | yes | PASS |
+| Import loans: an Imported Records button | yes | yes | PASS |
+| Import time deposits: an Imported Records button | yes | yes | PASS |
+| Upload Bill Balances: an Imported Records button | yes | yes | PASS |
+| a savings balance of the Consolidated Import (v56) read for the window: its account, cut-off date and import | yes | yes | PASS |
+| ...a correction without its reason is refused (422), nothing changed | yes | yes | PASS |
+| ...a user without the Edit right on Imported Records is refused (the cashier does not have the page: access denied) | yes | yes | PASS |
+| ...corrected: the entry 1625.00, an adjusting voucher on the cut-off date, kept with its reason | yes | yes | PASS |
+| ...the page lists the correction with its voucher | yes | yes | PASS |
+| a time deposit of the Consolidated Import (v58): a term of 9 months worked out in the window | yes | yes | PASS |
+| ...saved: its term, maturity date and value | yes | yes | PASS |
+| a loan of Import Loans read for the window: what the import was given | yes | yes | PASS |
+| ...semi-monthly for 15 months worked out in the window: 30 amortizations | yes | yes | PASS |
+| ...made again: the schedule of the corrected mode and term, the same principal balance | yes | yes | PASS |
+| ...past due interest 150.00 and penalties 40.00 added | yes | yes | PASS |
+| ...deleted: cancelled, its principal balance taken back from Loans Receivable | yes | yes | PASS |
+| an uploaded one-time balance: 50.00 more, its invoice voided and the corrected one "-R" posted | yes | yes | PASS |
+| ...deleted: the bill marked deleted, no invoice left | yes | yes | PASS |
+| ...listed with the deleted ones | yes | yes | PASS |
+| the correction vouchers balance and are not voided on their own | yes | yes | PASS |
+
 ## Ledger integrity at the end
 
 | Check | Expected | Actual | Result |
@@ -848,5 +880,5 @@
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
 | every document balances | 0 | 0 | PASS |
 | no ledger document belongs to two water events | 0 | 0 | PASS |
-| A/R control account = open water invoices (subledger) | 11,723.45 | 11,723.45 | PASS |
-| water records open balance = A/R subledger for the accounts used | 11,723.45 | 11,723.45 | PASS |
+| A/R control account = open water invoices (subledger) | 11,403.45 | 11,403.45 | PASS |
+| water records open balance = A/R subledger for the accounts used | 11,403.45 | 11,403.45 | PASS |

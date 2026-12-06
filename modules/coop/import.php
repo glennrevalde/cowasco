@@ -61,7 +61,7 @@ handle_post(function () use ($pageKey, &$result, &$token) {
 
 $history = DB::all('SELECT i.*, t.txn_no, t.txn_type, a.code AS acode, a.name AS aname, u.full_name FROM coop_imports i LEFT JOIN transactions t ON t.id = i.txn_id LEFT JOIN accounts a ON a.id = i.offset_account_id LEFT JOIN users u ON u.id = i.created_by ORDER BY i.id DESC LIMIT 50');
 $kinds = array_map(fn($k) => $k[0], CoopImport::KINDS);
-coop_layout('Opening Balances Import', ['actions' => page_link('rpt.coop_sl_gl', [], 'SL vs GL reconciliation', 'btn-outline-secondary', 'check2-square')]);
+coop_layout('Opening Balances Import', ['actions' => trim(page_link(ImportedRecords::PAGE, [], 'Imported Records', 'btn-outline-primary', 'pencil-square') . ' ' . page_link('rpt.coop_sl_gl', [], 'SL vs GL reconciliation', 'btn-outline-secondary', 'check2-square'))]);
 ?>
 <?php if ($result): $rows = $result['rows']; $bad = array_filter($rows, fn($r) => $r['errors']); $cols = array_map(fn($c) => rtrim($c, '*'), CoopImport::KINDS[$result['kind']][1]); ?>
   <div class="card mb-3"><div class="card-header d-flex justify-content-between"><span><?= h($kinds[$result['kind']]) ?> as of <?= h(fdate($result['as_of'])) ?><?= $result['file'] ? ', ' . h($result['file']) : '' ?></span>

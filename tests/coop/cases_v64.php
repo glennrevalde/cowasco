@@ -390,7 +390,7 @@ test('Version 64: the migration 2027_05_23 adds the four report pages after the 
         DB::run('DELETE FROM pages WHERE page_key = :k', ['k' => $k]);
     }
     Schema::flush();
-    unset($_SESSION['schema_ok_2027_05_23:' . DB::databaseName()]);
+    foreach (array_keys($_SESSION ?? []) as $sk) { if (str_starts_with((string)$sk, 'schema_ok_')) { unset($_SESSION[$sk]); } }
     check(in_array('database/migrations/2027_05_23_member_balances_class_statements.sql', Schema::pending(), true), 'until it is run, the program asks for the update script');
     $audits = fn() => (int)DB::value("SELECT COUNT(*) FROM audit_trail WHERE reason LIKE 'Migration 2027_05_23%'");
     $before = $audits();
@@ -411,7 +411,7 @@ test('Version 64: the migration 2027_05_23 adds the four report pages after the 
     eq($rights('rpt.coop_sop_class'), $after, 'run again: the rights set on Page Access stay as they are');
     eq($audits(), $before + 1, '...and nothing more in the audit trail');
     Schema::flush();
-    unset($_SESSION['schema_ok_2027_05_23:' . DB::databaseName()]);
+    foreach (array_keys($_SESSION ?? []) as $sk) { if (str_starts_with((string)$sk, 'schema_ok_')) { unset($_SESSION[$sk]); } }
     check(!in_array('database/migrations/2027_05_23_member_balances_class_statements.sql', Schema::pending(), true), 'once run, nothing is asked');
     $reg = require APP_ROOT . '/app/registry.php';
     $order = array_keys($reg['pages']);

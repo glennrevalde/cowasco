@@ -21,7 +21,7 @@ are retired (table at the end) and open the page that replaces them.
 
 ## Members & Others
 
-- **Transactions** (4): Member Center `coop.members`; Member Statement of Account `coop.member_statement`; Opening Balances Import `coop.import`; Consolidated Import `coop.consolidated_import`
+- **Transactions** (5): Member Center `coop.members`; Member Statement of Account `coop.member_statement`; Opening Balances Import `coop.import`; Consolidated Import `coop.consolidated_import`; Imported Records `coop.imported_records`
 - **Setup** (7): Cooperative Profile & Policies `coop.profile`; Branches `coop.branches`; Member Types, Clusters & Other Lists `coop.lists`; Passbook Types `coop.passbooks`; Document Numbering `coop.numbering`; Document Templates `coop.templates`; Lines of Business `coop.business_units`
 - **Reports** (15): Member Master List `rpt.coop_members`; Member Master List per Detailed Account `rpt.coop_member_accounts`; Membership Movement `rpt.coop_member_movement`; Share Capital Balances `rpt.coop_share_capital`; Capital Build-up `rpt.coop_cbu`; Statement of Financial Condition `rpt.coop_sfc`; Statement of Financial Condition by Class `rpt.coop_sfc_class`; Statement of Operations `rpt.coop_sop`; Statement of Operations by Class `rpt.coop_sop_class`; Statement of Changes in Equity `rpt.coop_sce`; Statement of Changes in Equity by Class `rpt.coop_sce_class`; Statutory Funds `rpt.coop_statutory_funds`; Subsidiary vs General Ledger Reconciliation `rpt.coop_sl_gl`; Document Print History `rpt.coop_document_prints`; Statement of Operations by Line of Business `rpt.sop_business_unit`
 

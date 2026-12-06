@@ -385,12 +385,7 @@ final class CoopImport
         $m = Coop::member((int)$r['_member']);
         $branchId = $m['branch_id'] ? (int)$m['branch_id'] : Coop::defaultBranchId();
         $amort = $p['amort_type'];
-        $sched = Loans::schedule($r['_amount'], $r['_rate'], $r['_term'], $r['_unit'], $r['_mode'], $p['interest_method'], $amort, $r['_first'], (int)$p['calendar_days'] ?: 365, $p['diminishing_by']);
-        $interest = $r['_ib'] !== null ? Dec::round($r['_ib'], 2) : Dec::of($sched['total_interest']);
-        if ($r['_ib'] !== null && Dec::cmp($interest, $sched['total_interest']) !== 0) {
-            // the interest still to be collected on an add-on loan, as the old system shows it: spread over the amortizations
-            $sched = self::spreadInterest($sched, $interest);
-        }
+        [$sched, $interest] = self::openingSchedule($p, $r['_amount'], $r['_rate'], $r['_term'], $r['_unit'], $r['_mode'], $r['_first'], $r['_ib']);
         $loanNo = ($r['loan_no'] ?? '') !== '' ? mb_substr($r['loan_no'], 0, 30) : Coop::loanNo($p, $branchId);
         $note = 'Opening balance as of ' . fdate($asOf) . ($r['_orig'] !== null ? '; originally ' . Dec::money($r['_orig']) : '') . ($r['_origDate'] ? ' released ' . fdate($r['_origDate']) : '') . ' in the previous system';
         $loanId = DB::insert('loan_accounts', [
@@ -404,19 +399,45 @@ final class CoopImport
             // penalties up to the cut-off are in the opening penalty balance; new ones count from the day after
             'last_penalty_date' => $asOf, 'notes' => mb_substr($note, 0, 255), 'created_by' => Auth::id(),
         ]);
+        self::openingLedger($loanId, $sched, $asOf, $r['_amount'], $interest, $r['_pen'], $r['_acc'], $txnId ?: null);
+        Loans::refreshBalances($loanId, $asOf);
+        Audit::log('import', 'loan', 'loan_account', $loanId, $loanNo . ' ' . $m['full_name'], ['page_key' => 'coop.import', 'amount' => (float)$r['_amount'], 'reason' => $note]);
+    }
+
+    /**
+     * The schedule of an opening loan balance: $balance over $term ($unit) from the first due date at the product's
+     * interest method and amortization type; an interest balance given ($interestGiven, null: the schedule's) is spread
+     * over the amortizations. Returns [schedule, interest].
+     */
+    public static function openingSchedule(array $p, string $balance, string $rate, string $term, string $unit, string $mode, string $firstDue, ?string $interestGiven): array
+    {
+        $sched = Loans::schedule($balance, $rate, $term, $unit, $mode, $p['interest_method'], $p['amort_type'], $firstDue, (int)$p['calendar_days'] ?: 365, $p['diminishing_by']);
+        $interest = $interestGiven !== null ? Dec::round($interestGiven, 2) : Dec::of($sched['total_interest']);
+        if ($interestGiven !== null && Dec::cmp($interest, $sched['total_interest']) !== 0) {
+            // the interest still to be collected on an add-on loan, as the old system shows it: spread over the amortizations
+            $sched = self::spreadInterest($sched, $interest);
+        }
+        return [$sched, $interest];
+    }
+
+    /**
+     * The schedule and the ledger of an opening loan balance: the amortizations, the opening balance (principal,
+     * interest and penalty) and the interest accrued before the cut-off, both on the import voucher $txnId. Used by
+     * the import and by Imported Records (the same loan made again with corrected terms).
+     */
+    public static function openingLedger(int $loanId, array $sched, string $asOf, string $balance, string $interest, string $penalty, string $accrued, ?int $txnId): void
+    {
         foreach ($sched['rows'] as $row) {
             DB::insert('loan_schedule', ['loan_id' => $loanId, 'inst_no' => $row['inst_no'], 'due_date' => $row['due_date'], 'principal' => Dec::fix($row['principal']), 'interest' => Dec::fix($row['interest']),
                 'total' => Dec::fix($row['total']), 'balance_after' => Dec::fix($row['balance_after'])]);
         }
-        DB::insert('loan_txns', ['loan_id' => $loanId, 'txn_date' => $asOf, 'kind' => 'release', 'memo' => 'Opening balance', 'principal_dr' => Dec::fix($r['_amount']), 'interest_dr' => Dec::fix($interest),
-            'penalty_dr' => Dec::fix($r['_pen']), 'principal_bal' => Dec::fix($r['_amount']), 'interest_bal' => Dec::fix($interest), 'penalty_bal' => Dec::fix($r['_pen']), 'txn_id' => $txnId, 'created_by' => Auth::id()]);
-        if (Dec::isPos($r['_acc'])) {
+        DB::insert('loan_txns', ['loan_id' => $loanId, 'txn_date' => $asOf, 'kind' => 'release', 'memo' => 'Opening balance', 'principal_dr' => Dec::fix($balance), 'interest_dr' => Dec::fix($interest),
+            'penalty_dr' => Dec::fix($penalty), 'principal_bal' => Dec::fix($balance), 'interest_bal' => Dec::fix($interest), 'penalty_bal' => Dec::fix($penalty), 'txn_id' => $txnId, 'created_by' => Auth::id()]);
+        if (Dec::isPos($accrued)) {
             // interest already in income at the cut-off: it stands in the receivable until collected
-            DB::insert('loan_txns', ['loan_id' => $loanId, 'txn_date' => $asOf, 'kind' => 'accrual', 'memo' => 'Interest accrued before the cut-off', 'interest_dr' => Dec::fix($r['_acc']), 'interest_cr' => Dec::fix($r['_acc']),
-                'principal_bal' => Dec::fix($r['_amount']), 'interest_bal' => Dec::fix($interest), 'penalty_bal' => Dec::fix($r['_pen']), 'txn_id' => $txnId, 'created_by' => Auth::id()]);
+            DB::insert('loan_txns', ['loan_id' => $loanId, 'txn_date' => $asOf, 'kind' => 'accrual', 'memo' => 'Interest accrued before the cut-off', 'interest_dr' => Dec::fix($accrued), 'interest_cr' => Dec::fix($accrued),
+                'principal_bal' => Dec::fix($balance), 'interest_bal' => Dec::fix($interest), 'penalty_bal' => Dec::fix($penalty), 'txn_id' => $txnId, 'created_by' => Auth::id()]);
         }
-        Loans::refreshBalances($loanId, $asOf);
-        Audit::log('import', 'loan', 'loan_account', $loanId, $loanNo . ' ' . $m['full_name'], ['page_key' => 'coop.import', 'amount' => (float)$r['_amount'], 'reason' => $note]);
     }
 
     /** Replaces the scheduled interest by a given total, spread evenly (the last amortization takes the rounding) */

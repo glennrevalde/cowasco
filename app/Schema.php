@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class Schema
 {
-    private const FLAG = 'schema_ok_2027_05_23';
+    private const FLAG = 'schema_ok_2027_05_30';
 
     /**
      * file => one cheap probe.
@@ -225,6 +225,10 @@ final class Schema
         // Operations and Changes in Equity by Class (four report pages and their rights)
         'database/migrations/2027_05_23_member_balances_class_statements.sql' => [
             "SELECT COUNT(*) FROM pages WHERE page_key IN ('rpt.coop_member_accounts', 'rpt.coop_sfc_class', 'rpt.coop_sop_class', 'rpt.coop_sce_class')", 4],
+        // version 67: Imported Records (the corrections of the imported records; the page is added last)
+        'database/migrations/2027_05_30_imported_records.sql' => [
+            "SELECT (SELECT COUNT(*) FROM pages WHERE page_key = 'coop.imported_records')
+                    + 0 * (SELECT COUNT(sub_id) + COUNT(doc_refs) FROM import_corrections WHERE 1 = 0)", 1],
     ];
 
     private static ?array $pending = null;
