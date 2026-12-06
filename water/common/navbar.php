@@ -109,7 +109,8 @@ foreach (take_flash() as [$nav_t, $nav_m]) {
 
 <aside class="wsh-sidebar no-print" id="wshSidebar" aria-label="Menu">
   <div class="wsh-sidebar-head"><span>Menu</span><button type="button" id="wshClose" aria-label="Close menu">&times;</button></div>
-  <?php foreach ($nav_menu as $nav_code => $nav_mod): $nav_open = $nav_code === 'water'; ?>
+  <?php $nav_module = WaterPages::moduleOf($nav_active_page); // the module of the page open: Teller for the collection pages (version 68) ?>
+  <?php foreach ($nav_menu as $nav_code => $nav_mod): $nav_open = $nav_code === $nav_module; ?>
   <div class="wsh-mod<?= $nav_open ? ' open' : '' ?>" data-module="<?= nav_e($nav_code) ?>">
     <button type="button" class="wsh-mod-btn"><span class="wsh-ico"><i class="bi bi-<?= nav_e($nav_mod['icon']) ?>"></i></span><?= nav_e($nav_mod['name']) ?></button>
     <div class="wsh-mod-body">
@@ -123,7 +124,7 @@ foreach (take_flash() as [$nav_t, $nav_m]) {
           <?php endforeach; ?>
         </details>
       <?php else: ?>
-        <?php if (count($nav_mod['groups']) > 1 && $nav_gname !== 'Home'): ?><div class="wsh-group"><?= nav_e($nav_gname) ?></div><?php endif; ?>
+        <?php if ((count($nav_mod['groups']) > 1 && $nav_gname !== 'Home') || isset(WaterPages::MODULES[$nav_gname])): ?><div class="wsh-group"><?= nav_e($nav_gname) ?></div><?php endif; ?>
         <?php foreach ($nav_items as $nav_it): $nav_is_active = $nav_it['key'] === 'water.' . $nav_active_page; ?>
           <a class="wsh-link<?= $nav_is_active ? ' active' : '' ?>" href="<?= nav_e(url($nav_it['key'])) ?>"<?= $nav_is_active ? ' aria-current="page"' : '' ?>><?= nav_e($nav_it['name']) ?></a>
         <?php endforeach; ?>

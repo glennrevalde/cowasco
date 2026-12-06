@@ -233,31 +233,74 @@ final class ImportedRecords
         return ['rows' => $rows, 'total' => $total, 'page' => $page];
     }
 
-    /** How many records each kind has on file (and deleted) */
+    /**
+     * The imports a kind of record comes from (version 68: the tabs of the list), key => label. "ci" is Consolidated
+     * Import, "own" the import page of the kind itself, "obi" Opening Balances Import; ImportedRecords::sourceLabel()
+     * names a record's import the same way.
+     */
+    public const SOURCES = [
+        'savings' => ['ci' => 'Consolidated Import', 'own' => 'Import Savings', 'obi' => 'Opening Balances Import'],
+        'loans'   => ['ci' => 'Consolidated Import', 'own' => 'Import Loans', 'obi' => 'Opening Balances Import'],
+        'td'      => ['ci' => 'Consolidated Import', 'own' => 'Import Time Deposits', 'obi' => 'Opening Balances Import'],
+        'water'   => ['ci' => 'Consolidated Import', 'own' => 'Upload Bill Balances'],
+    ];
+
+    /** The product filter of each kind (version 68): [label, the choice of all] */
+    public const PRODUCT_FILTER = [
+        'savings' => ['Savings product', 'All savings products'],
+        'loans'   => ['Loan product', 'All loan products'],
+        'td'      => ['Time deposit product', 'All time deposit products'],
+        'water'   => ['Bill code', 'All bill codes'],
+    ];
+
+    /** The water filter's choice of the bills without a bill code (a fixed share capital balance) */
+    public const NO_BILL_CODE = 'none';
+
+    /** How many records each kind has on file */
     public static function counts(): array
     {
         $out = [];
         foreach (array_keys(self::KINDS) as $k) {
-            [$sql, $params] = self::baseQuery($k, ['status' => 'open'], true);
-            $out[$k] = (int)DB::value($sql, $params);
+            $x = self::query($k, ['status' => 'open']);
+            $out[$k] = $x ? (int)DB::value('SELECT COUNT(*) ' . $x['from'], $x['params']) : 0;
         }
         return $out;
     }
 
+    /** The filters of the list, cleaned: q, status (open | deleted), src (a key of SOURCES or ''), product ('' | an id | 'none') */
+    public static function filters(string $kind, array $in): array
+    {
+        $src = (string)($in['src'] ?? '');
+        $product = trim((string)($in['product'] ?? ''));
+        if ($product !== '' && !ctype_digit($product) && !($kind === 'water' && $product === self::NO_BILL_CODE)) {
+            $product = '';
+        }
+        return [
+            'q' => trim((string)($in['q'] ?? '')),
+            'status' => ($in['status'] ?? 'open') === 'deleted' ? 'deleted' : 'open',
+            'src' => isset(self::SOURCES[$kind][$src]) ? $src : '',
+            'product' => $product === '0' ? '' : $product,
+        ];
+    }
+
     /**
-     * The records of a kind, a page at a time. $f: q (a name, member no., account / loan / certificate / bill no.),
-     * status (open: still on file; deleted). Each row carries 'lock' (why it can no longer be corrected, null when it can).
+     * The records of a kind, a page at a time. $f: q (a name, member no., account / loan / certificate / bill no.,
+     * product or bill code), status (open: still on file; deleted), src (the import: a key of SOURCES), product (the
+     * savings, loan or time deposit product id, or the bill code id of a water bill; "none": the bills without one).
+     * Each row carries 'lock' (why it can no longer be corrected, null when it can).
      */
     public static function list(string $kind, array $f, int $page): array
     {
         if (!isset(self::KINDS[$kind])) {
             fail('Unknown kind of record.');
         }
-        [$countSql, $params] = self::baseQuery($kind, $f, true);
-        $total = (int)DB::value($countSql, $params);
+        $x = self::query($kind, $f);
+        if (!$x) {
+            return ['rows' => [], 'total' => 0, 'page' => 1];
+        }
+        $total = (int)DB::value('SELECT COUNT(*) ' . $x['from'], $x['params']);
         $page = max(1, min($page, (int)ceil(max(1, $total) / self::PAGE_ROWS)));
-        [$sql, $params] = self::baseQuery($kind, $f, false);
-        $rows = DB::all($sql . ' LIMIT ' . self::PAGE_ROWS . ' OFFSET ' . (($page - 1) * self::PAGE_ROWS), $params);
+        $rows = DB::all('SELECT ' . $x['select'] . ' ' . $x['from'] . ' ORDER BY ' . $x['order'] . ' LIMIT ' . self::PAGE_ROWS . ' OFFSET ' . (($page - 1) * self::PAGE_ROWS), $x['params']);
         foreach ($rows as &$r) {
             $r = match ($kind) {
                 'savings' => self::savingsRow($r),
@@ -270,11 +313,93 @@ final class ImportedRecords
         return ['rows' => $rows, 'total' => $total, 'page' => $page];
     }
 
-    /** [sql, params] of the records of a kind (a COUNT(*) when $count) */
-    private static function baseQuery(string $kind, array $f, bool $count): array
+    /** How many records of a kind each import brought (the tabs of the list): src => count, the other filters kept */
+    public static function sourceCounts(string $kind, array $f): array
     {
-        $q = trim((string)($f['q'] ?? ''));
+        $out = array_fill_keys(array_keys(self::SOURCES[$kind] ?? []), 0);
+        $x = self::query($kind, $f, ['src']);
+        if (!$x) {
+            return $out;
+        }
+        // grouped outside (the expression holds subqueries, which a GROUP BY of its own would not match on MySQL 8)
+        foreach (DB::all('SELECT x.src, COUNT(*) AS n FROM (SELECT ' . $x['src'] . ' AS src ' . $x['from'] . ') x GROUP BY x.src', $x['params']) as $r) {
+            if (isset($out[$r['src']])) {
+                $out[$r['src']] += (int)$r['n'];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The choices of the product filter: the products (or bill codes) the records of a kind have, as filtered by the
+     * status and the import, value => [label, count]. The choice made stays a choice when no record has it.
+     */
+    public static function productOptions(string $kind, array $f): array
+    {
+        $x = self::query($kind, $f, ['product', 'q']);
+        $out = [];
+        if ($x) {
+            foreach (DB::all('SELECT ' . $x['product'] . ' AS v, ' . $x['product_code'] . ' AS code, ' . $x['product_name'] . ' AS name, COUNT(*) AS n ' . $x['from']
+                    . ' GROUP BY ' . $x['product'] . ', ' . $x['product_code'] . ', ' . $x['product_name'], $x['params']) as $r) {
+                $v = $r['v'] === null ? self::NO_BILL_CODE : (string)$r['v'];
+                $out[$v] = [$r['v'] !== null && trim((string)$r['code']) === '' ? self::productName($kind, $v)
+                    : self::productLabel($kind, $r['v'] === null ? null : (string)$r['code'], (string)$r['name']), (int)$r['n']];
+            }
+        }
+        $chosen = (string)($f['product'] ?? '');
+        if ($chosen !== '' && !isset($out[$chosen])) {
+            $out[$chosen] = [self::productName($kind, $chosen), 0];
+        }
+        uasort($out, fn($a, $b) => strnatcasecmp($a[0], $b[0]));
+        if (isset($out[self::NO_BILL_CODE])) {
+            // the bills without a bill code last
+            $none = $out[self::NO_BILL_CODE];
+            unset($out[self::NO_BILL_CODE]);
+            $out[self::NO_BILL_CODE] = $none;
+        }
+        return $out;
+    }
+
+    /** A product as the filter names it: "code name" ("CODE: name" for a bill code; its name alone when it has no code) */
+    private static function productLabel(string $kind, ?string $code, string $name): string
+    {
+        $code = trim((string)$code);
+        $name = trim(preg_replace('/\s+/', ' ', $name));
+        if ($kind === 'water') {
+            if ($code === '') {
+                return 'No bill code (fixed share capital)';
+            }
+            return $name !== '' && strcasecmp($name, $code) !== 0 ? $code . ': ' . $name : $code;
+        }
+        return $code !== '' && strcasecmp($code, $name) !== 0 ? $code . ' ' . $name : ($name ?: $code);
+    }
+
+    /** The label of a product (or bill code) by its id, for a choice that no record has */
+    private static function productName(string $kind, string $v): string
+    {
+        if ($kind === 'water') {
+            if ($v === self::NO_BILL_CODE) {
+                return self::productLabel('water', null, '');
+            }
+            $c = self::waterReady() ? DB::row('SELECT code, description FROM bill_codes WHERE code_id = :i', ['i' => (int)$v]) : null;
+            return $c && trim((string)$c['code']) !== '' ? self::productLabel('water', (string)$c['code'], (string)$c['description']) : 'Bill code #' . (int)$v;
+        }
+        $p = DB::row('SELECT code, name FROM ' . ($kind === 'loans' ? 'loan_products' : 'sav_products') . ' WHERE id = :i', ['i' => (int)$v]);
+        return $p && trim($p['code'] . $p['name']) !== '' ? self::productLabel($kind, (string)$p['code'], (string)$p['name']) : 'Product #' . (int)$v;
+    }
+
+    /**
+     * The query of a kind's records as filtered by $f (ImportedRecords::filters; $skip leaves filters out): select
+     * (the columns of a row), from (FROM ... WHERE ...), params, order, src (the import of a record: a key of SOURCES),
+     * product, product_code and product_name (the product filter's value and words). Null when the kind is not installed.
+     */
+    private static function query(string $kind, array $f, array $skip = []): ?array
+    {
+        $q = in_array('q', $skip, true) ? '' : trim((string)($f['q'] ?? ''));
         $deleted = ($f['status'] ?? 'open') === 'deleted';
+        $src = in_array('src', $skip, true) ? '' : (string)($f['src'] ?? '');
+        $src = isset(self::SOURCES[$kind][$src]) ? $src : '';
+        $product = in_array('product', $skip, true) ? '' : trim((string)($f['product'] ?? ''));
         $params = [];
         $like = function (array $cols) use ($q, &$params): string {
             $parts = [];
@@ -284,42 +409,61 @@ final class ImportedRecords
             }
             return '(' . implode(' OR ', $parts) . ')';
         };
+        // the import page of a coop_imports row, as sourceLabel() names it
+        $srcOf = fn(string $ci) => "(CASE WHEN $ci.id IS NULL THEN 'own' WHEN $ci.summary_json LIKE '{\"gl\":%' THEN 'obi' WHEN $ci.file_name REGEXP '^CI-[0-9]+' THEN 'ci' ELSE 'own' END)";
         [$bf, $bp] = $kind === 'water' ? ['', []] : Coop::branchFilter($kind === 'loans' ? 'l.branch_id' : 'a.branch_id');
         $params += $bp;
+        $where = [];
         switch ($kind) {
             case 'savings':
-                $sel = $count ? 'COUNT(*)' : 's.*, a.account_no, a.status AS account_status, a.balance AS account_balance, a.hold_amount, a.member_id, a.product_id, p.code AS product_code, p.name AS product_name,
+                $select = 's.*, a.account_no, a.status AS account_status, a.balance AS account_balance, a.hold_amount, a.member_id, a.product_id, p.code AS product_code, p.name AS product_name,
                        p.product_type, m.member_no, m.full_name';
-                $sql = "SELECT $sel FROM sav_txns s JOIN sav_accounts a ON a.id = s.account_id JOIN sav_products p ON p.id = a.product_id JOIN members m ON m.id = a.member_id
-                         WHERE s.ref_type = 'import' AND s.is_voided = " . ($deleted ? '1' : '0') . $bf;
+                // the import of the entry: the first import that posted its voucher (ImportedRecords::importOf)
+                $from = "FROM sav_txns s JOIN sav_accounts a ON a.id = s.account_id JOIN sav_products p ON p.id = a.product_id JOIN members m ON m.id = a.member_id
+                         LEFT JOIN coop_imports ci ON ci.id = (SELECT MIN(c2.id) FROM coop_imports c2 WHERE c2.txn_id = s.txn_id)
+                        WHERE s.ref_type = 'import' AND s.is_voided = " . ($deleted ? '1' : '0') . $bf;
+                $srcExpr = $srcOf('ci');
+                [$prod, $prodCode, $prodName] = ['a.product_id', 'p.code', 'p.name'];
                 if ($q !== '') {
-                    $sql .= ' AND ' . $like(['m.full_name', 'm.member_no', 'a.account_no', 'p.name']);
+                    $where[] = $like(['m.full_name', 'm.member_no', 'a.account_no', 'p.name', 'p.code']);
                 }
-                $sql .= $count ? '' : ' ORDER BY m.full_name, a.account_no, s.id';
+                $order = 'm.full_name, a.account_no, s.id';
                 break;
             case 'td':
-                $sel = $count ? 'COUNT(*)' : 't.*, a.account_no, a.status AS account_status, a.member_id, a.product_id, p.code AS product_code, p.name AS product_name, m.member_no, m.full_name,
+                $select = 't.*, a.account_no, a.status AS account_status, a.member_id, a.product_id, p.code AS product_code, p.name AS product_name, m.member_no, m.full_name,
                        ci.as_of, ci.file_name AS import_file, ci.summary_json, ci.kind AS import_kind, ci.created_at AS imported_at';
-                $sql = "SELECT $sel FROM td_placements t JOIN coop_imports ci ON ci.txn_id = t.placement_txn_id AND ci.kind = 'time_deposits'
+                $from = "FROM td_placements t JOIN coop_imports ci ON ci.txn_id = t.placement_txn_id AND ci.kind = 'time_deposits'
                           JOIN sav_accounts a ON a.id = t.account_id JOIN sav_products p ON p.id = a.product_id JOIN members m ON m.id = a.member_id
                          WHERE t.status " . ($deleted ? "= 'cancelled'" : "<> 'cancelled'") . $bf;
+                $srcExpr = $srcOf('ci');
+                [$prod, $prodCode, $prodName] = ['a.product_id', 'p.code', 'p.name'];
                 if ($q !== '') {
-                    $sql .= ' AND ' . $like(['m.full_name', 'm.member_no', 't.certificate_no', 'a.account_no']);
+                    $where[] = $like(['m.full_name', 'm.member_no', 't.certificate_no', 'a.account_no', 'p.name', 'p.code']);
                 }
-                $sql .= $count ? '' : ' ORDER BY m.full_name, t.certificate_no';
+                $order = 'm.full_name, t.certificate_no';
                 break;
             case 'loans':
-                $sel = $count ? 'COUNT(*)' : 'l.*, m.member_no, m.full_name, p.code AS product_code, p.name AS product_name';
-                $sql = "SELECT $sel FROM loan_accounts l JOIN members m ON m.id = l.member_id JOIN loan_products p ON p.id = l.product_id
+                $select = 'l.*, m.member_no, m.full_name, p.code AS product_code, p.name AS product_name';
+                // the import of the loan (ImportedRecords::loanRow): the voucher of its first release entry, or of the loan
+                $from = "FROM loan_accounts l JOIN members m ON m.id = l.member_id JOIN loan_products p ON p.id = l.product_id
+                          LEFT JOIN loan_txns rel ON rel.id = (SELECT MIN(x.id) FROM loan_txns x WHERE x.loan_id = l.id AND x.kind = 'release')
+                          LEFT JOIN coop_imports ci ON ci.id = (SELECT MIN(c2.id) FROM coop_imports c2 WHERE c2.txn_id = COALESCE(NULLIF(rel.txn_id, 0), NULLIF(l.release_txn_id, 0)))
                          WHERE l.release_mode = 'opening' AND l.status " . ($deleted ? "= 'cancelled'" : "<> 'cancelled'") . $bf;
+                // a loan of the former system without a voucher (nothing for the general ledger) is found in its import by its
+                // number; an opening balance without one is of Opening Balances Import
+                $srcExpr = "(CASE WHEN ci.id IS NOT NULL THEN " . $srcOf('ci') . "
+                                  WHEN rel.memo LIKE 'Former system%' THEN COALESCE((SELECT " . $srcOf('c3') . " FROM coop_imports c3
+                                       WHERE c3.kind = 'loans' AND c3.summary_json LIKE CONCAT('%\"', l.loan_no, '\"%') ORDER BY c3.id DESC LIMIT 1), 'own')
+                                  ELSE 'obi' END)";
+                [$prod, $prodCode, $prodName] = ['l.product_id', 'p.code', 'p.name'];
                 if ($q !== '') {
-                    $sql .= ' AND ' . $like(['m.full_name', 'm.member_no', 'l.loan_no', 'l.pn_no', 'p.name']);
+                    $where[] = $like(['m.full_name', 'm.member_no', 'l.loan_no', 'l.pn_no', 'p.name', 'p.code']);
                 }
-                $sql .= $count ? '' : ' ORDER BY m.full_name, l.loan_no';
+                $order = 'm.full_name, l.loan_no';
                 break;
             default:
                 if (!self::waterReady()) {
-                    return ['SELECT 0' . ($count ? '' : ' FROM DUAL WHERE 1 = 0'), []];
+                    return null;
                 }
                 $sc = self::scReady();
                 $state = "CASE l.billing_type
@@ -328,20 +472,37 @@ final class ImportedRecords
                             WHEN 'installment' THEN (CASE WHEN ib.status IN ('cancelled','deleted') OR COALESCE(ib.bill_lifecycle_status, 'active') = 'deleted' THEN 'deleted' ELSE 'open' END)
                             " . ($sc ? "WHEN 'share_capital' THEN (CASE WHEN sb.status = 'cancelled' THEN 'deleted' ELSE 'open' END)" : '') . "
                             ELSE 'deleted' END";
-                $sel = $count ? 'COUNT(*)' : "l.*, u.upload_no, u.file_name AS upload_file, u.created_at AS uploaded_at, w.account_number, w.lastname, w.firstname, w.middlename, w.status AS account_status, c.code AS bill_code";
-                $sql = "SELECT $sel FROM water_balance_upload_lines l JOIN water_balance_uploads u ON u.upload_id = l.upload_id
+                $select = 'l.*, u.upload_no, u.file_name AS upload_file, u.created_at AS uploaded_at, w.account_number, w.lastname, w.firstname, w.middlename, w.status AS account_status,
+                       c.code AS bill_code, c.description AS bill_name';
+                $from = "FROM water_balance_upload_lines l JOIN water_balance_uploads u ON u.upload_id = l.upload_id
                           LEFT JOIN water_accounts w ON w.pkey = l.water_account_id LEFT JOIN bill_codes c ON c.code_id = l.bill_code_id
                           LEFT JOIN one_time_bills ob ON l.billing_type = 'one_time' AND ob.bill_id = l.bill_id
                           LEFT JOIN recurring_bills rb ON l.billing_type = 'recurring' AND rb.bill_id = l.bill_id
                           LEFT JOIN installment_bills ib ON l.billing_type = 'installment' AND ib.installment_id = l.bill_id
                           " . ($sc ? "LEFT JOIN share_capital_bills sb ON l.billing_type = 'share_capital' AND sb.bill_id = l.bill_id" : '') . "
                          WHERE ($state) = " . ($deleted ? "'deleted'" : "'open'");
+                // an upload of the Consolidated Import carries its batch no. before the file's name (CI-00001 ...)
+                $srcExpr = "(CASE WHEN u.file_name REGEXP '^CI-[0-9]+' THEN 'ci' ELSE 'own' END)";
+                [$prod, $prodCode, $prodName] = ['l.bill_code_id', 'c.code', 'c.description'];
                 if ($q !== '') {
-                    $sql .= ' AND ' . $like(['w.account_number', 'w.lastname', 'w.firstname', "CONCAT(w.lastname, ', ', w.firstname)", 'c.code', 'u.upload_no']);
+                    $where[] = $like(['w.account_number', 'w.lastname', 'w.firstname', "CONCAT(w.lastname, ', ', w.firstname)", 'c.code', 'c.description', 'u.upload_no']);
                 }
-                $sql .= $count ? '' : ' ORDER BY w.lastname, w.firstname, l.bill_date, l.line_id';
+                $order = 'w.lastname, w.firstname, l.bill_date, l.line_id';
         }
-        return [$sql, $params];
+        if ($src !== '') {
+            $where[] = $srcExpr . ' = :src';
+            $params['src'] = $src;
+        }
+        if ($product !== '') {
+            if ($kind === 'water' && $product === self::NO_BILL_CODE) {
+                $where[] = 'l.bill_code_id IS NULL';
+            } else {
+                $where[] = $prod . ' = :prod';
+                $params['prod'] = (int)$product;
+            }
+        }
+        return ['select' => $select, 'from' => $from . ($where ? ' AND ' . implode(' AND ', $where) : ''), 'params' => $params, 'order' => $order,
+            'src' => $srcExpr, 'product' => $prod, 'product_code' => $prodCode, 'product_name' => $prodName];
     }
 
     // ================================================================== savings
@@ -1338,7 +1499,7 @@ final class ImportedRecords
             return null;
         }
         $l = DB::row('SELECT l.*, u.upload_no, u.file_name AS upload_file, u.created_at AS uploaded_at, w.account_number, w.lastname, w.firstname, w.middlename, w.status AS account_status,
-                             c.code AS bill_code
+                             c.code AS bill_code, c.description AS bill_name
                         FROM water_balance_upload_lines l JOIN water_balance_uploads u ON u.upload_id = l.upload_id
                         LEFT JOIN water_accounts w ON w.pkey = l.water_account_id LEFT JOIN bill_codes c ON c.code_id = l.bill_code_id
                        WHERE l.line_id = :id' . ($lock ? ' FOR UPDATE' : ''), ['id' => $lineId]);

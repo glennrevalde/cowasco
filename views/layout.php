@@ -240,7 +240,8 @@ function layout_start(string $title, array $opt = []): void
                 <?php endforeach; ?>
               </details>
             <?php else: ?>
-              <?php if (count($m['groups']) > 1 && $gname !== 'Home'): ?><div class="menu-group"><?= h($gname) ?></div><?php endif; ?>
+              <?php // a section brought from another menu (Teller > Water Bill Collection) always shows its name
+              if ((count($m['groups']) > 1 && $gname !== 'Home') || isset(WaterPages::MODULES[$gname])): ?><div class="menu-group"><?= h($gname) ?></div><?php endif; ?>
               <?php foreach ($items as $it): ?>
                 <a class="menu-link <?= $it['key'] === $current ? 'active' : '' ?>" href="<?= h(url($it['key'])) ?>"><?= h($it['name']) ?></a>
               <?php endforeach; ?>

@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-06 07:46:57 (15 s)
+- **Run:** 2026-12-06 18:47:16 (14.7 s)
 - **Server:** http://127.0.0.1:8097
-- **Database:** coop_e2e67 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e68 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 10.11.14-MariaDB-0ubuntu0.24.04.1
-- **Result:** 701 passed, 0 failed, 701 checks
+- **Result:** 719 passed, 0 failed, 719 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261206-074643-5FC2 | COL-20261206-074643-5FC2 | PASS |
+| payment number = official receipt number | COL-20261206-184702-CC8A | COL-20261206-184702-CC8A | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261206-074643-5FC2 | COL-20261206-074643-5FC2 | PASS |
+| retry of the same request returns the same receipt | COL-20261206-184702-CC8A | COL-20261206-184702-CC8A | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok 6cbef B | E2E Purok 6cbef B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok 06fc1 B | E2E Purok 06fc1 B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -873,6 +873,29 @@
 | ...listed with the deleted ones | yes | yes | PASS |
 | the correction vouchers balance and are not voided on their own | yes | yes | PASS |
 
+## v68 Imported Records by import and by product; Teller > Water Bill Collection
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| a Consolidated Import of two members, each with a loan and a one-time bill balance, saved | yes | yes | PASS |
+| Loans, tab Consolidated Import: its 2 loan(s), the tab on, its product shown, no loan of Import Loans | yes | yes | PASS |
+| ...the two loans of the file among them | yes | yes | PASS |
+| ...the tabs: All imports (2) and each import that brought loans ({"ci":2,"own":0,"obi":0}) | yes | yes | PASS |
+| ...filtered by the loan product "V65A Salary Loan V65": its 2 loan(s), the choice made | yes | yes | PASS |
+| Water Bills: the Bill code filter with each bill code by its code and its name, and how many | yes | yes | PASS |
+| ...one bill code chosen: only its bills (5) | yes | yes | PASS |
+| ...found by the bill's name ("Membership Fee") | yes | yes | PASS |
+| ...tab Consolidated Import: 2 bill balance(s), Upload Bill Balances 6 | yes | yes | PASS |
+| ...tab Consolidated Import with bill code MEMBERSHIP FEE: the two bill balances of the file | yes | yes | PASS |
+| Savings: the Savings product filter; an import it does not know is no filter | yes | yes | PASS |
+| Time Deposits: the Time deposit product filter | yes | yes | PASS |
+| the menu: Teller > Water Bill Collection with Collection Management, Collections (Cashier), Payment History and Disconnection Management, before its reports | yes | yes | PASS |
+| ...Water Billing without them, its other pages there | yes | yes | PASS |
+| Collections (Cashier) opens with the Teller menu open on it | yes | yes | PASS |
+| ...a page of Water Billing still opens the Water Billing menu | yes | yes | PASS |
+| the cashier: Collections (Cashier) as before, under Teller > Water Bill Collection | yes | yes | PASS |
+| Page Access Configuration lists Collections (Cashier) under Teller | yes | yes | PASS |
+
 ## Ledger integrity at the end
 
 | Check | Expected | Actual | Result |
@@ -880,5 +903,5 @@
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
 | every document balances | 0 | 0 | PASS |
 | no ledger document belongs to two water events | 0 | 0 | PASS |
-| A/R control account = open water invoices (subledger) | 11,403.45 | 11,403.45 | PASS |
-| water records open balance = A/R subledger for the accounts used | 11,403.45 | 11,403.45 | PASS |
+| A/R control account = open water invoices (subledger) | 12,088.45 | 12,088.45 | PASS |
+| water records open balance = A/R subledger for the accounts used | 12,088.45 | 12,088.45 | PASS |

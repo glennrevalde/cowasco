@@ -1,6 +1,6 @@
 <?php
 /**
- * The loans due of a water-service account's member (v54), for Water Billing > Collections (Cashier): what each of
+ * The loans due of a water-service account's member (v54), for Teller > Water Bill Collection > Collections (Cashier): what each of
  * the member's open loans has due as of the date of the transaction (principal, interest, penalty), the figures of
  * Teller > Loan Collection. Display only: the loan payments are not collected on the water cashier page.
  *

@@ -2460,6 +2460,121 @@ $admin->get($ir . '&kind=water&status=deleted');
 Checks::true('...listed with the deleted ones', $admin->status === 200 && str_contains($admin->body, 'imr-state is-gone'));
 Checks::true('the correction vouchers balance and are not voided on their own', (int)$q("SELECT COUNT(*) FROM import_corrections c JOIN transactions t ON t.id = c.txn_id WHERE t.is_voided = 1") === 0);
 
+// ======================================================================================== v68
+Checks::section('v68 Imported Records by import and by product; Teller > Water Bill Collection');
+// a Consolidated Import over HTTP of two members, each with a loan (two loan products) and a one-time bill balance
+$ciW68 = DB::all("SELECT pkey, account_number, lastname, firstname FROM water_accounts w WHERE status = 'A' AND account_number <> '' AND lastname <> '' AND firstname <> ''
+                   AND NOT EXISTS (SELECT 1 FROM members m WHERE m.party_id = w.party_id) AND pkey NOT IN (" . implode(',', array_merge([0], $accts)) . ") ORDER BY pkey DESC LIMIT 2");
+$accts = array_merge($accts, array_map(fn($w) => (int)$w['pkey'], $ciW68));
+$lpc68 = DB::column('SELECT code FROM loan_products WHERE is_active = 1 ORDER BY sort_order, id LIMIT 2');
+$rel68 = Coop::addMonths($today, -4);
+$ciCsv68 = "Member No,Last Name,First Name,Middle Name,Birth Date,Member Type,Membership Date,Barangay,City,Province,Water Account,Savings Code,Savings Balance,Loan Name,Principal,Term,Mode,Amortization Type,Interest Rate,Release Date,Principal Paid,Interest Paid,Penalties Paid,Loan No,One-Time Balance,One-Time Code\n"
+    . "E68-001,\"{$ciW68[0]['lastname']}\",\"{$ciW68[0]['firstname']}\",-,1981-04-05,REG,2018-03-01,Poblacion,San Isidro,Nueva Ecija,{$ciW68[0]['account_number']},03,700,{$lpc68[0]},24000,12 months,Monthly,\"Diminishing, equal amortization\",18,$rel68,6000,1000,0,E68-LN-1,410,$ciFee\n"
+    . "E68-002,\"{$ciW68[1]['lastname']}\",\"{$ciW68[1]['firstname']}\",-,1984-09-10,REG,2019-06-01,San Roque,San Isidro,Nueva Ecija,{$ciW68[1]['account_number']},03,500," . ($lpc68[1] ?? $lpc68[0]) . ",12000,12 months,Monthly,\"Diminishing, equal amortization\",18,$rel68,3000,500,0,E68-LN-2,275,$ciFee\n";
+$ciPost($admin, ['a' => 'create', 'file_name' => 'Consolidated_Import_e2e68.csv', 'bytes' => (string)strlen($ciCsv68)]);
+$ciId68 = (int)($admin->json['id'] ?? 0);
+$ciPost($admin, ['a' => 'chunk', 'id' => (string)$ciId68, 'index' => '0'], $ciCsv68);
+$ciPost($admin, ['a' => 'parse', 'id' => (string)$ciId68]);
+$admin->post($ci . '&id=' . $ciId68, ['_csrf' => $admin->csrf(), 'action' => 'options', 'id' => (string)$ciId68, 'cut_off_date' => $today, 'savings_txn_code' => 'INI', 'balancing_account' => '3900',
+    'class_id' => (string)$classId, 'installments' => '1', 'payment_mode' => 'Monthly']);
+for ($i = 0; $i < 50; $i++) {
+    $ciPost($admin, ['a' => 'check', 'id' => (string)$ciId68]);
+    if (!empty($admin->json['done']) || $admin->status !== 200) {
+        break;
+    }
+}
+for ($i = 0; $i < 50; $i++) {
+    $ciPost($admin, ['a' => 'save', 'id' => (string)$ciId68]);
+    if (!empty($admin->json['done']) || $admin->status !== 200) {
+        break;
+    }
+}
+Checks::true('a Consolidated Import of two members, each with a loan and a one-time bill balance, saved', ($admin->json['done'] ?? false) === true && ($admin->json['saved'] ?? 0) === 2
+    && (int)$q("SELECT COUNT(*) FROM loan_accounts WHERE loan_no IN ('E68-LN-1', 'E68-LN-2')") === 2, substr($admin->body, 0, 300));
+// the records of the Consolidated Import shown in a tab of each kind, with how many
+$ciLoans68 = ImportedRecords::list('loans', ImportedRecords::filters('loans', ['src' => 'ci']), 1);
+$ownLoans68 = ImportedRecords::list('loans', ImportedRecords::filters('loans', ['src' => 'own']), 1);
+$admin->get($ir . '&kind=loans&src=ci');
+$list68 = substr($admin->body, 0, (int)strpos($admin->body, 'imr-history') ?: strlen($admin->body));
+Checks::true('Loans, tab Consolidated Import: its ' . $ciLoans68['total'] . ' loan(s), the tab on, its product shown, no loan of Import Loans', $admin->status === 200 && !$bad64($admin->body)
+    && (bool)preg_match('/class="imr-src is-on"[^>]*>Consolidated Import <span class="imr-src-n">' . preg_quote(number_format($ciLoans68['total']), '/') . '<\/span>/', $admin->body)
+    && $ciLoans68['total'] > 0 && !array_filter($ciLoans68['rows'], fn($r) => !str_contains($list68, '>' . h($r['loan_no']) . '<') || !str_contains($list68, h($r['product_name'])))
+    && !array_filter($ownLoans68['rows'], fn($r) => str_contains($list68, '>' . h($r['loan_no']) . '<')), substr(strip_tags($admin->body), 0, 200));
+Checks::true('...the two loans of the file among them', str_contains($list68, '>E68-LN-1<') && str_contains($list68, '>E68-LN-2<'));
+$lc68 = ImportedRecords::sourceCounts('loans', ImportedRecords::filters('loans', []));
+$admin->get($ir . '&kind=loans');
+Checks::true('...the tabs: All imports (' . array_sum($lc68) . ') and each import that brought loans (' . json_encode($lc68) . ')', str_contains($admin->body, '>All imports <span class="imr-src-n">' . number_format(array_sum($lc68)) . '</span>')
+    && str_contains($admin->body, 'aria-label="Imports"') && (bool)preg_match('/<a class="imr-src is-on" href="[^"]*index\.php\?p=coop\.imported_records&amp;kind=loans"/', $admin->body)
+    && !array_filter($lc68, fn($n, $k) => ($n > 0) !== str_contains($admin->body, 'index.php?p=coop.imported_records&amp;kind=loans&amp;src=' . $k . '"'), ARRAY_FILTER_USE_BOTH));
+// filtered by the loan product
+$lp68 = ImportedRecords::productOptions('loans', ImportedRecords::filters('loans', ['src' => 'ci']));
+$lpId68 = (string)array_key_first($lp68);
+$admin->get($ir . '&kind=loans&src=ci&product=' . rawurlencode($lpId68));
+Checks::true('...filtered by the loan product "' . ($lp68[$lpId68][0] ?? '') . '": its ' . ($lp68[$lpId68][1] ?? 0) . ' loan(s), the choice made',
+    $admin->status === 200 && $lpId68 !== '' && substr_count($admin->body, 'data-imr="edit" data-kind="loans"') === min(ImportedRecords::PAGE_ROWS, (int)($lp68[$lpId68][1] ?? -1))
+    && str_contains($admin->body, '<option value="' . h($lpId68) . '" selected>' . h($lp68[$lpId68][0]) . ' (' . number_format($lp68[$lpId68][1]) . ')</option>') && str_contains($admin->body, '>Loan product</label>'));
+// water bills of the Consolidated Import, by bill code (its code and name) and found by the bill's name
+$wo68 = ImportedRecords::productOptions('water', ImportedRecords::filters('water', []));
+$wc68 = '';
+foreach ($wo68 as $v => [$label, $n]) {
+    if ($v !== ImportedRecords::NO_BILL_CODE) {
+        $wc68 = (string)$v;
+        break;
+    }
+}
+$admin->get($ir . '&kind=water');
+Checks::true('Water Bills: the Bill code filter with each bill code by its code and its name, and how many', $admin->status === 200 && $wc68 !== '' && str_contains($admin->body, '>Bill code</label>')
+    && str_contains($admin->body, '<option value="' . h($wc68) . '">' . h($wo68[$wc68][0]) . ' (' . number_format($wo68[$wc68][1]) . ')</option>') && str_contains($admin->body, 'data-combo-placeholder="All bill codes"'));
+$admin->get($ir . '&kind=water&product=' . rawurlencode($wc68));
+$wcRows68 = ImportedRecords::list('water', ImportedRecords::filters('water', ['product' => $wc68]), 1);
+Checks::true('...one bill code chosen: only its bills (' . $wcRows68['total'] . ')', $admin->status === 200 && $wcRows68['total'] === (int)$wo68[$wc68][1]
+    && substr_count($admin->body, 'data-imr="edit" data-kind="water"') === min(ImportedRecords::PAGE_ROWS, $wcRows68['total']));
+$wcName68 = trim((string)$q('SELECT description FROM bill_codes WHERE code_id = :c', ['c' => (int)$wc68]));
+$admin->get($ir . '&kind=water&q=' . rawurlencode($wcName68));
+Checks::true('...found by the bill\'s name ("' . $wcName68 . '")', $admin->status === 200 && $wcName68 !== '' && str_contains($admin->body, h($wcName68)) && str_contains($admin->body, 'imr-prod'));
+$ciWater68 = ImportedRecords::sourceCounts('water', ImportedRecords::filters('water', []));
+$admin->get($ir . '&kind=water&src=ci');
+Checks::true('...tab Consolidated Import: ' . $ciWater68['ci'] . ' bill balance(s), Upload Bill Balances ' . $ciWater68['own'], $admin->status === 200
+    && str_contains($admin->body, '>Consolidated Import <span class="imr-src-n">' . number_format($ciWater68['ci']) . '</span>') && str_contains($admin->body, '>Upload Bill Balances <span class="imr-src-n">' . number_format($ciWater68['own']) . '</span>'));
+$feeId68 = (int)$q('SELECT code_id FROM bill_codes WHERE code = :c', ['c' => $ciFee]);
+$admin->get($ir . '&kind=water&src=ci&product=' . $feeId68);
+Checks::true('...tab Consolidated Import with bill code ' . $ciFee . ': the two bill balances of the file', $admin->status === 200 && substr_count($admin->body, 'data-imr="edit" data-kind="water"') === 2
+    && str_contains($admin->body, h($ciW68[0]['lastname'])) && str_contains($admin->body, h($ciW68[1]['lastname'])) && str_contains($admin->body, '>' . h($ciFee) . '</span>'));
+$sp68 = ImportedRecords::productOptions('savings', ImportedRecords::filters('savings', []));
+$admin->get($ir . '&kind=savings&product=' . rawurlencode((string)array_key_first($sp68)) . '&src=nonsense&status=deleted');
+Checks::true('Savings: the Savings product filter; an import it does not know is no filter', $admin->status === 200 && str_contains($admin->body, '>Savings product</label>') && !str_contains($admin->body, 'name="src"')
+    && str_contains($admin->body, 'class="imr-src is-on" href="') && !$bad64($admin->body));
+$admin->get($ir . '&kind=td');
+Checks::true('Time Deposits: the Time deposit product filter', $admin->status === 200 && str_contains($admin->body, '>Time deposit product</label>'));
+// the menu: Teller > Water Bill Collection, out of Water Billing
+$menuOf68 = function (string $body, string $module): string {
+    $at = strpos($body, 'id="m-' . $module . '"');
+    if ($at === false) {
+        return '';
+    }
+    $next = strpos($body, 'class="accordion-item', $at);
+    return substr($body, $at, ($next === false ? strlen($body) : $next) - $at);
+};
+$admin->get('index.php?p=teller.receipts');
+$tm68 = $menuOf68($admin->body, 'teller');
+$wm68 = $menuOf68($admin->body, 'water');
+Checks::true('the menu: Teller > Water Bill Collection with Collection Management, Collections (Cashier), Payment History and Disconnection Management, before its reports',
+    $admin->status === 200 && (bool)preg_match('/Official Receipt List<\/a>\s*<div class="menu-group">Water Bill Collection<\/div>\s*<a[^>]*collection_management\.php[^>]*>Collection Management<\/a>\s*<a[^>]*water_bills_collection\.php[^>]*>Collections \(Cashier\)<\/a>\s*<a[^>]*payment_history\.php[^>]*>Payment History<\/a>\s*<a[^>]*disconnection_management\.php[^>]*>Disconnection Management<\/a>\s*<details class="menu-reports"/', $tm68));
+Checks::true('...Water Billing without them, its other pages there', $wm68 !== '' && !str_contains($wm68, 'water_bills_collection.php') && !str_contains($wm68, 'payment_history.php') && !str_contains($wm68, '>Collection<')
+    && str_contains($wm68, 'bill_balance_upload.php'));
+$admin->get('water/views/water_bills_collection.php');
+Checks::true('Collections (Cashier) opens with the Teller menu open on it', $admin->status === 200 && (bool)preg_match('/<div class="wsh-mod open" data-module="teller">/', $admin->body)
+    && (bool)preg_match('/class="wsh-link active" href="[^"]*water_bills_collection\.php" aria-current="page">Collections \(Cashier\)/', $admin->body) && str_contains($admin->body, '<div class="wsh-group">Water Bill Collection</div>'));
+$admin->get('water/views/bill_codes.php');
+Checks::true('...a page of Water Billing still opens the Water Billing menu', $admin->status === 200 && str_contains($admin->body, '<div class="wsh-mod open" data-module="water">'));
+$cas->get('water/views/water_bills_collection.php');
+Checks::true('the cashier: Collections (Cashier) as before, under Teller > Water Bill Collection', $cas->status === 200 && str_contains($cas->body, '<div class="wsh-mod open" data-module="teller">')
+    && str_contains($cas->body, '<div class="wsh-group">Water Bill Collection</div>'));
+$casRole68 = (int)$q("SELECT id FROM roles WHERE name = 'Cashier'");
+$wbcId68 = (int)$q("SELECT id FROM pages WHERE page_key = 'water.water_bills_collection'");
+$admin->get('index.php?p=admin.page_access&mode=role&role_id=' . $casRole68);
+Checks::true('Page Access Configuration lists Collections (Cashier) under Teller', $admin->status === 200 && str_contains($admin->body, 'name="access[' . $wbcId68 . ']" data-module="teller"'));
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

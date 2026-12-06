@@ -713,3 +713,23 @@ A water bill's invoice is voided and the corrected one ("-R1") posted against th
 One migration, `2027_05_30_imported_records.sql` (the table and the page with the rights of Consolidated Import, MySQL
 5.5), registered in `app/Schema.php`, `tools/install.php` and the bundled databases. The User's Manual has the page (two
 pictures), the water billing manual 2.9 the correction of an uploaded balance. See `UPGRADE_v67.txt`.
+
+## 44. Version 68: Imported Records by import and by product; Teller > Water Bill Collection (workbook v29)
+
+Asked (ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v29.xlsx; mapped in `docs/ADDITIONAL_MODULE_V29_CHECKLIST.md`): on
+Imported Records, the water bills and the loans of the Consolidated Import displayed (another tab), with a filter by
+bill code or bill name and by loan product, and a filter by savings product, loan product and bill code; the Collection
+menu of Water Billing moved to Teller and named Water Bill Collection.
+
+Built: each kind's list of Imported Records has a tab for each import that brought records of that kind, with how many
+(All imports, Consolidated Import, the kind's own import page, Opening Balances Import; the import of each record worked
+out in SQL exactly as the page names it), and a filter row: Savings product, Loan product, Time deposit product or Bill
+code (with the bill's name, searchable by either, and the bills without one), Find and Show (`ImportedRecords::SOURCES`,
+`filters`, `sourceCounts`, `productOptions`, `query`; `modules/coop/imported_records.php`). The product of each record
+is shown plainly. The water cashier's pages (Collection Management, Collections (Cashier), Payment History,
+Disconnection Management and the five pages opened from them) are Teller > Water Bill Collection, after Official
+Receipt List and before the teller's reports (`WaterPages::MODULES`, `app/registry.php`, the water shell and the layout
+opening and naming the section); keys, files, addresses and rights unchanged. One migration,
+`2027_06_06_water_bill_collection_teller.sql` (the pages table, MySQL 5.5), registered in `app/Schema.php`,
+`tools/install.php` and the bundled databases. The User's Manual has the filters and the Teller section (two pictures),
+the water billing manual 3.0 the new place of the collection pages. See `UPGRADE_v68.txt`.

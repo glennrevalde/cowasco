@@ -234,7 +234,7 @@ final class CoopLedger
         // a share capital deposit collected on a water receipt (Fixed Share Capital Billing), or its reversal: the
         // receipt is corrected on Collection Corrections, which takes the deposit back and opens the bill again
         if (class_exists('ShareCapitalBilling') && ($rcpt = ShareCapitalBilling::receiptOfLedgerTxn($id))) {
-            $out[] = 'It is the share capital collected on water receipt ' . $rcpt . ' (Fixed Share Capital Billing). Correct the receipt on Water Billing > Collection Corrections instead.';
+            $out[] = 'It is the share capital collected on water receipt ' . $rcpt . ' (Fixed Share Capital Billing). Correct the receipt on Teller > Water Bill Collection > Payment History (Collection Corrections) instead.';
         }
         if (DB::value('SELECT id FROM coop_imports WHERE txn_id = :t', ['t' => $id])) {
             $out[] = 'It brought opening balances over from the previous system. Correct an imported balance on Members & Others > Imported Records (or with an adjusting entry), not by voiding the import.';

@@ -7,6 +7,9 @@ declare(strict_types=1);
  * Balances, Consolidated Import), and only those, listed by kind with what can still be corrected, corrected or deleted
  * in a window, each correction kept with its reason (app/ImportedRecords.php). Correcting takes the Edit right on the
  * page (adding past due interest or penalties to a loan too), deleting the Delete right.
+ * Version 68: each kind's list by the import that brought it (a tab for each: Consolidated Import, the kind's own import
+ * page, Opening Balances Import) and by its product: the savings, loan or time deposit product, or the bill code of a
+ * water bill (found by its code or its name).
  */
 require_once __DIR__ . '/_coop.php';
 $pageKey = ImportedRecords::PAGE;
@@ -70,6 +73,7 @@ $recordOf = function (string $kind, int $id): array {
                 fail('That uploaded bill balance is no longer on file.');
             }
             return ['kind' => 'water', 'id' => $id, 'title' => $b['type_label'] . ' bill ' . $b['bill_no'], 'type' => $b['billing_type'], 'type_label' => $b['type_label'], 'code' => (string)$b['bill_code'],
+                'code_name' => trim((string)($b['bill_name'] ?? '')),
                 'bill_no' => $b['bill_no'], 'member' => $b['name'], 'account' => $b['account'], 'bill_date' => fdate($b['bill_date']), 'upload' => $b['upload_no'] . ', line ' . $b['line_no'],
                 'source' => $b['source'], 'file' => $b['file'], 'batch' => $b['batch'], 'amount' => $b['amount_now'], 'amount_text' => $money($b['amount_now']),
                 'schedule' => array_map(fn($s) => ['due' => fdate($s['due_date']), 'amount' => $money($s['amount'])], $b['schedule'] ?? []), 'sc_account' => (string)($b['sc_account_no'] ?? ''),
@@ -169,12 +173,17 @@ if ($ready && in_array($a, ['record', 'preview', 'save', 'delete', 'charge', 'un
 }
 
 $kind = isset($kinds[(string)g('kind')]) ? (string)g('kind') : 'savings';
-$q = trim((string)g('q'));
-$status = g('status') === 'deleted' ? 'deleted' : 'open';
-$list = $ready ? ImportedRecords::list($kind, ['q' => $q, 'status' => $status], max(1, (int)g('page', '1'))) : ['rows' => [], 'total' => 0, 'page' => 1];
+// the filters (version 68): the import (src), the product or bill code, the words to find, on file or deleted
+$f = ImportedRecords::filters($kind, ['q' => g('q'), 'status' => g('status'), 'src' => g('src'), 'product' => g('product')]);
+['q' => $q, 'status' => $status, 'src' => $src, 'product' => $product] = $f;
+$list = $ready ? ImportedRecords::list($kind, $f, max(1, (int)g('page', '1'))) : ['rows' => [], 'total' => 0, 'page' => 1];
 $counts = $ready ? ImportedRecords::counts() : array_fill_keys(array_keys($kinds), 0);
+$srcCounts = $ready ? ImportedRecords::sourceCounts($kind, $f) : [];
+$prodOptions = $ready ? ImportedRecords::productOptions($kind, $f) : [];
 $hist = $ready ? ImportedRecords::history(['kind' => $kind], max(1, (int)g('hpage', '1'))) : ['rows' => [], 'total' => 0, 'page' => 1];
-$params = fn(array $over = []) => array_filter(['kind' => $kind, 'q' => $q, 'status' => $status === 'deleted' ? 'deleted' : null] + $over, fn($v) => $v !== null && $v !== '');
+// the address of the list with some of its filters changed ($over wins; null leaves one out)
+$params = fn(array $over = []) => array_filter(array_merge(['kind' => $kind, 'src' => $src, 'product' => $product, 'q' => $q, 'status' => $status === 'deleted' ? 'deleted' : null], $over), fn($v) => $v !== null && $v !== '');
+$filtered = $q !== '' || $status === 'deleted' || $src !== '' || $product !== '';
 
 $actions = [];
 if (Access::can('coop.consolidated_import', 'create')) {
@@ -243,32 +252,61 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
         <strong><?= h($kinds[$kind][0]) ?> imported</strong>
         <span><?= h($rules[$kind]) ?></span>
       </div>
-      <form class="imr-find" method="get" role="search">
-        <input type="hidden" name="p" value="<?= h($pageKey) ?>"><input type="hidden" name="kind" value="<?= h($kind) ?>">
+    </div>
+
+    <?php // the imports: a tab for each import that brought records of the kind (and the one chosen), with how many
+    $srcAll = array_sum($srcCounts);
+    $srcTabs = array_filter(ImportedRecords::SOURCES[$kind], fn($label, $key) => ($srcCounts[$key] ?? 0) > 0 || $key === $src, ARRAY_FILTER_USE_BOTH); ?>
+    <nav class="imr-srcs" aria-label="Imports">
+      <a class="imr-src<?= $src === '' ? ' is-on' : '' ?>" href="<?= h(url($pageKey, $params(['src' => null]))) ?>"<?= $src === '' ? ' aria-current="page"' : '' ?>>All imports <span class="imr-src-n"><?= number_format($srcAll) ?></span></a>
+      <?php foreach ($srcTabs as $key => $label): ?>
+        <a class="imr-src<?= $src === $key ? ' is-on' : '' ?>" href="<?= h(url($pageKey, $params(['src' => $key]))) ?>"<?= $src === $key ? ' aria-current="page"' : '' ?>><?= h($label) ?> <span class="imr-src-n"><?= number_format($srcCounts[$key] ?? 0) ?></span></a>
+      <?php endforeach; ?>
+    </nav>
+
+    <form class="imr-filters" method="get" role="search" data-imr-filters>
+      <input type="hidden" name="p" value="<?= h($pageKey) ?>"><input type="hidden" name="kind" value="<?= h($kind) ?>">
+      <?php if ($src !== ''): ?><input type="hidden" name="src" value="<?= h($src) ?>"><?php endif; ?>
+      <div class="imr-f imr-f-product">
+        <label class="form-label" for="imrProduct"><?= h(ImportedRecords::PRODUCT_FILTER[$kind][0]) ?></label>
+        <select class="form-select form-select-sm" id="imrProduct" name="product" data-imr-auto data-combo-placeholder="<?= h(ImportedRecords::PRODUCT_FILTER[$kind][1]) ?>">
+          <option value=""><?= h(ImportedRecords::PRODUCT_FILTER[$kind][1]) ?></option>
+          <?php foreach ($prodOptions as $v => [$label, $n]): ?>
+            <option value="<?= h((string)$v) ?>"<?= (string)$v === $product ? ' selected' : '' ?>><?= h($label) ?> (<?= number_format($n) ?>)</option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="imr-f imr-f-q">
+        <label class="form-label" for="imrQ">Find</label>
         <div class="imr-find-box"><i class="bi bi-search" aria-hidden="true"></i>
-          <input class="form-control form-control-sm" type="search" name="q" value="<?= h($q) ?>" placeholder="<?= h(['savings' => 'Name, member no. or account no.', 'loans' => 'Name, member no. or loan no.', 'td' => 'Name, member no. or certificate no.', 'water' => 'Name, account no., charge or upload no.'][$kind]) ?>" aria-label="Find"></div>
-        <select class="form-select form-select-sm" name="status" data-no-combo aria-label="Which records">
+          <input class="form-control form-control-sm" id="imrQ" type="search" name="q" value="<?= h($q) ?>" placeholder="<?= h(['savings' => 'Name, member no., account no. or product', 'loans' => 'Name, member no., loan no. or product', 'td' => 'Name, member no., certificate no. or product', 'water' => 'Name, account no., bill code or name, upload no.'][$kind]) ?>"></div>
+      </div>
+      <div class="imr-f imr-f-status">
+        <label class="form-label" for="imrStatus">Show</label>
+        <select class="form-select form-select-sm" id="imrStatus" name="status" data-no-combo data-imr-auto>
           <option value="">On file</option><option value="deleted"<?= $status === 'deleted' ? ' selected' : '' ?>>Deleted</option>
         </select>
-        <button class="btn btn-sm btn-primary">Find</button>
-        <?php if ($q !== '' || $status === 'deleted'): ?><a class="btn btn-sm btn-outline-secondary" href="<?= h(url($pageKey, ['kind' => $kind])) ?>">Clear</a><?php endif; ?>
-      </form>
-    </div>
+      </div>
+      <div class="imr-f imr-f-btns">
+        <button class="btn btn-sm btn-primary"><i class="bi bi-funnel" aria-hidden="true"></i> Filter</button>
+        <?php if ($filtered): ?><a class="btn btn-sm btn-outline-secondary" href="<?= h(url($pageKey, ['kind' => $kind])) ?>">Clear</a><?php endif; ?>
+      </div>
+    </form>
 
     <?php if (!$list['rows']): ?>
       <div class="imr-empty"><i class="bi bi-inbox" aria-hidden="true"></i>
-        <div><strong><?= $q !== '' ? 'Nothing matches "' . h($q) . '".' : ($status === 'deleted' ? 'No imported ' . h(strtolower($kinds[$kind][1])) . ' was deleted.' : 'No imported ' . h(strtolower($kinds[$kind][1])) . ' is on file.') ?></strong>
+        <div><strong><?= $filtered && ($q !== '' || $src !== '' || $product !== '') ? 'No imported ' . h(strtolower($kinds[$kind][1])) . ($status === 'deleted' ? ' deleted' : '') . ' matches these filters.' : ($status === 'deleted' ? 'No imported ' . h(strtolower($kinds[$kind][1])) . ' was deleted.' : 'No imported ' . h(strtolower($kinds[$kind][1])) . ' is on file.') ?></strong>
           <span>Only what the imports brought over is listed here; a record made on the other pages is corrected there.</span></div></div>
     <?php else: ?>
     <div class="table-responsive">
-      <table class="table table-sm align-middle mb-0 stack-sm imr-table">
+      <table class="table table-sm align-middle mb-0 stack-sm imr-table imr-t-<?= h($kind) ?>">
         <?php if ($kind === 'savings'): ?>
           <thead><tr><th>Member</th><th>Account</th><th>Imported</th><th class="text-end">Imported balance</th><th class="text-end">Balance now</th><th>Correction</th><th></th></tr></thead>
           <tbody>
           <?php foreach ($list['rows'] as $r): ?>
             <tr>
               <td data-label="Member"><strong><?= h($r['full_name']) ?></strong><span class="imr-sub"><?= h($r['member_no']) ?></span></td>
-              <td data-label="Account"><span class="imr-no"><?= h($r['account_no']) ?></span><span class="imr-sub"><?= h($r['product_name']) ?></span></td>
+              <td data-label="Account"><span class="imr-no"><?= h($r['account_no']) ?></span><span class="imr-prod"><?= h($r['product_name']) ?></span></td>
               <td data-label="Imported"><?= $importCell($r) ?></td>
               <td data-label="Imported balance" class="text-end imr-num"><?= $money($r['amount']) ?></td>
               <td data-label="Balance now" class="text-end imr-num"><?= $money($r['account_balance']) ?></td>
@@ -283,7 +321,7 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
           <?php foreach ($list['rows'] as $r): ?>
             <tr>
               <td data-label="Member"><strong><?= h($r['full_name']) ?></strong><span class="imr-sub"><?= h($r['member_no']) ?></span></td>
-              <td data-label="Loan"><span class="imr-no"><?= h($r['loan_no']) ?></span><span class="imr-sub"><?= h($r['product_name']) ?></span></td>
+              <td data-label="Loan"><span class="imr-no"><?= h($r['loan_no']) ?></span><span class="imr-prod"><?= h($r['product_name']) ?></span></td>
               <td data-label="Imported"><?= $importCell($r) ?></td>
               <td data-label="Balances" class="text-end imr-num"><span class="imr-bal"><span>Principal</span> <?= $money($r['principal_balance']) ?></span><span class="imr-sub"><span>Interest</span> <?= $money($r['interest_balance']) ?></span><span class="imr-sub"><span>Penalties</span> <?= $money($r['penalty_balance']) ?></span></td>
               <td data-label="Terms"><?= h(rtrim(rtrim(Dec::fix($r['term']), '0'), '.') . ' ' . $r['term_unit']) ?><span class="imr-sub"><?= h(Coop::MODES[$r['mode_of_payment']][0] ?? $r['mode_of_payment']) ?>, <?= h(rtrim(rtrim(Dec::fix($r['rate'], 4), '0'), '.')) ?> %</span></td>
@@ -298,7 +336,7 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
           <?php foreach ($list['rows'] as $r): ?>
             <tr>
               <td data-label="Member"><strong><?= h($r['full_name']) ?></strong><span class="imr-sub"><?= h($r['member_no']) ?></span></td>
-              <td data-label="Certificate"><span class="imr-no"><?= h($r['certificate_no']) ?></span><span class="imr-sub"><?= h($r['account_no']) ?></span></td>
+              <td data-label="Certificate"><span class="imr-no"><?= h($r['certificate_no']) ?></span><span class="imr-prod"><?= h($r['product_name']) ?></span><span class="imr-sub"><?= h($r['account_no']) ?></span></td>
               <td data-label="Imported"><?= $importCell($r) ?></td>
               <td data-label="Principal" class="text-end imr-num"><?= $money($r['principal']) ?></td>
               <td data-label="Accrued interest" class="text-end imr-num"><?= $money($r['import_accrued']) ?></td>
@@ -314,7 +352,8 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
           <?php foreach ($list['rows'] as $r): ?>
             <tr>
               <td data-label="Member / customer"><strong><?= h($r['name'] ?: '(account ' . $r['account'] . ')') ?></strong><span class="imr-sub">Account <?= h($r['account']) ?></span></td>
-              <td data-label="Bill"><?= h($r['type_label']) ?><?= $r['bill_code'] ? ', ' . h((string)$r['bill_code']) : '' ?><span class="imr-sub">Bill <?= h($r['bill_no']) ?>, dated <?= h(fdate($r['bill_date'])) ?></span></td>
+              <td data-label="Bill"><span class="imr-code"><?= h($r['bill_code'] ? (string)$r['bill_code'] : $r['type_label']) ?></span><?php if (trim((string)($r['bill_name'] ?? '')) !== ''): ?><span class="imr-prod"><?= h(trim((string)$r['bill_name'])) ?></span><?php endif; ?>
+                <span class="imr-sub"><?= h($r['type_label']) ?> bill <?= h($r['bill_no']) ?>, dated <?= h(fdate($r['bill_date'])) ?></span></td>
               <td data-label="Uploaded"><span class="imr-date"><?= h($r['upload_no']) ?>, line <?= (int)$r['line_no'] ?></span><span class="imr-sub"><?= h($r['source']) ?><?= $r['batch'] ? ' ' . h($r['batch']) : '' ?></span><?= $r['file'] !== '' ? '<span class="imr-sub imr-file" title="' . h($r['file']) . '">' . h($r['file']) . '</span>' : '' ?></td>
               <td data-label="Amount" class="text-end imr-num"><?= $money($r['amount_now']) ?></td>
               <td data-label="Correction"><?= $state($r['lock']) ?></td>

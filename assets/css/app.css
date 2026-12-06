@@ -4084,3 +4084,52 @@ a.att-name:hover { text-decoration: underline; }
   .imr-table td:first-child strong { white-space: normal; }
   .imr-file { max-width: none; white-space: normal; }
 }
+
+/* =====================================================================
+   Version 68: Imported Records by import (a tab for each import) and by product (the filter row)
+   ===================================================================== */
+/* the imports: underlined tabs with how many records each brought (plain figures, never a capsule) */
+.imr-srcs { display: flex; gap: .15rem; padding: 0 .75rem; border-bottom: 1px solid var(--line); background: var(--surface-2); overflow-x: auto; scrollbar-width: thin; }
+.imr-src { display: inline-flex; align-items: baseline; gap: .4rem; flex: none; padding: .6rem .7rem .55rem; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  color: var(--ink-soft); font-size: .84rem; font-weight: 550; white-space: nowrap; text-decoration: none; transition: color .12s ease, border-color .12s ease, background .12s ease; }
+.imr-src:hover { color: var(--ink); background: #eef1f5; text-decoration: none; }
+.imr-src.is-on { color: var(--blue-deep); border-bottom-color: var(--blue); font-weight: 650; background: var(--surface); }
+.imr-src-n { font-size: .76rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.imr-src.is-on .imr-src-n { color: var(--blue-deep); }
+.imr-src:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 6px 6px 0 0; }
+/* the filters: the product or bill code, the words, on file or deleted */
+.imr-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .55rem .75rem; padding: .7rem 1rem .8rem; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+.imr-f { display: flex; flex-direction: column; min-width: 0; }
+.imr-f .form-label { font-size: .72rem; font-weight: 650; color: var(--ink-soft); margin-bottom: .2rem; }
+.imr-f-product { flex: 1 1 17rem; max-width: 28rem; }
+.imr-f-q { flex: 2 1 17rem; }
+.imr-f-status { flex: 0 0 8.5rem; }
+.imr-f-status .form-select { width: 100%; }
+.imr-f-btns { flex-direction: row; align-items: center; gap: .4rem; }
+.imr-f .imr-find-box { flex: none; min-width: 0; }
+.imr-f .combo, .imr-f .combo-input { width: 100%; }
+/* the product of a record, in plain ink under its number */
+.imr-prod { display: block; font-size: .8rem; color: var(--ink-soft); line-height: 1.35; }
+.imr-code { display: block; font-weight: 600; color: var(--ink); }
+@media (max-width: 767.98px) {
+  .imr-f-product, .imr-f-q { flex: 1 1 100%; max-width: none; }
+  .imr-f-status { flex: 1 1 8rem; }
+  .imr-f-btns { flex: 1 1 auto; }
+  .imr-f-btns .btn { flex: 1 1 auto; }
+}
+@media (max-width: 575.98px) {
+  .imr-srcs { padding: 0 .4rem; }
+  .imr-src { padding: .55rem .55rem .5rem; font-size: .8rem; }
+  .imr-filters { padding: .65rem .85rem .75rem; }
+}
+@media print {
+  .imr-srcs, .imr-filters { display: none !important; }
+}
+/* a loan has three buttons: between 1300 and 1600 px they stand one under the other, so the list keeps to the screen */
+@media (min-width: 1300px) and (max-width: 1599.98px) {
+  .imr-t-loans .imr-acts { flex-direction: column; align-items: stretch; }
+  .imr-t-loans .imr-acts .btn { text-align: left; }
+  .imr-t-loans .imr-acts .imr-btn-text { display: inline; }
+  .imr-table td:first-child strong { white-space: normal; }
+  .imr-file { max-width: 11.5rem; }
+}

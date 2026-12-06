@@ -3,7 +3,7 @@
         "product": "Water Billing",
         "title": "Water Billing User Manual",
         "subtitle": "Water operations in the integrated cooperative system",
-        "version": "2.9",
+        "version": "3.0",
         "revision_date": "6 December 2026",
         "audience": "System administrators, billing officers, meter readers, cashiers, accountants, inventory officers and authorized report users",
         "support_note": "Page availability depends on the user's roles and the pages given to them in Page Access Configuration."
@@ -71,7 +71,7 @@
         },
         {
             "title": "2. Confirm your access",
-            "text": "The side menu shows only the pages given to your roles. Water pages are under Water Billing; contact the administrator when a required page is missing."
+            "text": "The side menu shows only the pages given to your roles. Water pages are under Water Billing; the cashier's pages (Collection Management, Collections (Cashier), Payment History, Disconnection Management) are under Teller > Water Bill Collection. Contact the administrator when a required page is missing."
         },
         {
             "title": "3. Complete master setup",
@@ -508,7 +508,7 @@
                 "The same balance is not uploaded twice: a line with the account, billing type, charge category, date and balance of an earlier upload is refused (unless that bill was cancelled); one recurring bill a date on a subscription and one share capital bill a date on a fixed billing.",
                 "A bill date after today, or in closed books (without the right to change a closed period), is refused. Recording takes the Create right on Upload Bill Balances; the page is given by the migration to the roles that have One-Time Billing.",
                 "To bring the members with their savings, loans and bill balances from one file, use Members & Others > Consolidated Import (the Consolidated Import button on this page): each member's bill balances go to the member's water-service account, named by its account no. or opened from a rate code and a pipe size, with the same checks and entries as this page.",
-                "A balance uploaded is corrected afterwards on Members & Others > Imported Records (the Imported Records button on this page, tab Water Bills) while nothing is collected on it: its amount (an installment contract's spread again over its installments) and its member or customer (another water-service account, checked as this page checks a line), or deleted. Its invoice is voided and the corrected invoice <no>-R1 posted on the bill date against the Legacy Water Balances Clearing account, as the upload made it; a fixed share capital balance has no journal entry. Each correction keeps its reason. Correcting takes the Edit right on Imported Records, deleting the Delete right."
+                "A balance uploaded is corrected afterwards on Members & Others > Imported Records (the Imported Records button on this page, tab Water Bills) while nothing is collected on it: its amount (an installment contract's spread again over its installments) and its member or customer (another water-service account, checked as this page checks a line), or deleted. Its invoice is voided and the corrected invoice <no>-R1 posted on the bill date against the Legacy Water Balances Clearing account, as the upload made it; a fixed share capital balance has no journal entry. Each correction keeps its reason. Correcting takes the Edit right on Imported Records, deleting the Delete right. There, the tabs show the balances of each import (Upload Bill Balances or Consolidated Import) and Bill code narrows them to one bill code."
             ]
         },
         {
@@ -571,7 +571,7 @@
             "page": "water_bills_collection",
             "page_file": "water_bills_collection.php",
             "steps": [
-                "Open Collection Management and choose the collection page available to your role.",
+                "Open Teller > Water Bill Collection > Collection Management and choose the collection page available to your role (or open Collections (Cashier) there directly).",
                 "Search and select the active member.",
                 "Load the receivables and verify that every selected item belongs to the member.",
                 "Enter the principal amount to allocate to each item. A partial amount is allowed but cannot exceed the locked remaining balance.",
@@ -726,7 +726,7 @@
             "page": "disconnection_management",
             "page_file": "disconnection_management.php",
             "steps": [
-                "Open Disconnection Management and review the candidate list and source balances.",
+                "Open Teller > Water Bill Collection > Disconnection Management and review the candidate list and source balances.",
                 "Confirm the member identity, current balance, due status, and any recent payment before taking action.",
                 "Enter the approved reason and effective date for disconnection or reconnection.",
                 "Submit the action once and verify the resulting status and log entry.",
@@ -794,7 +794,7 @@
             "page_file": "",
             "steps": [
                 "Open System Administration > User Accounts to create users, reset passwords and set the cash account a cashier collects into.",
-                "Assign roles with User Role Configuration; set the pages each role may open with Page Access Configuration (water pages are listed under Water Billing).",
+                "Assign roles with User Role Configuration; set the pages each role may open with Page Access Configuration (water pages are listed under Water Billing, the cashier's pages Collection Management, Collections (Cashier), Payment History and Disconnection Management under Teller).",
                 "Sign in with a test account and verify the menu and direct-page restrictions.",
                 "Remove access promptly when responsibilities change.",
                 "Review Water Billing > Water Settings (institution signatories, collection policy, organization units and the readiness checklist) after configuration changes."
@@ -1027,7 +1027,15 @@
         },
         {
             "question": "A bill balance was uploaded with the wrong amount or on the wrong account. How is it corrected?",
-            "answer": "On Members & Others > Imported Records, tab Water Bills, while nothing is collected on it: Edit changes the amount or the member or customer (its invoice is voided and the corrected one posted on the bill date), Delete takes it away. Each correction keeps its reason."
+            "answer": "On Members & Others > Imported Records, tab Water Bills, while nothing is collected on it: Edit changes the amount or the member or customer (its invoice is voided and the corrected one posted on the bill date), Delete takes it away. Each correction keeps its reason. The tabs above the list show the bill balances of each import (Consolidated Import or Upload Bill Balances); Bill code narrows them to one bill code, found by its code or its name."
+        },
+        {
+            "question": "Where are Collections (Cashier), Payment History and Disconnection Management?",
+            "answer": "On the Teller menu, under Water Bill Collection (since version 68), with Collection Management: Teller > Water Bill Collection > Collections (Cashier). The pages, their addresses and the rights given to each role did not change; Page Access Configuration lists them under Teller."
+        },
+        {
+            "question": "How do I see only the water bill balances brought by the Consolidated Import, or those of one bill code?",
+            "answer": "Open Members & Others > Imported Records, tab Water Bills. Choose the tab Consolidated Import above the list (All imports shows every import); choose the bill code in Bill code (type part of its code or name), or No bill code (fixed share capital) for the fixed share capital balances. The list follows at once, with how many each choice has."
         }
     ],
     "glossary": [
@@ -1207,7 +1215,7 @@
                 {
                     "heading": "Navigating the interface",
                     "paragraphs": [
-                        "The side menu holds every module of the system: the cooperative, accounting and inventory menus and Water Billing. The top bar carries search, help, notifications and the user menu. On smaller screens, open the menu with the menu button."
+                        "The side menu holds every module of the system: the cooperative, accounting and inventory menus and Water Billing. The water cashier's pages are on the Teller menu, under Water Bill Collection: Collection Management, Collections (Cashier), Payment History and Disconnection Management. The top bar carries search, help, notifications and the user menu. On smaller screens, open the menu with the menu button."
                     ],
                     "bullets": [
                         "Use the dashboard or module hubs to enter a workflow.",
@@ -1686,6 +1694,9 @@
                         "Enter the validated business date and cash tender.",
                         "Confirm totals and change.",
                         "Submit once and print the receipt."
+                    ],
+                    "paragraphs": [
+                        "The collection pages are on the Teller menu, under Water Bill Collection: Collection Management (the dashboard), Collections (Cashier) (the receipt), Payment History (the receipts made, printed again, and Collection Corrections) and Disconnection Management. Before version 68 they were the Collection section of the Water Billing menu; the pages and the rights given to each role are the same."
                     ]
                 },
                 {
@@ -1871,7 +1882,7 @@
                 {
                     "heading": "Reviewing candidates",
                     "steps": [
-                        "Open the candidate list.",
+                        "Open Teller > Water Bill Collection > Disconnection Management and the candidate list.",
                         "Confirm current source balances and due status.",
                         "Reload after recent payments.",
                         "Enter the approved reason and date.",

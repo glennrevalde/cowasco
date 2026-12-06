@@ -77,7 +77,7 @@ final class LoanTxn
     }
 
     /**
-     * What the members' open loans have due as of a date (v54, shown on Water Billing > Collections (Cashier); the
+     * What the members' open loans have due as of a date (v54, shown on Teller > Water Bill Collection > Collections (Cashier); the
      * payments are taken on Teller > Loan Collection). For each loan its principal, interest and penalty due, the
      * figures of the Loan Collection form (dueDetails), and the totals. Every branch's loans are counted.
      * Returns ['members' => [...], 'loans' => [[loan_id, loan_no, name, member_name, principal, interest, penalty, total,

@@ -13,8 +13,12 @@ $waterAt = array_search('water.billing_management', array_keys($waterPages), tru
 $waterPages = array_slice($waterPages, 0, $waterAt === false ? 0 : $waterAt + 1, true)
     + ['bill.accounts' => ['water', 'Bill Accounts Center', 'center', 'Billing', 'water/bill_accounts.php', [], 1]]
     + array_slice($waterPages, $waterAt === false ? 0 : $waterAt + 1, null, true);
+// the water cashier's pages are in the Teller menu (version 68: Teller > Water Bill Collection, WaterPages::MODULES); they
+// are put after the teller's own transactions, before its reports (below)
+$waterTellerPages = array_filter($waterPages, fn($d) => $d[0] !== WaterPages::MODULE);
+$waterPages = array_diff_key($waterPages, $waterTellerPages);
 
-return [
+$registryOut = [
     'modules' => [
         // code => [name, icon, sort]; the sidebar shows them in this order (the cooperative's own order, version 39)
         'home'  => ['Home', 'house', 1],
@@ -450,3 +454,10 @@ return [
         'file.member'          => 'coop/member_file.php',
     ],
 ];
+
+// Teller > Water Bill Collection (version 68): after Official Receipt List, before the teller's reports (the menu shows a
+// module's groups in the order of its pages; Page Access Configuration lists them in this order too)
+$tellerAt = array_search('teller.receipts', array_keys($registryOut['pages']), true);
+$registryOut['pages'] = $tellerAt === false ? $registryOut['pages'] + $waterTellerPages
+    : array_slice($registryOut['pages'], 0, $tellerAt + 1, true) + $waterTellerPages + array_slice($registryOut['pages'], $tellerAt + 1, null, true);
+return $registryOut;

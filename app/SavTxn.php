@@ -128,7 +128,7 @@ final class SavTxn
                 }
                 if (in_array((string)$orig['ref_type'], ['sc_bill'], true)) {
                     fail('Transaction ' . ($orig['trans_no'] ?: '#' . $orig['id']) . ' is the share capital collected on water receipt ' . $orig['or_no']
-                        . ' (Fixed Share Capital Billing). Correct the receipt on Water Billing > Collection Corrections instead.');
+                        . ' (Fixed Share Capital Billing). Correct the receipt on Teller > Water Bill Collection > Payment History (Collection Corrections) instead.');
                 }
                 if (!empty($orig['corrects_id'])) {
                     fail('An error correction is not corrected again; enter the transaction again instead.');

@@ -15,7 +15,7 @@ final class WaterPages
 
     /**
      * key => [name, group, show_in_menu, description]
-     * Groups are the sections of the Water Billing menu.
+     * Groups are the sections of the Water Billing menu; a group of MODULES is a section of another module's menu.
      */
     public const PAGES = [
         'dashboard'                 => ['Water Dashboard', 'Overview', 1, 'Operational overview of the water utility.'],
@@ -39,16 +39,16 @@ final class WaterPages
         // water-service accounts and the materials issued to the field (cooperative stock)
         'member_list'               => ['Water Service Accounts', 'Service & Materials', 1, 'Water-service account holders (consumers), each linked to a party.'],
         'address_subgroups'         => ['Address Sub-groups', 'Service & Materials', 1, 'Add, rename, sort, switch off or delete the address sub-groups of the members and the water-service accounts.'],
-        // collection
-        'collection_management'     => ['Collection Management', 'Collection', 1, 'Collection dashboard.'],
-        'water_bills_collection'    => ['Collections (Cashier)', 'Collection', 1, 'Collect water bills and other receivables.'],
-        'other_payments_collection' => ['Other Payments Collection', 'Collection', 0, 'Collect non-water receivables.'],
-        'other_payments'            => ['Other Payments', 'Collection', 0, 'View and manage supported other payments.'],
-        'payment_history'           => ['Payment History', 'Collection', 1, 'View receipts and payment history.'],
-        'disconnection_management'  => ['Disconnection Management', 'Collection', 1, 'Manage disconnection and reconnection actions.'],
-        'collection_receipt'        => ['Collection Receipt Print', 'Collection', 0, 'Print collection receipts.'],
-        'collection_corrections'    => ['Collection Corrections', 'Collection', 0, 'Reverse or refund a collection.'],
-        'customer_ledger'           => ['Customer Ledger', 'Collection', 0, 'Water-service account ledger.'],
+        // collection: in the Teller menu (version 68: Teller > Water Bill Collection, see MODULES)
+        'collection_management'     => ['Collection Management', 'Water Bill Collection', 1, 'Collection dashboard.'],
+        'water_bills_collection'    => ['Collections (Cashier)', 'Water Bill Collection', 1, 'Collect water bills and other receivables.'],
+        'other_payments_collection' => ['Other Payments Collection', 'Water Bill Collection', 0, 'Collect non-water receivables.'],
+        'other_payments'            => ['Other Payments', 'Water Bill Collection', 0, 'View and manage supported other payments.'],
+        'payment_history'           => ['Payment History', 'Water Bill Collection', 1, 'View receipts and payment history.'],
+        'disconnection_management'  => ['Disconnection Management', 'Water Bill Collection', 1, 'Manage disconnection and reconnection actions.'],
+        'collection_receipt'        => ['Collection Receipt Print', 'Water Bill Collection', 0, 'Print collection receipts.'],
+        'collection_corrections'    => ['Collection Corrections', 'Water Bill Collection', 0, 'Reverse or refund a collection.'],
+        'customer_ledger'           => ['Customer Ledger', 'Water Bill Collection', 0, 'Water-service account ledger.'],
         // rates and discounts
         'rates_management'          => ['Rates Management', 'Rates & Discounts', 1, 'Rates dashboard.'],
         'water_rates'               => ['Water Rate Schedule', 'Rates & Discounts', 1, 'View the validated tariff schedule.'],
@@ -79,6 +79,19 @@ final class WaterPages
         'user_manual'               => ['Water User Manual', 'Setup', 0, 'Full water-billing user manual.'],
         'coming_soon'               => ['Coming Soon', 'Setup', 0, 'Placeholder page.'],
     ];
+
+    /**
+     * The groups of water pages shown in another module's menu: group => module. Version 68: the water cashier's pages
+     * (Collection Management, Collections (Cashier), Payment History, Disconnection Management and the pages opened from
+     * them) are the section Water Bill Collection of the Teller menu. Their page keys, files and rights are unchanged.
+     */
+    public const MODULES = ['Water Bill Collection' => 'teller'];
+
+    /** The menu module of a water page (its key without "water.") */
+    public static function moduleOf(string $key): string
+    {
+        return self::MODULES[self::PAGES[$key][1] ?? ''] ?? self::MODULE;
+    }
 
     /**
      * Pages of the former program that the cooperative system now provides. The old file answers with a notice
@@ -149,7 +162,7 @@ final class WaterPages
         $out = [];
         foreach (self::PAGES as $key => [$name, $group, $menu]) {
             $type = $group === 'Reports' ? 'center' : 'transaction';
-            $out['water.' . $key] = ['water', $name, $type, $group, 'water/page.php', ['page' => $key], $menu];
+            $out['water.' . $key] = [self::MODULES[$group] ?? self::MODULE, $name, $type, $group, 'water/page.php', ['page' => $key], $menu];
         }
         return $out;
     }

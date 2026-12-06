@@ -225,7 +225,7 @@ test('Water: corrections keep their documents; a reversed receipt reopens the bi
     $openInv = $rev['txn_id'];
     check(!in_array($openInv, array_map(fn($x) => (int)$x['id'], Balances::openReceivables((int)$j['customer'])), true), 'Receive Payments does not offer the open water bill of the same customer');
     refuses(fn() => Txn::save('payment', ['txn_date' => '2026-10-07', 'customer_id' => (int)$j['customer'], 'account_id' => (int)Accts::get('undeposited_funds'), 'account2_id' => (int)Accts::get('ar'),
-        'total' => 100], [], null, ['keep_totals' => true, 'applications' => [['target_txn_id' => $openInv, 'amount' => 100]]]), 'collected on Water Billing', 'a cooperative payment applied to a water bill');
+        'total' => 100], [], null, ['keep_totals' => true, 'applications' => [['target_txn_id' => $openInv, 'amount' => 100]]]), 'collected on Teller > Water Bill Collection', 'a cooperative payment applied to a water bill');
     refuses(fn() => Txn::save('invoice', ['txn_date' => '2026-10-07', 'customer_id' => (int)$j['customer']], [['line_kind' => 'item', 'account_id' => $wt['sales'], 'description' => 'x', 'qty' => 1, 'rate' => 1, 'amount' => 1]], $openInv), 'water module', 'editing a water invoice on the invoice page');
     refuses(fn() => Txn::void($openInv, 'should be refused'), 'water module', 'voiding a water invoice from the ledger');
     refuses(fn() => Txn::delete($openInv, 'should be refused'), 'water module', 'deleting a water invoice from the ledger');

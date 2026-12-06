@@ -334,7 +334,7 @@
     head('Correct the bill balance', r.member + ', account ' + r.account, 'droplet-half');
     const sched = r.schedule && r.schedule.length ? ['Installments', r.schedule.map((s) => s.due + ' ' + s.amount).join('; ')] : ['', ''];
     body.innerHTML = '<div data-imr-problem></div>'
-      + facts([['Bill', r.type_label + (r.code ? ', ' + r.code : '') + ', no. ' + r.bill_no], ['Member / customer', r.member + ', account ' + r.account], ['Bill date', r.bill_date],
+      + facts([['Bill', r.type_label + (r.code ? ', ' + r.code + (r.code_name && r.code_name.toLowerCase() !== r.code.toLowerCase() ? ' (' + r.code_name + ')' : '') : '') + ', no. ' + r.bill_no], ['Member / customer', r.member + ', account ' + r.account], ['Bill date', r.bill_date],
         ['Uploaded', r.upload + ', ' + r.source + (r.file ? ' (' + r.file + ')' : '')], ['Amount', r.amount_text], sched, r.sc_account ? ['Share capital account', r.sc_account] : ['', '']])
       + '<form class="row g-3 imr-form" novalidate>'
       + field('f[amount]', 'Amount', r.amount, { money: true, cls: 'col-sm-5', hint: r.type === 'installment' ? 'Spread again over its ' + r.schedule.length + ' installment(s).' : '' })
@@ -390,7 +390,7 @@
     const pairs = r.kind === 'loans'
       ? [['Member', r.member + ' (' + r.member_no + ')'], ['Loan', r.loan_no + ', ' + r.product], ['Imported', imported(r)], ['Balances', 'Principal ' + r.balances.principal + ', interest ' + r.balances.interest + ', penalties ' + r.balances.penalty]]
       : r.kind === 'water'
-        ? [['Bill', r.type_label + (r.code ? ', ' + r.code : '') + ', no. ' + r.bill_no], ['Member / customer', r.member + ', account ' + r.account], ['Uploaded', r.upload], ['Amount', r.amount_text]]
+        ? [['Bill', r.type_label + (r.code ? ', ' + r.code + (r.code_name && r.code_name.toLowerCase() !== r.code.toLowerCase() ? ' (' + r.code_name + ')' : '') : '') + ', no. ' + r.bill_no], ['Member / customer', r.member + ', account ' + r.account], ['Uploaded', r.upload], ['Amount', r.amount_text]]
         : r.kind === 'td'
           ? [['Member', r.member + ' (' + r.member_no + ')'], ['Certificate', r.certificate + ', account ' + r.account_no], ['Imported', imported(r)], ['Principal', money(r.principal)], ['Accrued interest', money(r.accrued)]]
           : [['Member', r.member + ' (' + r.member_no + ')'], ['Account', r.account_no + ', ' + r.product], ['Imported', imported(r)], ['Imported balance', r.amount_text]];
@@ -430,5 +430,17 @@
       busy(true, 'Saving');
     }
     call('POST', params).then(done).catch((err) => { busy(false); showProblem(err.message); });
+  });
+})();
+
+// Version 68: a product (or bill code) or the status chosen filters the list at once
+(function () {
+  'use strict';
+  const form = document.querySelector('[data-imr-filters]');
+  if (!form) return;
+  form.querySelectorAll('select[data-imr-auto]').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.submit();
+    });
   });
 })();

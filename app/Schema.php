@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class Schema
 {
-    private const FLAG = 'schema_ok_2027_05_30';
+    private const FLAG = 'schema_ok_2027_06_06';
 
     /**
      * file => one cheap probe.
@@ -229,6 +229,12 @@ final class Schema
         'database/migrations/2027_05_30_imported_records.sql' => [
             "SELECT (SELECT COUNT(*) FROM pages WHERE page_key = 'coop.imported_records')
                     + 0 * (SELECT COUNT(sub_id) + COUNT(doc_refs) FROM import_corrections WHERE 1 = 0)", 1],
+        // Teller > Water Bill Collection (version 68): the water cashier's pages still outside it (none once it has run,
+        // or on a database without the water module)
+        'database/migrations/2027_06_06_water_bill_collection_teller.sql' => [
+            "SELECT COUNT(*) FROM pages p LEFT JOIN modules m ON m.id = p.module_id
+              WHERE p.page_key IN ('water.collection_management', 'water.water_bills_collection', 'water.payment_history', 'water.disconnection_management')
+                AND (m.code IS NULL OR m.code <> 'teller' OR p.menu_group IS NULL OR p.menu_group <> 'Water Bill Collection')", 0],
     ];
 
     private static ?array $pending = null;

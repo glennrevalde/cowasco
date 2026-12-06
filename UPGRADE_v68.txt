@@ -1,0 +1,63 @@
+G-SMaRT Integrated Cooperative System - version 68 (2026-12-06)
+=================================================================
+
+The requests of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v29.xlsx:
+  - Imported Records: display the water bills and the loans imported in the Consolidated Import (a tab
+    of their own), with a filter by bill code or bill name and by loan product;
+  - a filter of the imported records by Savings Product, Loan Product and the Bill Code of Water
+    Billing, so the imported records are seen product by product;
+  - the Collection menu of Water Billing moved to Teller and named Water Bill Collection: Collection
+    Management, Collections (Cashier), Payment History, Disconnection Management.
+
+This package holds only the files changed or added since version 67. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 67 must be in place first.
+
+What to run on the database
+---------------------------
+database/migrations/2027_06_06_water_bill_collection_teller.sql (back up the database first)
+    phpMyAdmin: click the database > Import > choose the file > Go
+    Navicat:    right-click the database > Execute SQL File
+It moves Collection Management, Collections (Cashier), Payment History and Disconnection Management
+(and the pages opened from them: Other Payments, Collection Receipt Print, Collection Corrections,
+Customer Ledger) to the Teller module, group Water Bill Collection, after Official Receipt List, so
+Page Access Configuration and User Role Configuration list them under Teller. The rights of every
+role and user stay as they are. No amount is changed. It can be run again safely. Until it is run,
+the program asks for it. Then press Ctrl+F5 once in the browser.
+The bundled databases (database/accounting_system.sql and database/accounting_system_clean.sql, from
+which a new company is made) already have it.
+
+What changed
+------------
+Members & Others > Imported Records
+- A tab for each import above every list, with how many records it brought: All imports,
+  Consolidated Import, the kind's own import (Import Savings, Import Loans, Import Time Deposits or
+  Upload Bill Balances) and Opening Balances Import. The tab Consolidated Import shows only what the
+  Consolidated Import brought: its savings balances, its loans, its time deposits, its water bill
+  balances.
+- Under the tabs, the filters: Savings product, Loan product, Time deposit product or Bill code (the
+  products or bill codes the imported records have, each with how many; a bill code with its name,
+  found by typing part of its code or name; "No bill code (fixed share capital)" for the fixed share
+  capital balances), Find (a name, a member no., an account, loan, certificate or upload no., a
+  product, a bill code or its name) and Show (On file or Deleted). The list follows as soon as a
+  product or bill code is chosen; Clear takes every filter off.
+- Each record shows its product plainly: the savings, loan or time deposit product under its number,
+  a water bill's bill code and name.
+- Between 1300 and 1600 px wide, a loan's three buttons stand one under the other so the list keeps
+  to the screen.
+
+Teller > Water Bill Collection
+- Collection Management, Collections (Cashier), Payment History and Disconnection Management are on
+  the Teller menu, after the teller's transactions and before its reports, under Water Bill
+  Collection. Water Billing no longer has a Collection section. The pages open the Teller menu, with
+  the page marked. A user who has only these pages sees Teller with Water Bill Collection alone.
+- The page names, their addresses (water/views/...) and their rights are unchanged. The messages that
+  pointed to "Water Billing > Collections (Cashier)" or "Water Billing > Collection Corrections" now
+  point to Teller > Water Bill Collection.
+
+Help
+- The User's Manual (Imported Records: By import and by product, a new picture; Teller: Water Bill
+  Collection, with a picture of the menu); the water billing manual 3.0 (the place of the collection
+  pages, two questions of the FAQ; its Word and PDF downloads).

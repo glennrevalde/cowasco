@@ -213,7 +213,7 @@ final class WaterPosting
             return "Document $doc is an opening balance brought in by the water migration (event $key); it is not changed here. A failed cut-over rehearsal is undone with tools/rollback_water.php.";
         }
         if ($what === 'apply') {
-            return "Document $doc is a water bill (water event $key). It is collected on Water Billing > Collections (Cashier), so the water records and the ledger are settled together.";
+            return "Document $doc is a water bill (water event $key). It is collected on Teller > Water Bill Collection > Collections (Cashier), so the water records and the ledger are settled together.";
         }
         return "Document $doc belongs to the water module (water event $key) and is not " . ($what === 'edit' ? 'edited' : ($what === 'void' ? 'voided' : 'deleted'))
             . ' here. Correct it on Water Billing > Billing Adjustments (bills) or Collection Corrections (receipts); the correction voids and replaces it with a link to the original.';
