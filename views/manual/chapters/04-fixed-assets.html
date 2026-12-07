@@ -58,7 +58,7 @@
 <h2 id="pg-fa-register">Fixed Asset Register<a class="man-hash" href="#pg-fa-register" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
 <p>The Fixed Asset Register is the list of all fixed assets with their cost, accumulated depreciation and net book value. You also add new assets here, open an asset to see its depreciation schedule, correct it, and record the usage of units-of-production assets.</p>
 <p><strong>Where to find it:</strong> Fixed Assets &gt; Fixed Asset Register. The <strong>Asset register</strong> button on Run Depreciation and Asset Locations also opens it, and the number of assets on Asset Locations opens it filtered to that location.</p>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/fa_register__main.jpg" title="Click to enlarge"><img src="assets/manual/img/fa_register__main.jpg" alt="The Fixed Asset Register with the four demo assets in service" width="1094" height="559" loading="lazy" decoding="async"></a><figcaption>The Fixed Asset Register with the four demo assets in service</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/fa_register__main.jpg" title="Click to enlarge"><img src="assets/manual/img/fa_register__main.jpg" alt="The Fixed Asset Register with the four demo assets in service, and Import Fixed Assets, New asset and Run depreciation at the top" width="1094" height="300" loading="lazy" decoding="async"></a><figcaption>The Fixed Asset Register with the four demo assets in service</figcaption></figure>
 <h4 id="s-the-filters">The filters<a class="man-hash" href="#s-the-filters" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>
@@ -133,6 +133,7 @@
 <p>The <strong>Total</strong> row adds up the cost, accumulated depreciation and net book value of the assets listed.</p>
 <h4 id="s-buttons">Buttons<a class="man-hash" href="#s-buttons" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <ul>
+<li><strong>Import Fixed Assets</strong> loads many assets at once from a CSV file or an Excel workbook, each one reviewed before it is saved (see <a href="#s-fa-import">Importing fixed assets</a>; needs the create permission on this page).</li>
 <li><strong>New asset</strong> opens a blank asset form (needs the create permission on this page).</li>
 <li><strong>Run depreciation</strong> opens <a href="#pg-fa-depreciation">Run Depreciation</a>.</li>
 </ul>
@@ -333,6 +334,43 @@
 </tbody>
 </table></div>
 <p><strong>Already recorded elsewhere</strong> records nothing in the ledger. In every case the asset is added to the register with status <strong>Active</strong>.</p>
+<h3 id="s-fa-import">Importing fixed assets<a class="man-hash" href="#s-fa-import" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h3>
+<p><strong>Import Fixed Assets</strong> adds the assets of a register kept elsewhere (a spreadsheet, the former program) in one go. Every asset of the file is shown first in a review form, where a row with a problem is in red with its reason, any cell can be corrected, the other details of an asset are opened under <strong>Details</strong>, and any row can be removed. Nothing is saved until <strong>Upload</strong>, and then every asset is saved, or none.</p>
+<p><strong>Where to find it:</strong> Fixed Assets &gt; Fixed Asset Register &gt; <strong>Import Fixed Assets</strong> (before <strong>New asset</strong>).</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/fa_import__review.jpg" title="Click to enlarge"><img src="assets/manual/img/fa_import__review.jpg" alt="Import Fixed Assets: the file read for review, rows ready and rows in red with their reasons, the totals under the rows" width="1100" height="874" loading="lazy" decoding="async"></a><figcaption>Import Fixed Assets: every asset of the file shown for review before it is uploaded</figcaption></figure>
+<h4 id="s-fa-import-file">The file<a class="man-hash" href="#s-fa-import-file" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>A CSV file or an Excel workbook (.xlsx or .xls, its first worksheet), one asset per row, the column names on the first line. <strong>Download the Excel template</strong> gives a workbook with the columns, four examples (one of each method), a sheet that explains each column and a sheet with the categories (with their usual method and life), the methods and the locations. The columns may be in any order; the headings of most registers are read as they are (Asset No, Date Acquired, Acquisition Cost, Useful Life, Depreciation Method, Accumulated Depreciation ...), and so is the file of the Fixed Asset Register Report.</p>
+<div class="table-responsive man-table"><table class="table table-sm">
+<thead><tr><th>Column</th><th>What it holds</th></tr></thead>
+<tbody>
+<tr><td><strong>description</strong></td><td>What the asset is. Needed.</td></tr>
+<tr><td><strong>category</strong></td><td>As Asset Categories names it. Needed. It gives the accounts, and the method and life when those are blank.</td></tr>
+<tr><td><strong>acquisition_date</strong></td><td>The date it was acquired (2024-03-15, 03/15/2024 or 15-Mar-2024). Needed; not after today.</td></tr>
+<tr><td><strong>cost</strong></td><td>What it cost (150000.00 or 150,000.00). Needed.</td></tr>
+<tr><td>asset_no</td><td>Blank: the next number of the register. A number already on the register, or twice in the file, is refused. A number of the register's own form (FA-00031) moves the next number past it.</td></tr>
+<tr><td>location</td><td>As Asset Locations names it; a location not on the list is added to it when the file is uploaded.</td></tr>
+<tr><td>salvage_value</td><td>What it is worth at the end of its life. Blank: 0. Not more than the cost.</td></tr>
+<tr><td>useful_life_years, method</td><td>The life in years and the method (Straight-line, Declining balance, Sum-of-the-years'-digits, Units of production; SL, double declining, SYD ... are read too). Blank: the category's.</td></tr>
+<tr><td>opening_accum_dep, opening_through</td><td>The depreciation recorded on the asset before this program and the last month it covers. Run Depreciation goes on from the month after it. A blank month takes the date chosen above the rows.</td></tr>
+<tr><td>Under Details</td><td>The serial / plate no., the vendor (as the Vendor list names it), the default class, the rate multiplier of declining balance (blank: 2), the estimated total output and its unit (units of production: needed), the notes.</td></tr>
+</tbody></table></div>
+<h4 id="s-fa-import-ledger">The general ledger<a class="man-hash" href="#s-fa-import-ledger" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>Choose above the rows how the assets are recorded in the general ledger:</p>
+<ul>
+<li><strong>Post an opening balance for each asset</strong>: the entry New asset makes for an existing asset, dated the day acquired: the category's asset account debited with the cost, its accumulated depreciation account credited with the accumulated depreciation, and 3900 Opening Balance Equity credited with the rest (the net book value). An asset acquired in a closed period is refused unless you may record in a closed period.</li>
+<li><strong>Already in the general ledger</strong>: no entry. Use it when the opening trial balance already carries the assets and their accumulated depreciation.</li>
+</ul>
+<p><strong>Accumulated depreciation runs through</strong> fills the month of the rows that give accumulated depreciation without it (normally the last day of the former system's books).</p>
+<h4 id="s-fa-import-steps">To import fixed assets<a class="man-hash" href="#s-fa-import-steps" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<ol>
+<li>Open Fixed Assets &gt; Fixed Asset Register and click <strong>Import Fixed Assets</strong>.</li>
+<li>Choose how the general ledger records the assets and the month the accumulated depreciation runs through.</li>
+<li>Choose the file and click <strong>Read the file for review</strong>.</li>
+<li>Look the rows over. Under each row the program says what the register will hold: the net book value and what Run Depreciation charges next (or that the asset is fully depreciated), the life or method taken from the category, a new location. A row in red says what is wrong; the cells it names are outlined. Correct a cell by typing in it (the row is checked again as you type), open <strong>Details</strong> for the other details, or remove the row with the cross. <strong>Only rows with a problem</strong> and <strong>Remove the rows with a problem</strong> help with a long file.</li>
+<li>The totals under the rows (cost, accumulated depreciation, net book value) follow the rows as they change: compare them with the former register.</li>
+<li>Click <strong>Upload</strong> and confirm. The program says how many assets were added, their numbers and totals, and the register lists them.</li>
+</ol>
+<p>An asset whose accumulated depreciation reaches its cost less its salvage value is saved <strong>Fully Depreciated</strong>. The upload is kept in the import log (System Administration &gt; Import from CSV, recent imports) and each asset in the audit trail. An asset imported wrong is corrected or disposed of like any other.</p>
 <h3 id="s-viewing-an-asset">Viewing an asset<a class="man-hash" href="#s-viewing-an-asset" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h3>
 <p>Click an asset number to open it. The left card shows the asset's details, the accumulated depreciation, the net book value and the status. <strong>(source)</strong> beside the acquisition date opens the check, bill or opening balance that recorded the purchase. On the right, the <strong>Annual schedule</strong> shows how much each asset year will depreciate (for time-based methods), and <strong>Depreciation posted</strong> lists every depreciation entry with its period, entry number, units and amount. An opening balance row appears first when the asset was entered with accumulated depreciation.</p>
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/fa_register__view.jpg" title="Click to enlarge"><img src="assets/manual/img/fa_register__view.jpg" alt="An asset opened from the register: details, annual schedule and depreciation posted" width="1094" height="579" loading="lazy" decoding="async"></a><figcaption>An asset opened from the register: details, annual schedule and depreciation posted</figcaption></figure>

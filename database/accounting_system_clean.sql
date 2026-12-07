@@ -1,8 +1,8 @@
 -- =====================================================================
 --  G-SMaRT Integrated Cooperative System - clean database (set-up lists and users, no transactions)
---  Generated 2026-12-06 18:42:45 +08:00
+--  Generated 2026-12-06 22:11:56 +08:00
 --  245 tables (157 cooperative, 88 water billing) and 2 views,
---  2,995 rows (0 ledger documents, 0 water-service accounts)
+--  2,996 rows (0 ledger documents, 0 water-service accounts)
 --
 --  Import:  phpMyAdmin > Import > choose this file > Go
 --      or:  mysql -u root -p < accounting_system_clean.sql
@@ -5235,9 +5235,9 @@ INSERT INTO `modules` (`id`,`code`,`name`,`icon`,`sort_order`) VALUES
 -- pages (386 rows)
 INSERT INTO `pages` (`id`,`page_key`,`module_id`,`name`,`page_type`,`menu_group`,`sort_order`,`show_in_menu`,`description`) VALUES
 (1,'home.dashboard',1,'Home Dashboard','center','Home',10,1,NULL),
-(2,'home.reports',1,'Report Center','center','Home',20,1,NULL),
-(3,'home.memorized',1,'Memorized Reports','list','Home',30,1,NULL),
-(4,'home.report_layouts',1,'Saved Report Layouts','list','Home',40,1,NULL),
+(2,'home.reports',2,'Report Center','center','Reporting',77,1,NULL),
+(3,'home.memorized',2,'Memorized Reports','list','Reporting',78,1,NULL),
+(4,'home.report_layouts',2,'Saved Report Layouts','list','Reporting',79,1,NULL),
 (5,'home.search',1,'Search','center','Home',50,0,NULL),
 (6,'home.find',1,'Find','center','Home',60,1,NULL),
 (7,'rpt.find',1,'Find Results','report','Reports',70,0,NULL),
@@ -7225,7 +7225,7 @@ INSERT INTO `role_special_permissions` (`role_id`,`perm_key`,`perm_value`) VALUE
 (17,'max_amount',''),
 (17,'party_merge','1');
 
--- audit_trail (11 rows)
+-- audit_trail (12 rows)
 INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`ip_address`,`workstation`,`site_id`,`terminal_id`,`module`,`page_key`,`action`,`record_type`,`record_id`,`record_ref`,`amount`,`changes`,`snapshot`,`reason`,`approved_by`) VALUES
 (1,'2026-10-19 00:49:43',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Cooperative Management modules',NULL,NULL,NULL,'Migration 2026_11_01: Cooperative, Savings & Deposits, Loans, Teller, Year-end Distribution and CDA Compliance modules added with their tables, accounts, roles and settings',NULL),
 (2,'2026-11-07 21:26:48',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Accounting update (version 53)',NULL,NULL,NULL,'Migration 2027_04_04: item groups, Receive Items lists, settle ticks, average cost on the books; 14 reports (POS ending inventory, item group sales, comparative statements, average cost changes, class reports)',NULL),
@@ -7237,7 +7237,8 @@ INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`
 (8,'2026-11-28 16:40:21',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'water','water.receipt_layouts','edit','setting',NULL,'Receipt layout: Water bill / collection receipt',NULL,NULL,NULL,'Migration 2027_05_16 (version 61): the water bill prints Pre-Printed on the water bill form 8.5 x 4 in, two copies side by side; a layout for Letter or 22 x 10 cm put aside (copy: water_receipt_layout_collection_before_v61)',NULL),
 (9,'2026-12-01 00:12:09',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Member Master List per Detailed Account; Statement of Financial Condition, Operations and Changes in Equity by Class',NULL,NULL,NULL,'Migration 2027_05_23 (version 64): the four report pages, given to the roles that open the reports they come from',NULL),
 (10,'2026-12-06 07:33:32',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Imported Records',NULL,NULL,NULL,'Migration 2027_05_30 (version 67): the corrections of imported records and the page, given to the roles that have Consolidated Import',NULL),
-(11,'2026-12-06 18:42:45',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Water Bill Collection',NULL,NULL,NULL,'Migration 2027_06_06 (version 68): Collection Management, Collections (Cashier), Payment History and Disconnection Management (and the pages opened from them) moved from Water Billing to Teller > Water Bill Collection; the rights are unchanged',NULL);
+(11,'2026-12-06 18:42:45',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Water Bill Collection',NULL,NULL,NULL,'Migration 2027_06_06 (version 68): Collection Management, Collections (Cashier), Payment History and Disconnection Management (and the pages opened from them) moved from Water Billing to Teller > Water Bill Collection; the rights are unchanged',NULL),
+(12,'2026-12-06 22:11:56',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Financial > Reporting',NULL,NULL,NULL,'Migration 2027_06_13 (version 69): Report Center, Memorized Reports and Saved Report Layouts moved from Home to Financial > Reporting; the rights are unchanged',NULL);
 
 -- sequences (43 rows)
 INSERT INTO `sequences` (`seq_key`,`prefix`,`next_no`,`pad`) VALUES

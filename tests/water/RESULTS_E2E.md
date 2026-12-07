@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-06 18:47:16 (14.7 s)
+- **Run:** 2026-12-06 22:16:32 (15.7 s)
 - **Server:** http://127.0.0.1:8097
-- **Database:** coop_e2e68 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e69 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 10.11.14-MariaDB-0ubuntu0.24.04.1
-- **Result:** 719 passed, 0 failed, 719 checks
+- **Result:** 753 passed, 0 failed, 753 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261206-184702-CC8A | COL-20261206-184702-CC8A | PASS |
+| payment number = official receipt number | COL-20261206-221617-4EA6 | COL-20261206-221617-4EA6 | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261206-184702-CC8A | COL-20261206-184702-CC8A | PASS |
+| retry of the same request returns the same receipt | COL-20261206-221617-4EA6 | COL-20261206-221617-4EA6 | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok 06fc1 B | E2E Purok 06fc1 B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok 02d0a B | E2E Purok 02d0a B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -895,6 +895,45 @@
 | ...a page of Water Billing still opens the Water Billing menu | yes | yes | PASS |
 | the cashier: Collections (Cashier) as before, under Teller > Water Bill Collection | yes | yes | PASS |
 | Page Access Configuration lists Collections (Cashier) under Teller | yes | yes | PASS |
+
+## v69 Financial > Reporting; Imported Records: View Amortization, View Ledger, Print (Save as PDF), Export to Excel; Import Fixed Assets
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| the menu: Financial > Reporting (Report Center, Memorized Reports, Saved Report Layouts) before Lists, open on the Report Center | yes | yes | PASS |
+| ...the Home menu without them (Home Dashboard, Find) | yes | yes | PASS |
+| Memorized Reports and Saved Report Layouts open as before | yes | yes | PASS |
+| ...and the water pages' menu shows Financial > Reporting too | yes | yes | PASS |
+| Page Access Configuration lists the Report Center under Financial | yes | yes | PASS |
+| Imported Records > Loans: each loan with View Amortization and View Ledger | yes | yes | PASS |
+| ...and the window that corrects a loan has them in its footer | yes | yes | PASS |
+| View Amortization: the amortization schedule of loan E68-LN-1, its 12 amortizations | yes | yes | PASS |
+| View Ledger: the loan ledger, Passbook View and View All | yes | yes | PASS |
+| ...printed on a page of its own | yes | yes | PASS |
+| ...only an imported loan | yes | yes | PASS |
+| Print and Export to Excel beside the tabs, with the filters of the list | yes | yes | PASS |
+| Print: a print preview of the 2 loans of the Consolidated Import (every page), with Save as PDF and Print | yes | yes | PASS |
+| ...the total line: how many, the balances added up | yes | yes | PASS |
+| Save as PDF: a PDF file of the same records | yes | yes | PASS |
+| Export to Excel: a workbook with the title, the filters, the columns and a row for each loan, the total last | yes | yes | PASS |
+| ...the amounts as numbers (the principal balances add up to 27,000.00) | yes | yes | PASS |
+| Water Bills printed by bill code: the 2 bills of MEMBERSHIP FEE of the Consolidated Import, each with its bill code and name | yes | yes | PASS |
+| ...exported to Excel too | yes | yes | PASS |
+| Imported Savings: the print preview of the 9 records | yes | yes | PASS |
+| Imported Time Deposits: the print preview of the 1 records | yes | yes | PASS |
+| a user without the Print/Export right signs in | yes | yes | PASS |
+| ...sees the loans and their schedule and ledger, but no Print or Export to Excel, and cannot export by the address | yes | yes | PASS |
+| Fixed Asset Register: Import Fixed Assets before New asset | yes | yes | PASS |
+| Import Fixed Assets: a CSV file or an Excel workbook, the Excel and CSV templates, how the general ledger records them | yes | yes | PASS |
+| ...the Excel template: a workbook | yes | yes | PASS |
+| ...the CSV template | yes | yes | PASS |
+| the file read for review: four assets, two in red with their reasons, nothing saved | yes | yes | PASS |
+| ...each asset's other details as a form under its row (Details); the life and method of the category, the date chosen for the file | yes | yes | PASS |
+| ...the bad row removed; checked as the cells change: the category still in red | yes | yes | PASS |
+| ...the category chosen: every row ready | yes | yes | PASS |
+| Upload: the three assets on the Fixed Asset Register, as reviewed, each with its opening balance | yes | yes | PASS |
+| ...the same upload sent again (Back, refresh) uploads nothing | yes | yes | PASS |
+| ...a user without the Create right of the Fixed Asset Register cannot import | yes | yes | PASS |
 
 ## Ledger integrity at the end
 

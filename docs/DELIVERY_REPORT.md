@@ -733,3 +733,24 @@ opening and naming the section); keys, files, addresses and rights unchanged. On
 `2027_06_06_water_bill_collection_teller.sql` (the pages table, MySQL 5.5), registered in `app/Schema.php`,
 `tools/install.php` and the bundled databases. The User's Manual has the filters and the Teller section (two pictures),
 the water billing manual 3.0 the new place of the collection pages. See `UPGRADE_v68.txt`.
+
+## 45. Version 69: Financial > Reporting; Imported Records printed, exported and a loan's schedule and ledger; Import Fixed Assets (workbook v30)
+
+Asked (ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v30.xlsx; mapped in `docs/ADDITIONAL_MODULE_V30_CHECKLIST.md`): Report
+Center, Memorized Reports and Saved Report Layouts moved from the Home menu to the Financial menu; View Amortization and
+View Ledger on an imported loan; Print (a print preview with an option to save a PDF) and Export to Excel of the imported
+records as the user filtered them, for savings, loans, water bills and time deposits; Import Fixed Assets on the Fixed
+Asset Register, the assets viewed in a form for editing or deletion before they are uploaded.
+
+Built: the three report pages are Financial > Reporting, the first section of the Financial menu (`app/registry.php`;
+keys, files, addresses and rights unchanged). On Imported Records, Print and Export to Excel at the right of the tabs take
+every record the tab and filters find (`ImportedRecords::sheet`, `allRows`, `total`, `showing`): a print preview with
+Print, Save as PDF (`ReportPdf`) and Back, or an Excel workbook (`Xlsx`); they take the Print/Export right. An imported
+loan's amortization schedule and loan ledger open in a window from its row and from the footer of the window that
+corrects it (`a=loan_view`, the Loan Accounts Center's forms; back to the correction as it was left). Import Fixed
+Assets reads a CSV file or an Excel workbook into the review form (`CsvReview`) and checks each asset as New asset would
+(`app/AssetImport.php`): corrected, its details under Details, removed; uploaded every asset or none, with an opening
+balance per asset or no entry, Run Depreciation going on after the depreciation of the former register. One migration,
+`2027_06_13_report_tools_financial.sql` (the pages table, MySQL 5.5), registered in `app/Schema.php`,
+`tools/install.php` and the bundled databases. The User's Manual has the Reporting section, the import of fixed assets,
+and the printing, export and loan views of Imported Records (five pictures new or taken again). See `UPGRADE_v69.txt`.

@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class Schema
 {
-    private const FLAG = 'schema_ok_2027_06_06';
+    private const FLAG = 'schema_ok_2027_06_13';
 
     /**
      * file => one cheap probe.
@@ -235,6 +235,11 @@ final class Schema
             "SELECT COUNT(*) FROM pages p LEFT JOIN modules m ON m.id = p.module_id
               WHERE p.page_key IN ('water.collection_management', 'water.water_bills_collection', 'water.payment_history', 'water.disconnection_management')
                 AND (m.code IS NULL OR m.code <> 'teller' OR p.menu_group IS NULL OR p.menu_group <> 'Water Bill Collection')", 0],
+        // Financial > Reporting (version 69): Report Center, Memorized Reports and Saved Report Layouts still outside it
+        'database/migrations/2027_06_13_report_tools_financial.sql' => [
+            "SELECT COUNT(*) FROM pages p LEFT JOIN modules m ON m.id = p.module_id
+              WHERE p.page_key IN ('home.reports', 'home.memorized', 'home.report_layouts')
+                AND (m.code IS NULL OR m.code <> 'coa' OR p.menu_group IS NULL OR p.menu_group <> 'Reporting')", 0],
     ];
 
     private static ?array $pending = null;

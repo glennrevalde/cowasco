@@ -49,14 +49,16 @@ $registryOut = [
     'pages' => [
         // ---------------- Home
         'home.dashboard'   => ['home', 'Home Dashboard', 'center', 'Home', 'home/dashboard.php', [], 1],
-        'home.reports'     => ['home', 'Report Center', 'center', 'Home', 'reports/center.php', [], 1],
-        'home.memorized'   => ['home', 'Memorized Reports', 'list', 'Home', 'reports/memorized.php', [], 1],
-        'home.report_layouts' => ['home', 'Saved Report Layouts', 'list', 'Home', 'reports/layouts.php', [], 1],
         'home.search'      => ['home', 'Search', 'center', 'Home', 'home/search.php', [], 0],
         'home.find'        => ['home', 'Find', 'center', 'Home', 'home/find.php', [], 1],
         'rpt.find'         => ['home', 'Find Results', 'report', 'Reports', 'reports/run.php', ['report' => 'find'], 0],
 
         // ---------------- Chart of Accounts
+        // the pages that open and keep the reports, first on the Financial menu under Reporting (version 69: moved from
+        // Home; the keys stay home.*, so the links, the rights and the memorized reports are unchanged)
+        'home.reports'     => ['coa', 'Report Center', 'center', 'Reporting', 'reports/center.php', [], 1],
+        'home.memorized'   => ['coa', 'Memorized Reports', 'list', 'Reporting', 'reports/memorized.php', [], 1],
+        'home.report_layouts' => ['coa', 'Saved Report Layouts', 'list', 'Reporting', 'reports/layouts.php', [], 1],
         'coa.accounts'         => ['coa', 'Chart of Accounts', 'list', 'Lists', 'coa/accounts.php', [], 1],
         // the account types: the built-in ones and the user's own, each a classification of the statements (app/AccountTypes.php)
         'coa.account_types'    => ['coa', 'Account Types', 'list', 'Lists', 'coa/account_types.php', [], 1],

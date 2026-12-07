@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 /**
- * Report Center (Home > Report Center): every report the user may open, one card per module, and the
- * memorized reports (their own and the ones shared with them).
+ * Report Center (Financial > Reporting > Report Center; on the Home menu before version 69): every report the user may
+ * open, one card per module, and the memorized reports (their own and the ones shared with them).
  *
  * A module's card can carry a name of its own (registry 'report_center_names'): the reports of the Financial menu
  * are listed under "Financial Reports". A search box narrows the list as you type. (G-SMaRT Accounting v29; here

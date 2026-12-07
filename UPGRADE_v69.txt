@@ -1,0 +1,76 @@
+G-SMaRT Integrated Cooperative System - version 69 (2026-12-06)
+=================================================================
+
+The requests of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v30.xlsx:
+  - "Report Center", "Memorized Reports" and "Saved Report Layouts" moved from the Home menu to the Financial
+    menu;
+  - "View Amortization" and "View Ledger" on an imported loan (Imported Records);
+  - "Print" and "Export to Excel" of the imported records as the user filtered them, for Savings, Loans, Water
+    Bills and Time Deposits, the print preview with the option to save it to PDF;
+  - "Import Fixed Assets" on the Fixed Asset Register, the assets viewed in a form for editing or deletion before
+    they are uploaded.
+
+This package holds only the files changed or added since version 68. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 68 must be in place first.
+
+What to run on the database
+---------------------------
+database/migrations/2027_06_13_report_tools_financial.sql (back up the database first)
+    phpMyAdmin: click the database > Import > choose the file > Go
+    Navicat:    right-click the database > Execute SQL File
+It moves Report Center, Memorized Reports and Saved Report Layouts to the Financial module, group
+Reporting, before Chart of Accounts, so Page Access Configuration and User Role Configuration list them
+under Financial. The rights of every role and user stay as they are; the memorized reports and the saved
+layouts are not touched. It can be run again safely. Until it is run, the program asks for it. Then press
+Ctrl+F5 once in the browser.
+The bundled databases (database/accounting_system.sql and database/accounting_system_clean.sql, from
+which a new company is made) already have it.
+Import Fixed Assets and the printing and export of Imported Records need no change to the database.
+
+What changed
+------------
+Financial > Reporting
+- Report Center, Memorized Reports and Saved Report Layouts are the first section of the Financial menu,
+  Reporting, above Lists. The Home menu keeps the Home Dashboard and Find. The pages, their addresses and
+  their rights are unchanged; the Report Center button stays on the Home Dashboard.
+
+Members & Others > Imported Records
+- Print and Export to Excel at the right of the tabs of each list (Savings, Loans, Time Deposits, Water
+  Bills). They take every record the list finds with its tab and filters (the import, the product or bill
+  code, the words found, on file or deleted), all the pages of the list, not only the one shown.
+- Print opens a print preview: the cooperative's heading, the title (Imported Loans ...), the filters, a
+  line for each record and the total line, on landscape paper, with Print, Save as PDF (a PDF file of the
+  same records) and Back to Imported Records.
+- Export to Excel gives an Excel workbook of the same records (the amounts as numbers, the numbers that are
+  names as text), with the file of the import as one more column.
+- Printing and exporting take the Print/Export right on Imported Records (Page Access Configuration).
+- An imported loan has View Amortization and View Ledger under its product, and the window that corrects it
+  has them at the left of its footer. They open the loan's amortization schedule or its loan ledger
+  (Passbook View or View All) in a window, with Print. Opened from the correction, closing that window
+  brings the correction back as it was left.
+
+Fixed Assets > Fixed Asset Register > Import Fixed Assets
+- A button before New asset. A CSV file or an Excel workbook (.xlsx, .xls), one asset per row: the
+  description, the category, the date acquired and the cost, and if you have them the asset no., the
+  location, the salvage value, the useful life, the method, the depreciation recorded before (and the month
+  it runs through), the serial no., the vendor, the class, the units of production and notes. The Excel and
+  CSV templates list the columns, the categories, the methods and the locations.
+- Every asset is shown for review in a form before anything is saved: a row with a problem is in red with
+  its reason and the cells it names, any cell can be corrected (checked again as you type), Details opens
+  the other details of an asset, any row can be removed. Under each row: the net book value and what Run
+  Depreciation charges next. Upload saves every asset, or none.
+- The general ledger, as chosen for the file: an opening balance for each asset (the cost to the asset
+  account of the category, the accumulated depreciation to its accumulated depreciation account, the net
+  book value to Opening Balance Equity, dated the day acquired, as New asset makes it), or no entry when the
+  opening trial balance already carries the assets. Run Depreciation goes on from the month after the
+  depreciation of the former register. The upload is in the import log and each asset in the audit trail.
+- Importing takes the Create right on the Fixed Asset Register.
+
+Help
+- The User's Manual: Financial > Reporting (with a picture of the menu), Importing fixed assets (with a
+  picture of the review), Imported Records: Print, Save as PDF and Export to Excel, and View Amortization
+  and View Ledger (two new pictures, the list's picture taken again); the places of the report pages in the
+  chapters and the appendix of roles.

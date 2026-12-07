@@ -55,6 +55,76 @@ function fa_sync_purchase(array $asset, string $newDate, float $newCost): void
         ? ['due_date' => Txn::dueDate($newDate, $txn['terms_id'] ? (int)$txn['terms_id'] : null)] : []), $clean, $txnId, ['reason' => 'Asset ' . $asset['asset_no'] . ' acquisition corrected']);
 }
 
+// ------------------------------------------------------------------ Import Fixed Assets (version 69): a CSV file or an Excel workbook,
+// one row per asset; every row is shown for review (its details as a form under it), corrected or removed, then uploaded:
+// every asset, or none (app/AssetImport.php)
+if ($a === 'import') {
+    Access::require($pageKey, 'create');
+    $lastMonth = date('Y-m-t', strtotime(date('Y-m-01') . ' -1 day'));
+    $opt = fn() => ['entry' => isset(AssetImport::ENTRY[(string)p('entry')]) ? (string)p('entry') : 'opening', 'through' => (string)(p('through') ?? '')];
+    $o = is_post() ? $opt() : ['entry' => 'opening', 'through' => $lastMonth];
+    $cfg = [
+        'cols' => AssetImport::cols(), 'aliases' => AssetImport::aliases(), 'noun' => ['asset', 'assets'], 'excel' => true,
+        'template_name' => 'fixed_assets_template.csv', 'samples' => AssetImport::samples(), 'opt' => $opt,
+        'xlsx_template' => fn() => AssetImport::templateWorkbook(),
+        'check' => fn(array $rows, array $o) => AssetImport::check($rows, $o),
+        'post' => function (array $rows, array $o, string $file) use ($pageKey) {
+            $r = AssetImport::post($rows, $o, $file, $pageKey);
+            return $r['count'] . ' fixed asset' . ($r['count'] === 1 ? '' : 's') . ' added to the register: ' . implode(', ', array_slice($r['nos'], 0, 10)) . (count($r['nos']) > 10 ? ' ...' : '')
+                . '. Cost ' . Dec::money($r['cost']) . ', accumulated depreciation ' . Dec::money($r['accumulated'])
+                . ($r['entries'] ? ', ' . $r['entries'] . ' opening balance' . ($r['entries'] === 1 ? '' : 's') . ' posted' : ', no entry (already in the general ledger)')
+                . ($r['locations'] ? '; added to Asset Locations: ' . implode(', ', $r['locations']) : '') . '.';
+        },
+        'can_post' => true, 'post_label' => 'Upload', 'done' => url($pageKey, ['status' => 'all']),
+        'confirm' => 'Upload the fixed assets? Each one is added to the Fixed Asset Register as it is reviewed here.',
+        'more_btn' => ['icon' => 'ui-checks-grid', 'text' => 'Details', 'title' => 'The other details of the asset (serial no., vendor, the units of production, notes): correct any of them here'],
+        'fields' => select_field('entry', 'Record in the general ledger', AssetImport::ENTRY, $o['entry'], ['class' => 'col-12', 'extra' => 'data-no-combo'])
+            . input_field('through', 'Accumulated depreciation runs through', $o['through'], ['class' => 'col-sm-6 col-lg-5', 'type' => 'date'])
+            . '<div class="col-12 form-text mt-0">An opening balance debits the asset account of the category with the cost and credits its accumulated depreciation account and Opening Balance Equity, dated the day acquired. '
+            . 'The date fills <strong>Depreciated through</strong> where a row with accumulated depreciation leaves it blank: Run Depreciation goes on from the month after it.</div>',
+        'intro' => 'The fixed assets of a register kept elsewhere, one row per asset, from a CSV file or an Excel workbook: the description, the category, the date acquired and the cost, '
+            . 'and if you have them the asset no., the location, the salvage value, the useful life, the method and the depreciation recorded before this program. '
+            . 'Every asset is shown for review before anything is saved: a row with a problem is in red with its reason, any cell can be corrected, <strong>Details</strong> opens the rest of the asset, and any row can be removed.',
+        'help' => 'A blank life or method takes the category\'s. The category as Asset Categories names it; a location not on Asset Locations is added to it. '
+            . 'The Excel template lists the categories, the methods and the locations. The asset no. is the next of the register when blank.',
+    ];
+    $state = CsvReview::handle($cfg);
+    if ($state['rows']) {
+        // the totals of the rows in the review (every row is uploaded, or none), kept as the cells are typed in or rows removed
+        $tot = ['cost' => '0.00', 'opening_accum_dep' => '0.00'];
+        foreach ($state['rows'] as $r) {
+            foreach ($tot as $k => $v) {
+                $tot[$k] = Dec::add($v, CsvReview::amount((string)($r[$k] ?? '')) ?? '0', 2);
+            }
+        }
+        $cfg['extra'] = '<div class="fai-sum" data-fai-sum aria-live="polite"><div><span>Cost</span><strong data-fai="cost">' . h(Dec::money($tot['cost'])) . '</strong></div>'
+            . '<div><span>Accumulated depreciation</span><strong data-fai="opening_accum_dep">' . h(Dec::money($tot['opening_accum_dep'])) . '</strong></div>'
+            . '<div><span>Net book value</span><strong data-fai="nbv">' . h(Dec::money(Dec::sub($tot['cost'], $tot['opening_accum_dep'], 2))) . '</strong></div>'
+            . '<p>The rows of the review, as they will be uploaded. ' . h($o['entry'] === 'opening' ? 'Each asset gets an opening balance in the general ledger.' : 'No entry is posted: the general ledger already has them.') . '</p></div>'
+            . '<script>(function () {
+  var box = document.querySelector("[data-fai-sum]"), grid = document.querySelector("[data-csvr]");
+  if (!box || !grid) return;
+  var cents = function (v) { var n = Number(String(v || "").replace(/[^0-9.\-]/g, "")); return isFinite(n) ? Math.round(n * 100) : 0; };
+  var fmt = function (c) { return (c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var sum = function () {
+    var t = { cost: 0, opening_accum_dep: 0 };
+    grid.querySelectorAll("[data-csvr-row]").forEach(function (r) {
+      Object.keys(t).forEach(function (k) { var i = r.querySelector("[data-k=\"" + k + "\"]"); if (i) t[k] += cents(i.value); });
+    });
+    box.querySelector("[data-fai=cost]").textContent = fmt(t.cost);
+    box.querySelector("[data-fai=opening_accum_dep]").textContent = fmt(t.opening_accum_dep);
+    box.querySelector("[data-fai=nbv]").textContent = fmt(t.cost - t.opening_accum_dep);
+  };
+  grid.addEventListener("input", sum);
+  new MutationObserver(sum).observe(grid, { childList: true, subtree: true });
+})();</script>';
+    }
+    layout_start('Import Fixed Assets', ['actions' => btn_link(url($pageKey), 'Fixed Asset Register', 'btn-outline-secondary', 'arrow-left'), 'js' => ['js/csv_review.js']]);
+    echo CsvReview::render($cfg, $state);
+    layout_end();
+    exit;
+}
+
 // ------------------------------------------------------------------ meter readings
 if ($a === 'meter' && is_post()) {
     Access::require($pageKey, 'edit');
@@ -394,7 +464,9 @@ if ($locId === -1) {
 $assets = DB::all($sql . ' ORDER BY fa.asset_no', $params);
 $showClass = Classes::ready() && Classes::inUse();
 $tot = ['cost' => 0.0, 'acc' => 0.0];
-layout_start('Fixed Asset Register', ['actions' => page_link($pageKey, ['a' => 'new'], 'New asset', 'btn-primary', 'plus-lg', 'create')
+// version 69: Import Fixed Assets, before New asset
+layout_start('Fixed Asset Register', ['actions' => page_link($pageKey, ['a' => 'import'], 'Import Fixed Assets', 'btn-outline-primary', 'box-arrow-in-down', 'create')
+    . ' ' . page_link($pageKey, ['a' => 'new'], 'New asset', 'btn-primary', 'plus-lg', 'create')
     . ' ' . page_link('fa.depreciation', [], 'Run depreciation', 'btn-outline-primary', 'calculator')]);
 ?>
 <form method="get" class="row g-2 mb-2 filters"><input type="hidden" name="p" value="<?= h($pageKey) ?>">

@@ -2575,6 +2575,153 @@ $wbcId68 = (int)$q("SELECT id FROM pages WHERE page_key = 'water.water_bills_col
 $admin->get('index.php?p=admin.page_access&mode=role&role_id=' . $casRole68);
 Checks::true('Page Access Configuration lists Collections (Cashier) under Teller', $admin->status === 200 && str_contains($admin->body, 'name="access[' . $wbcId68 . ']" data-module="teller"'));
 
+// ======================================================================================== v69 (workbook v30)
+Checks::section('v69 Financial > Reporting; Imported Records: View Amortization, View Ledger, Print (Save as PDF), Export to Excel; Import Fixed Assets');
+// Report Center, Memorized Reports and Saved Report Layouts: the first section of the Financial menu
+$admin->get('index.php?p=home.reports');
+$fm69 = $menuOf68($admin->body, 'coa');
+$hm69 = $menuOf68($admin->body, 'home');
+Checks::true('the menu: Financial > Reporting (Report Center, Memorized Reports, Saved Report Layouts) before Lists, open on the Report Center',
+    $admin->status === 200 && (bool)preg_match('/<div class="menu-group">Reporting<\/div>\s*<a class="menu-link active" href="[^"]*p=home\.reports">Report Center<\/a>\s*<a class="menu-link[^"]*" href="[^"]*p=home\.memorized">Memorized Reports<\/a>\s*<a class="menu-link[^"]*" href="[^"]*p=home\.report_layouts">Saved Report Layouts<\/a>\s*<div class="menu-group">Lists<\/div>/', $fm69)
+    && str_contains($admin->body, 'id="m-coa" class="accordion-collapse collapse show"'), substr($fm69, 0, 400));
+Checks::true('...the Home menu without them (Home Dashboard, Find)', $hm69 !== '' && !str_contains($hm69, 'p=home.reports') && !str_contains($hm69, 'p=home.memorized') && !str_contains($hm69, 'p=home.report_layouts')
+    && str_contains($hm69, 'p=home.dashboard') && str_contains($hm69, 'p=home.find'));
+$admin->get('index.php?p=home.memorized');
+Checks::true('Memorized Reports and Saved Report Layouts open as before', $admin->status === 200 && str_contains($admin->body, '<h1>Memorized Reports</h1>') && !$bad64($admin->body)
+    && $admin->get('index.php?p=home.report_layouts')->status === 200 && str_contains($admin->body, '<h1>Saved Report Layouts</h1>'));
+$admin->get('water/views/bill_codes.php');
+Checks::true('...and the water pages\' menu shows Financial > Reporting too', $admin->status === 200 && (bool)preg_match('/<div class="wsh-group">Reporting<\/div>\s*<a[^>]*p=home\.reports[^>]*>Report Center<\/a>/', $admin->body));
+$rcId69 = (int)$q("SELECT id FROM pages WHERE page_key = 'home.reports'");
+$admin->get('index.php?p=admin.page_access&mode=role&role_id=' . $casRole68);
+Checks::true('Page Access Configuration lists the Report Center under Financial', $admin->status === 200 && str_contains($admin->body, 'name="access[' . $rcId69 . ']" data-module="coa"'));
+
+// Imported Records > Loans: View Amortization and View Ledger, from the row and from the window that corrects the loan
+$admin->get($ir . '&kind=loans&src=ci');
+$l69 = (int)$q("SELECT id FROM loan_accounts WHERE loan_no = 'E68-LN-1'");
+Checks::true('Imported Records > Loans: each loan with View Amortization and View Ledger', $admin->status === 200 && str_contains($admin->body, 'data-imr-view="amort" data-id="' . $l69 . '"')
+    && str_contains($admin->body, 'data-imr-view="ledger" data-id="' . $l69 . '"') && str_contains($admin->body, 'id="imrView"') && !$bad64($admin->body));
+Checks::true('...and the window that corrects a loan has them in its footer', str_contains($admin->body, 'data-imr-goview="amort"') && str_contains($admin->body, 'data-imr-goview="ledger"')
+    && (bool)preg_match('/data-imr-goview="amort"><i class="bi bi-calendar3" aria-hidden="true"><\/i> View Amortization<\/button>/', $admin->body));
+$admin->get($ir . '&a=loan_view&what=amort&id=' . $l69, ['X-Requested-With: fetch']);
+$sch69 = Loans::scheduleRows($l69);
+Checks::true('View Amortization: the amortization schedule of loan E68-LN-1, its ' . count($sch69) . ' amortizations', $admin->status === 200 && str_contains($admin->body, '>E68-LN-1<')
+    && substr_count($admin->body, '<tr class="') === count($sch69) && str_contains($admin->body, Dec::money($sch69[0]['principal'])) && !str_contains($admin->body, '<html'));
+$admin->get($ir . '&a=loan_view&what=ledger&id=' . $l69, ['X-Requested-With: fetch']);
+$pb69 = $admin->body;
+$admin->get($ir . '&a=loan_view&what=ledger&view=all&id=' . $l69, ['X-Requested-With: fetch']);
+Checks::true('View Ledger: the loan ledger, Passbook View and View All', str_contains($pb69, 'la-ledger') && str_contains($pb69, 'Passbook View:') && str_contains($admin->body, 'View All:') && str_contains($admin->body, '>E68-LN-1<'));
+$admin->get($ir . '&a=loan_view&what=amort&id=' . $l69 . '&print=1');
+Checks::true('...printed on a page of its own', $admin->status === 200 && str_contains($admin->body, 'la-print-title">Amortization Schedule<') && str_contains($admin->body, 'window.print()'));
+$notImp69 = (int)$q("SELECT id FROM loan_accounts WHERE release_mode <> 'opening' ORDER BY id LIMIT 1");
+$admin->get($ir . '&a=loan_view&what=amort&id=' . ($notImp69 ?: 999999999), ['X-Requested-With: fetch']);
+Checks::true('...only an imported loan', str_contains($admin->body, 'That imported loan is not on file.'));
+
+// Print (with Save as PDF) and Export to Excel: every record the filters find
+$s69 = ImportedRecords::sheet('loans', ['src' => 'ci']);
+$admin->get($ir . '&kind=loans&src=ci');
+Checks::true('Print and Export to Excel beside the tabs, with the filters of the list', str_contains($admin->body, 'class="imr-tools"')
+    && str_contains($admin->body, 'kind=loans&amp;src=ci&amp;a=print"') && str_contains($admin->body, 'kind=loans&amp;src=ci&amp;a=xlsx"')
+    && (bool)preg_match('/<i class="bi bi-printer" aria-hidden="true"><\/i> Print<\/a>\s*<a[^>]*><i class="bi bi-file-earmark-excel" aria-hidden="true"><\/i> Export to Excel<\/a>/', $admin->body));
+$admin->get($ir . '&kind=loans&src=ci&a=print');
+Checks::true('Print: a print preview of the ' . $s69['count'] . ' loans of the Consolidated Import (every page), with Save as PDF and Print', $admin->status === 200 && str_contains($admin->body, '<strong>Print preview</strong>')
+    && substr_count(substr($admin->body, (int)strpos($admin->body, '<tbody>'), (int)strpos($admin->body, '</tbody>') - (int)strpos($admin->body, '<tbody>')), '<tr>') === $s69['count']
+    && str_contains($admin->body, 'kind=loans&amp;src=ci&amp;a=pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Save as PDF</a>') && str_contains($admin->body, 'onclick="window.print()"')
+    && str_contains($admin->body, 'Showing: Import: Consolidated Import; Show: On file') && str_contains($admin->body, 'IMPORTED LOANS') && str_contains($admin->body, '>E68-LN-1<') && !$bad64($admin->body),
+    substr(strip_tags($admin->body), 0, 300));
+Checks::true('...the total line: how many, the balances added up', str_contains($admin->body, '>Total, ' . number_format($s69['count']) . ' loan' . ($s69['count'] === 1 ? '' : 's') . '<')
+    && str_contains($admin->body, '>' . Dec::money($s69['totals']['principal']) . '<'));
+$admin->get($ir . '&kind=loans&src=ci&a=pdf');
+Checks::true('Save as PDF: a PDF file of the same records', $admin->status === 200 && str_starts_with($admin->body, '%PDF-') && str_contains($admin->body, '%%EOF'));
+$admin->get($ir . '&kind=loans&src=ci&a=xlsx');
+$x69 = sys_get_temp_dir() . '/e2e_imr69.xlsx';
+file_put_contents($x69, $admin->body);
+$xr69 = str_starts_with($admin->body, 'PK') ? XlsxReader::numbered($x69) : [];
+@unlink($x69);
+$xh69 = $xr69[5] ?? [];
+Checks::true('Export to Excel: a workbook with the title, the filters, the columns and a row for each loan, the total last', ($xr69[1][0] ?? '') === 'Imported Loans'
+    && ($xr69[3][0] ?? '') === 'Import: Consolidated Import; Show: On file' && $xh69 === array_column($s69['cols'], 'label')
+    && count($xr69) === 4 + $s69['count'] + 1 && str_starts_with((string)(end($xr69)[0] ?? ''), 'Total, '), json_encode(array_slice($xr69, 0, 6)));
+$pc69 = array_search('Principal balance', $xh69, true);
+Checks::true('...the amounts as numbers (the principal balances add up to ' . Dec::money($s69['totals']['principal']) . ')', $pc69 !== false
+    && Dec::cmp(Dec::sum(array_map(fn($r) => (string)($r[$pc69] ?? '0'), array_slice($xr69, 4, $s69['count']))), $s69['totals']['principal']) === 0);
+$wF69 = ImportedRecords::filters('water', ['src' => 'ci', 'product' => (string)$feeId68]);
+$ws69 = ImportedRecords::sheet('water', $wF69);
+$admin->get($ir . '&kind=water&src=ci&product=' . $feeId68 . '&a=print');
+Checks::true('Water Bills printed by bill code: the ' . $ws69['count'] . ' bills of ' . $ciFee . ' of the Consolidated Import, each with its bill code and name', $admin->status === 200 && $ws69['count'] >= 2
+    && str_contains($admin->body, 'Bill code: ' . h(ImportedRecords::productText('water', (string)$feeId68))) && substr_count($admin->body, '<td>' . h($ciFee) . '</td>') === $ws69['count']);
+$admin->get($ir . '&kind=water&src=ci&product=' . $feeId68 . '&a=xlsx');
+Checks::true('...exported to Excel too', $admin->status === 200 && str_starts_with($admin->body, 'PK'));
+foreach (['savings' => 'Imported Savings', 'td' => 'Imported Time Deposits'] as $k69 => $t69) {
+    $admin->get($ir . '&kind=' . $k69 . '&a=print');
+    Checks::true($t69 . ': the print preview of the ' . ImportedRecords::total($k69, ImportedRecords::filters($k69, [])) . ' records', $admin->status === 200 && str_contains($admin->body, '<strong>Print preview</strong>')
+        && str_contains($admin->body, h(mb_strtoupper($t69))) && !$bad64($admin->body));
+}
+// a user who may look at the imported records but not print them
+$vr69 = (int)($q("SELECT id FROM roles WHERE name = 'E2E69 Records Viewer'") ?: DB::insert('roles', ['name' => 'E2E69 Records Viewer', 'description' => 'Looks at the imported records']));
+DB::run('INSERT IGNORE INTO role_page_access (role_id, page_id, allowed, can_create, can_edit, can_delete, can_print, can_approve) SELECT :r, id, 1, 0, 0, 0, 0, 0 FROM pages WHERE page_key = :k',
+    ['r' => $vr69, 'k' => 'coop.imported_records']);
+$vu69 = (int)($q("SELECT id FROM users WHERE username = 'e2e69viewer'") ?: DB::insert('users', ['username' => 'e2e69viewer', 'full_name' => 'E2E Records Viewer', 'email' => 'e2e69@example.test',
+    'password_hash' => Auth::hash($PASS2), 'status' => 'active', 'must_change_password' => 0, 'password_changed_at' => date('Y-m-d H:i:s')]));
+DB::run('INSERT IGNORE INTO user_roles (user_id, role_id) VALUES (:u, :r)', ['u' => $vu69, 'r' => $vr69]);
+$vw69 = new Browser($base, 'viewer69');
+Checks::true('a user without the Print/Export right signs in', $vw69->login('e2e69viewer', $PASS2));
+$vw69->get($ir . '&kind=loans');
+$vwList69 = $vw69->status === 200 && !str_contains($vw69->body, 'class="imr-tools"') && str_contains($vw69->body, 'data-imr-view="amort"');
+$vw69->get($ir . '&kind=loans&a=xlsx');
+Checks::true('...sees the loans and their schedule and ledger, but no Print or Export to Excel, and cannot export by the address', $vwList69 && !str_starts_with($vw69->body, 'PK') && ($vw69->status === 403 || str_contains($vw69->body, 'denied')));
+
+// Fixed Asset Register > Import Fixed Assets: read for review, corrected, a row removed, uploaded
+$fa69 = 'index.php?p=fa.register';
+$admin->get($fa69);
+Checks::true('Fixed Asset Register: Import Fixed Assets before New asset', $admin->status === 200
+    && (bool)preg_match('/a=import"><i class="bi bi-box-arrow-in-down"><\/i> Import Fixed Assets<\/a>\s*<a class="btn btn-sm btn-primary" href="[^"]*a=new"><i class="bi bi-plus-lg"><\/i> New asset<\/a>/', $admin->body) && !$bad64($admin->body));
+$admin->get($fa69 . '&a=import');
+Checks::true('Import Fixed Assets: a CSV file or an Excel workbook, the Excel and CSV templates, how the general ledger records them', $admin->status === 200 && str_contains($admin->body, 'CSV file or Excel workbook (.csv, .xlsx, .xls)')
+    && str_contains($admin->body, 'Download the Excel template') && str_contains($admin->body, 'name="entry"') && str_contains($admin->body, 'Post an opening balance for each asset (against Opening Balance Equity)')
+    && str_contains($admin->body, 'name="through"') && !$bad64($admin->body));
+$admin->get($fa69 . '&a=import&t=template&f=xlsx');
+Checks::true('...the Excel template: a workbook', $admin->status === 200 && str_starts_with($admin->body, 'PK'));
+$admin->get($fa69 . '&a=import&t=template');
+Checks::true('...the CSV template', str_starts_with(preg_replace('/^\xEF\xBB\xBF/', '', $admin->body), 'asset_no,description,category,location,acquisition_date,cost,salvage_value,useful_life_years,method,opening_accum_dep,opening_through,'));
+$faCsv69 = sys_get_temp_dir() . '/e2e_fa69.csv';
+file_put_contents($faCsv69, "Asset No,Description,Category,Location,Date Acquired,Cost,Salvage Value,Useful Life,Depreciation Method,Accumulated Depreciation,Depreciated Through\n"
+    . ",E2E69 Pump house,Buildings,E2E69 Pump Station,2019-06-01,\"2,400,000.00\",0,25,Straight line,\"672,000.00\",2025-12-31\n"
+    . ",E2E69 Pickup,Transportation Equipment,,2023-03-15,\"1,150,000.00\",\"115,000.00\",,,\"500,000.00\",\n"
+    . ",E2E69 Laptops,Computer Gear,,2025-07-01,\"150,000.00\",0,3,SYD,,\n"
+    . ",E2E69 Bad row,Buildings,,not a date,0,,5,,,\n");
+$faBefore69 = (int)$q('SELECT COUNT(*) FROM fixed_assets');
+$admin->postMultipart($fa69 . '&a=import', ['_csrf' => $admin->csrf(), 'step' => 'read', 'entry' => 'opening', 'through' => '2026-11-30'], ['file' => [$faCsv69, 'register.csv', 'text/csv']]);
+@unlink($faCsv69);
+Checks::true('the file read for review: four assets, two in red with their reasons, nothing saved', $admin->status === 200 && substr_count($admin->body, '<tbody class="csvr-rec') === 4
+    && substr_count($admin->body, 'csvr-rec is-bad') === 2 && str_contains($admin->body, '&quot;Computer Gear&quot; is not an asset category') && str_contains($admin->body, 'is not a date')
+    && (int)$q('SELECT COUNT(*) FROM fixed_assets') === $faBefore69 && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+Checks::true('...each asset\'s other details as a form under its row (Details); the life and method of the category, the date chosen for the file', str_contains($admin->body, '<span>Details</span>')
+    && str_contains($admin->body, 'Life: 5 years, the category&#039;s.') && str_contains($admin->body, 'Depreciated through 11/30/2026, the date chosen for the file.')
+    && str_contains($admin->body, 'Net book value <strong>1,728,000.00</strong>') && str_contains($admin->body, 'data-fai-sum'));
+preg_match('/name="_once" value="([0-9a-f]+)"/', $admin->body, $once69);
+$fr69 = [
+    ['_line' => 2, 'description' => 'E2E69 Pump house', 'category' => 'Buildings', 'location' => 'E2E69 Pump Station', 'acquisition_date' => '2019-06-01', 'cost' => '2,400,000.00', 'salvage_value' => '0',
+        'useful_life_years' => '25', 'method' => 'Straight-line', 'opening_accum_dep' => '672,000.00', 'opening_through' => '2025-12-31'],
+    ['_line' => 3, 'description' => 'E2E69 Pickup', 'category' => 'Transportation Equipment', 'acquisition_date' => '2023-03-15', 'cost' => '1,150,000.00', 'salvage_value' => '115,000.00',
+        'useful_life_years' => '', 'method' => '', 'opening_accum_dep' => '500,000.00', 'opening_through' => ''],
+    ['_line' => 4, 'description' => 'E2E69 Laptops', 'category' => 'Computer Gear', 'acquisition_date' => '2025-07-01', 'cost' => '150,000.00', 'salvage_value' => '0', 'useful_life_years' => '3', 'method' => 'SYD'],
+];
+$admin->post($fa69 . '&a=import', ['_csrf' => $admin->csrf(), 'step' => 'check', 'entry' => 'opening', 'through' => '2026-11-30', 'rows_json' => json_encode($fr69)], ['X-CSVR-CHECK: 1']);
+Checks::true('...the bad row removed; checked as the cells change: the category still in red', count($admin->json['rows'] ?? []) === 3 && ($admin->json['rows'][2]['bad'] ?? null) === true
+    && in_array('category', $admin->json['rows'][2]['named'] ?? [], true) && ($admin->json['rows'][0]['bad'] ?? null) === false);
+$fr69[2]['category'] = 'Computer and POS Equipment';
+$admin->post($fa69 . '&a=import', ['_csrf' => $admin->csrf(), 'step' => 'check', 'entry' => 'opening', 'through' => '2026-11-30', 'rows_json' => json_encode($fr69)], ['X-CSVR-CHECK: 1']);
+Checks::true('...the category chosen: every row ready', count($admin->json['rows'] ?? []) === 3 && !array_filter($admin->json['rows'] ?? [], fn($r) => $r['bad']));
+$admin->post($fa69 . '&a=import', ['_csrf' => $admin->csrf(), '_once' => $once69[1] ?? '', 'step' => 'post', 'entry' => 'opening', 'through' => '2026-11-30', 'file_name' => 'register.csv', 'rows_json' => json_encode($fr69)]);
+$up69 = DB::all("SELECT fa.*, t.txn_type FROM fixed_assets fa LEFT JOIN transactions t ON t.id = fa.acquisition_txn_id WHERE fa.description LIKE 'E2E69 %' ORDER BY fa.id");
+Checks::true('Upload: the three assets on the Fixed Asset Register, as reviewed, each with its opening balance', str_contains($admin->body, '3 fixed assets added to the register:') && count($up69) === 3
+    && $up69[1]['opening_through'] === '2026-11-30' && $up69[1]['method'] === 'declining_balance' && $up69[2]['method'] === 'syd' && array_unique(array_column($up69, 'txn_type')) === ['opening_balance']
+    && str_contains($admin->url, 'fa.register') && str_contains($admin->body, 'E2E69 Pump house'), substr(strip_tags($admin->body), 0, 300));
+$admin->post($fa69 . '&a=import', ['_csrf' => $admin->csrf(), '_once' => $once69[1] ?? '', 'step' => 'post', 'entry' => 'opening', 'through' => '2026-11-30', 'file_name' => 'register.csv', 'rows_json' => json_encode($fr69)]);
+Checks::true('...the same upload sent again (Back, refresh) uploads nothing', (int)$q("SELECT COUNT(*) FROM fixed_assets WHERE description LIKE 'E2E69 %'") === 3);
+$cas->get($fa69 . '&a=import');
+Checks::true('...a user without the Create right of the Fixed Asset Register cannot import', $cas->status === 403 || str_contains($cas->body, 'denied'));
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

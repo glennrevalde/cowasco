@@ -10,12 +10,18 @@ declare(strict_types=1);
  * Version 68: each kind's list by the import that brought it (a tab for each: Consolidated Import, the kind's own import
  * page, Opening Balances Import) and by its product: the savings, loan or time deposit product, or the bill code of a
  * water bill (found by its code or its name).
+ * Version 69: Print and Export to Excel of the records the filters find (each kind: the import, the product, the words
+ * found, on file or deleted), the print preview with Save as PDF; and an imported loan's amortization schedule and
+ * ledger (View Amortization, View Ledger) in a window, from its row or from the window that corrects it. Print and
+ * export take the Print/Export right on the page.
  */
 require_once __DIR__ . '/_coop.php';
+require_once __DIR__ . '/_loan_ledgers.php';
 $pageKey = ImportedRecords::PAGE;
 $ready = ImportedRecords::ready();
 $canEdit = Access::can($pageKey, 'edit');
 $canDelete = Access::can($pageKey, 'delete');
+$canPrint = Access::can($pageKey, 'print');
 $kinds = ImportedRecords::KINDS;
 
 /** The JSON answer of an action; a problem the user can correct comes back as its message */
@@ -84,6 +90,40 @@ $recordOf = function (string $kind, int $id): array {
 
 // ------------------------------------------------------------------ the actions of the window (JSON)
 $a = (string)(p('a') ?: g('a'));
+
+// ------------------------------------------------------------------ View Amortization, View Ledger (version 69): an imported loan's
+// amortization schedule or loan ledger (Passbook View or View All), shown in the window of the page (fetched) or printed
+// on its own page (print=1), as the Loan Accounts Center shows them
+if ($ready && $a === 'loan_view') {
+    $what = g('what') === 'ledger' ? 'ledger' : 'amort';
+    $loan = gint('id') ? Loans::loan((int)gint('id')) : null;
+    $print = g('print') === '1';
+    // only a loan an import brought, of the user's branches
+    if (!$loan || $loan['release_mode'] !== 'opening' || !Coop::branchAllowed($loan['branch_id'] ? (int)$loan['branch_id'] : null)) {
+        if ($print) {
+            flash('warning', 'That imported loan is not on file.');
+            redirect(url($pageKey, ['kind' => 'loans']));
+        }
+        echo '<div class="imr-view-none"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> That imported loan is not on file.</div>';
+        exit;
+    }
+    if ($print) {
+        Access::require($pageKey, 'print');
+        Audit::log('print', 'loan', 'loan_account', (int)$loan['id'], $loan['loan_no'] . ($what === 'ledger' ? ' loan ledger' : ' amortization schedule'), ['page_key' => $pageKey]);
+        layout_start(($what === 'ledger' ? 'Loan Ledger' : 'Amortization Schedule') . ' ' . $loan['loan_no'], ['bare' => true]);
+        echo '<div class="doc coop-doc la-print">';
+    }
+    if ($what === 'ledger') {
+        la_ledger((array)$loan, g('view') === 'all', $print);
+    } else {
+        la_schedule((array)$loan, $print);
+    }
+    if ($print) {
+        echo '</div><script>window.addEventListener("load", function () { window.print(); });</script>';
+        layout_end();
+    }
+    exit;
+}
 if ($ready && in_array($a, ['record', 'preview', 'save', 'delete', 'charge', 'uncharge', 'water_accounts'], true)) {
     $json(function () use ($a, $pageKey, $recordOf, $kinds) {
         // the rights of the page: refused in words the window shows
@@ -176,13 +216,102 @@ $kind = isset($kinds[(string)g('kind')]) ? (string)g('kind') : 'savings';
 // the filters (version 68): the import (src), the product or bill code, the words to find, on file or deleted
 $f = ImportedRecords::filters($kind, ['q' => g('q'), 'status' => g('status'), 'src' => g('src'), 'product' => g('product')]);
 ['q' => $q, 'status' => $status, 'src' => $src, 'product' => $product] = $f;
+// the address of the list with some of its filters changed ($over wins; null leaves one out)
+$params = fn(array $over = []) => array_filter(array_merge(['kind' => $kind, 'src' => $src, 'product' => $product, 'q' => $q, 'status' => $status === 'deleted' ? 'deleted' : null], $over), fn($v) => $v !== null && $v !== '');
+
+// ------------------------------------------------------------------ Print, Save as PDF, Export to Excel (version 69): every record the
+// filters find (all the pages of the list), the print preview offering Save as PDF
+if ($ready && in_array($a, ['print', 'pdf', 'xlsx'], true)) {
+    Access::require($pageKey, 'print');
+    $n = ImportedRecords::total($kind, $f);
+    if ($n > ImportedRecords::EXPORT_MAX) {
+        flash('warning', 'The filters find ' . number_format($n) . ' records; a printout or an export holds at most ' . number_format(ImportedRecords::EXPORT_MAX) . '. Choose an import or a product and try again.');
+        redirect(url($pageKey, $params()));
+    }
+    @ini_set('memory_limit', '1024M');
+    @set_time_limit(600);
+    $sheet = ImportedRecords::sheet($kind, $f);
+    $how = ['print' => 'Print', 'pdf' => 'PDF', 'xlsx' => 'Excel'][$a];
+    Audit::log($a === 'print' ? 'print' : 'export', 'coop', 'imported_records', null, $sheet['title'],
+        ['page_key' => $pageKey, 'reason' => $how . ': ' . $sheet['showing'] . ' (' . number_format($sheet['count']) . ' record' . ($sheet['count'] === 1 ? '' : 's') . ')']);
+    $fileName = 'imported_' . ['savings' => 'savings', 'loans' => 'loans', 'td' => 'time_deposits', 'water' => 'water_bills'][$kind] . '_' . date('Ymd_His');
+    $printed = 'Printed ' . date('m/d/Y h:i A') . ' by ' . (Auth::user()['full_name'] ?? '');
+    if ($a === 'xlsx') {
+        // every column (the file of the import too), the amounts as numbers, the numbers that are names (member, account,
+        // loan no.) as text
+        $cols = $sheet['cols'];
+        $keys = array_keys($cols);
+        $data = [[$sheet['title']], [Coop::coopName()], [$sheet['showing']], [], array_column($cols, 'label')];
+        foreach (array_merge($sheet['rows'], $sheet['totals'] ? [$sheet['totals']] : []) as $r) {
+            $data[] = array_map(fn($k) => $cols[$k]['type'] === 'date' ? ($r[$k] !== '' ? fdate($r[$k]) : '') : ($cols[$k]['type'] === 'money' && $r[$k] !== '' ? (float)$r[$k] : $r[$k]), $keys);
+        }
+        $money = array_keys(array_filter(array_values($cols), fn($c) => $c['type'] === 'money'));
+        $text = array_keys(array_filter($keys, fn($k) => in_array($k, ['member_no', 'account_no', 'loan_no', 'certificate', 'account', 'bill_no', 'code'], true)));
+        $bold = $sheet['totals'] ? [0, 4, count($data) - 1] : [0, 4];
+        (new Xlsx())->sheet(mb_substr($sheet['title'], 0, 31), $data, $bold, $money, $text)->download($fileName);
+    }
+    $printCols = array_filter($sheet['cols'], fn($c) => $c['print']);
+    if ($a === 'pdf') {
+        $s = Settings::all();
+        ReportPdf::send($fileName . '.pdf', [
+            'company' => Coop::coopName(),
+            'company_lines' => array_values(array_filter([trim((string)($s['company_address'] ?? ''))])),
+            'title' => $sheet['title'], 'subtitle' => $sheet['showing'], 'lines' => [], 'basis' => '', 'printed' => $printed,
+        ], array_map(fn($k, $c) => ['key' => $k, 'label' => $c['label'], 'type' => $c['type']], array_keys($printCols), $printCols),
+            $sheet['rows'], $sheet['totals'], ['orientation' => 'landscape', 'paper' => 'letter']);
+    }
+    // the print preview: the records as they print, with Print and Save as PDF
+    layout_start($sheet['title'], ['bare' => true, 'no_title' => true, 'body_class' => 'imr-preview-body']);
+    echo '<style>@page { size: landscape; margin: 10mm; }</style>';
+    $back = url($pageKey, $params());
+    echo '<div class="imr-pbar no-print" role="toolbar" aria-label="Print preview"><div class="imr-pbar-text"><strong>Print preview</strong><span>' . h($sheet['title']) . ', '
+        . number_format($sheet['count']) . ' record' . ($sheet['count'] === 1 ? '' : 's') . '</span></div><div class="imr-pbar-btns">'
+        . '<a class="btn btn-sm btn-outline-secondary" href="' . h($back) . '"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to Imported Records</a>'
+        . '<a class="btn btn-sm btn-outline-primary" href="' . h(url($pageKey, $params(['a' => 'pdf']))) . '"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Save as PDF</a>'
+        . '<button class="btn btn-sm btn-primary" type="button" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i> Print</button></div></div>';
+    echo '<div class="doc coop-doc imr-print">' . coop_print_head(mb_strtoupper($sheet['title']), '', today(), ['Showing' => $sheet['showing']]);
+    echo '<div class="imr-print-scroll"><table class="table table-sm imr-print-table imr-pt-' . h($kind) . '"><thead><tr>';
+    foreach ($printCols as $c) {
+        echo '<th' . ($c['type'] === 'money' ? ' class="num"' : '') . '>' . h($c['label']) . '</th>';
+    }
+    echo '</tr></thead><tbody>';
+    foreach ($sheet['rows'] as $r) {
+        echo '<tr>';
+        foreach ($printCols as $k => $c) {
+            echo '<td' . ($c['type'] === 'money' ? ' class="num"' : ($c['type'] === 'date' ? ' class="text-nowrap"' : '')) . '>'
+                . ($c['type'] === 'money' ? cm($r[$k]) : ($c['type'] === 'date' ? h($r[$k] !== '' ? fdate($r[$k]) : '') : h((string)$r[$k]))) . '</td>';
+        }
+        echo '</tr>';
+    }
+    if (!$sheet['rows']) {
+        echo '<tr><td colspan="' . count($printCols) . '" class="text-center text-muted py-4">No imported ' . h($kinds[$kind][1]) . ' matches these filters.</td></tr>';
+    }
+    echo '</tbody>';
+    if ($sheet['totals']) {
+        // the words of the total line run over the columns before the first amount
+        $lead = 0;
+        foreach ($printCols as $c) {
+            if ($c['type'] === 'money') {
+                break;
+            }
+            $lead++;
+        }
+        echo '<tfoot><tr><th colspan="' . max(1, $lead) . '">' . h((string)$sheet['totals'][array_key_first($printCols)]) . '</th>';
+        foreach (array_slice($printCols, max(1, $lead), null, true) as $k => $c) {
+            echo '<th' . ($c['type'] === 'money' ? ' class="num"' : '') . '>' . ($c['type'] === 'money' ? cm($sheet['totals'][$k]) : '') . '</th>';
+        }
+        echo '</tr></tfoot>';
+    }
+    echo '</table></div><div class="imr-print-foot">' . h($printed) . '</div></div>';
+    layout_end();
+    exit;
+}
+
 $list = $ready ? ImportedRecords::list($kind, $f, max(1, (int)g('page', '1'))) : ['rows' => [], 'total' => 0, 'page' => 1];
 $counts = $ready ? ImportedRecords::counts() : array_fill_keys(array_keys($kinds), 0);
 $srcCounts = $ready ? ImportedRecords::sourceCounts($kind, $f) : [];
 $prodOptions = $ready ? ImportedRecords::productOptions($kind, $f) : [];
 $hist = $ready ? ImportedRecords::history(['kind' => $kind], max(1, (int)g('hpage', '1'))) : ['rows' => [], 'total' => 0, 'page' => 1];
-// the address of the list with some of its filters changed ($over wins; null leaves one out)
-$params = fn(array $over = []) => array_filter(array_merge(['kind' => $kind, 'src' => $src, 'product' => $product, 'q' => $q, 'status' => $status === 'deleted' ? 'deleted' : null], $over), fn($v) => $v !== null && $v !== '');
 $filtered = $q !== '' || $status === 'deleted' || $src !== '' || $product !== '';
 
 $actions = [];
@@ -233,7 +362,8 @@ $buttons = function (string $kind, array $r, bool $locked) use ($canEdit, $canDe
     }
     return $o . '</div>';
 };
-$cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, 'canDelete' => $canDelete, 'today' => today(), 'water' => url($pageKey, ['a' => 'water_accounts'])];
+$cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, 'canDelete' => $canDelete, 'canPrint' => $canPrint, 'today' => today(), 'water' => url($pageKey, ['a' => 'water_accounts']),
+    'view' => url($pageKey, ['a' => 'loan_view'])];
 ?>
 <div class="imr" id="imr" data-cfg="<?= h(json_encode($cfg, JSON_UNESCAPED_UNICODE)) ?>">
 
@@ -257,12 +387,21 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
     <?php // the imports: a tab for each import that brought records of the kind (and the one chosen), with how many
     $srcAll = array_sum($srcCounts);
     $srcTabs = array_filter(ImportedRecords::SOURCES[$kind], fn($label, $key) => ($srcCounts[$key] ?? 0) > 0 || $key === $src, ARRAY_FILTER_USE_BOTH); ?>
+    <div class="imr-srcbar">
     <nav class="imr-srcs" aria-label="Imports">
       <a class="imr-src<?= $src === '' ? ' is-on' : '' ?>" href="<?= h(url($pageKey, $params(['src' => null]))) ?>"<?= $src === '' ? ' aria-current="page"' : '' ?>>All imports <span class="imr-src-n"><?= number_format($srcAll) ?></span></a>
       <?php foreach ($srcTabs as $key => $label): ?>
         <a class="imr-src<?= $src === $key ? ' is-on' : '' ?>" href="<?= h(url($pageKey, $params(['src' => $key]))) ?>"<?= $src === $key ? ' aria-current="page"' : '' ?>><?= h($label) ?> <span class="imr-src-n"><?= number_format($srcCounts[$key] ?? 0) ?></span></a>
       <?php endforeach; ?>
     </nav>
+    <?php // version 69: the records the filters find (every page of the list), printed (the preview saves a PDF) or exported to Excel
+    if ($canPrint): ?>
+      <div class="imr-tools" role="group" aria-label="Print or export the records listed">
+        <a class="btn btn-sm btn-outline-secondary" href="<?= h(url($pageKey, $params(['a' => 'print']))) ?>" title="The <?= h(strtolower($kinds[$kind][0])) ?> listed, all the pages, in a print preview that also saves a PDF"><i class="bi bi-printer" aria-hidden="true"></i> Print</a>
+        <a class="btn btn-sm btn-outline-secondary" href="<?= h(url($pageKey, $params(['a' => 'xlsx']))) ?>" title="The <?= h(strtolower($kinds[$kind][0])) ?> listed, all the pages, as an Excel workbook"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Export to Excel</a>
+      </div>
+    <?php endif; ?>
+    </div>
 
     <form class="imr-filters" method="get" role="search" data-imr-filters>
       <input type="hidden" name="p" value="<?= h($pageKey) ?>"><input type="hidden" name="kind" value="<?= h($kind) ?>">
@@ -321,7 +460,10 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
           <?php foreach ($list['rows'] as $r): ?>
             <tr>
               <td data-label="Member"><strong><?= h($r['full_name']) ?></strong><span class="imr-sub"><?= h($r['member_no']) ?></span></td>
-              <td data-label="Loan"><span class="imr-no"><?= h($r['loan_no']) ?></span><span class="imr-prod"><?= h($r['product_name']) ?></span></td>
+              <td data-label="Loan"><span class="imr-no"><?= h($r['loan_no']) ?></span><span class="imr-prod"><?= h($r['product_name']) ?></span>
+                <?php // version 69: the loan's amortization schedule and ledger, in a window ?>
+                <span class="imr-views"><button type="button" class="imr-view-link" data-imr-view="amort" data-id="<?= (int)$r['id'] ?>" data-sub="<?= h($r['full_name'] . ', loan ' . $r['loan_no']) ?>"><i class="bi bi-calendar3" aria-hidden="true"></i> View Amortization</button>
+                  <button type="button" class="imr-view-link" data-imr-view="ledger" data-id="<?= (int)$r['id'] ?>" data-sub="<?= h($r['full_name'] . ', loan ' . $r['loan_no']) ?>"><i class="bi bi-journal-text" aria-hidden="true"></i> View Ledger</button></span></td>
               <td data-label="Imported"><?= $importCell($r) ?></td>
               <td data-label="Balances" class="text-end imr-num"><span class="imr-bal"><span>Principal</span> <?= $money($r['principal_balance']) ?></span><span class="imr-sub"><span>Interest</span> <?= $money($r['interest_balance']) ?></span><span class="imr-sub"><span>Penalties</span> <?= $money($r['penalty_balance']) ?></span></td>
               <td data-label="Terms"><?= h(rtrim(rtrim(Dec::fix($r['term']), '0'), '.') . ' ' . $r['term_unit']) ?><span class="imr-sub"><?= h(Coop::MODES[$r['mode_of_payment']][0] ?? $r['mode_of_payment']) ?>, <?= h(rtrim(rtrim(Dec::fix($r['rate'], 4), '0'), '.')) ?> %</span></td>
@@ -419,8 +561,34 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
       <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
     <div class="modal-body" data-imr-body><div class="imr-loading"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading the record</div></div>
     <div class="modal-footer"><div class="imr-mfoot-note" data-imr-note></div>
+      <?php // version 69: the loan being corrected, its schedule and ledger as they are now ?>
+      <div class="imr-mfoot-views" data-imr-views hidden>
+        <button type="button" class="btn btn-outline-secondary" data-imr-goview="amort"><i class="bi bi-calendar3" aria-hidden="true"></i> View Amortization</button>
+        <button type="button" class="btn btn-outline-secondary" data-imr-goview="ledger"><i class="bi bi-journal-text" aria-hidden="true"></i> View Ledger</button>
+      </div>
       <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
       <button type="button" class="btn btn-primary" data-imr-save hidden>Save</button></div>
+  </div></div>
+</div>
+<!-- version 69: an imported loan's amortization schedule or loan ledger (filled by assets/js/imported_records.js) -->
+<div class="modal fade imr-modal imr-vmodal" id="imrView" tabindex="-1" aria-labelledby="imrViewTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl modal-fullscreen-lg-down"><div class="modal-content">
+    <div class="modal-header"><div class="imr-mhead"><span class="imr-mico" data-v-ico><i class="bi bi-calendar3" aria-hidden="true"></i></span>
+      <div><h2 class="modal-title" id="imrViewTitle" data-v-title>Amortization Schedule</h2><div class="imr-msub" data-v-sub></div></div></div>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="imr-vtabs" role="tablist" aria-label="Show">
+      <button type="button" class="imr-vtab" role="tab" data-v-tab="amort" aria-selected="true"><i class="bi bi-calendar3" aria-hidden="true"></i> Amortization schedule</button>
+      <button type="button" class="imr-vtab" role="tab" data-v-tab="ledger" aria-selected="false"><i class="bi bi-journal-text" aria-hidden="true"></i> Loan ledger</button>
+    </div>
+    <div class="modal-body imr-vbody" data-v-body aria-live="polite"></div>
+    <div class="modal-footer">
+      <div class="imr-vviews" data-v-views hidden role="radiogroup" aria-label="View">
+        <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="imr_lview" id="imrLvPb" value="passbook" checked data-v-param><label class="form-check-label" for="imrLvPb">Passbook View</label></div>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="imr_lview" id="imrLvAll" value="all" data-v-param><label class="form-check-label" for="imrLvAll">View All</label></div>
+      </div>
+      <?php if ($canPrint): ?><a class="btn btn-outline-primary" data-v-print target="_blank" rel="noopener" href="#"><i class="bi bi-printer" aria-hidden="true"></i> Print</a><?php endif; ?>
+      <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-v-close>Close</button>
+    </div>
   </div></div>
 </div>
 <!-- the member picker of a time deposit's member (moved into the window when needed, and back when it closes) -->

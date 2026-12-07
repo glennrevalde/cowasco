@@ -388,6 +388,123 @@ final class ImportedRecords
         return $p && trim($p['code'] . $p['name']) !== '' ? self::productLabel($kind, (string)$p['code'], (string)$p['name']) : 'Product #' . (int)$v;
     }
 
+    // ================================================================== Print, Save as PDF, Export to Excel (version 69)
+
+    /** The most records one printout or export holds */
+    public const EXPORT_MAX = 20000;
+
+    /** How many records of a kind the filters find */
+    public static function total(string $kind, array $f): int
+    {
+        $x = isset(self::KINDS[$kind]) ? self::query($kind, $f) : null;
+        return $x ? (int)DB::value('SELECT COUNT(*) ' . $x['from'], $x['params']) : 0;
+    }
+
+    /** Every record of a kind the filters find, as list() gives them a page at a time (at most EXPORT_MAX) */
+    public static function allRows(string $kind, array $f): array
+    {
+        $x = isset(self::KINDS[$kind]) ? self::query($kind, $f) : null;
+        if (!$x) {
+            return [];
+        }
+        $out = [];
+        foreach (DB::all('SELECT ' . $x['select'] . ' ' . $x['from'] . ' ORDER BY ' . $x['order'] . ' LIMIT ' . self::EXPORT_MAX, $x['params']) as $r) {
+            $out[] = match ($kind) {
+                'savings' => self::savingsRow($r),
+                'loans' => self::loanRow($r),
+                'td' => self::tdRow($r),
+                'water' => self::waterRow($r),
+            };
+        }
+        return $out;
+    }
+
+    /** The product (or bill code) of the filter in words, as its choice reads: "02 Salary Loan", "CONNECTION FEE: New connection" */
+    public static function productText(string $kind, string $v): string
+    {
+        return $v === '' ? self::PRODUCT_FILTER[$kind][1] : self::productName($kind, $v);
+    }
+
+    /** The filters in words, for the heading of a printout or an export: "Import: Consolidated Import; Loan product: 02 Salary Loan; Show: On file" */
+    public static function showing(string $kind, array $f): string
+    {
+        $f = self::filters($kind, $f);
+        $parts = ['Import: ' . ($f['src'] !== '' ? self::SOURCES[$kind][$f['src']] : 'All imports')];
+        if ($f['product'] !== '') {
+            $parts[] = self::PRODUCT_FILTER[$kind][0] . ': ' . self::productText($kind, $f['product']);
+        }
+        if ($f['q'] !== '') {
+            $parts[] = 'Find: ' . $f['q'];
+        }
+        $parts[] = 'Show: ' . ($f['status'] === 'deleted' ? 'Deleted' : 'On file');
+        return implode('; ', $parts);
+    }
+
+    /**
+     * The records the filters find as a table, for Print (its print preview offers Save as PDF) and Export to Excel:
+     * title, showing (the filters in words), cols (key => [label, type: text | money | date, print: false for a column of
+     * the Excel file only]), rows (plain values: an amount as a decimal string, a date as YYYY-MM-DD), totals (the money
+     * columns added up, the first column saying how many records), count.
+     */
+    public static function sheet(string $kind, array $f): array
+    {
+        if (!isset(self::KINDS[$kind])) {
+            fail('Unknown kind of record.');
+        }
+        $f = self::filters($kind, $f);
+        $c = fn(string $label, string $type = 'text', bool $print = true) => ['label' => $label, 'type' => $type, 'print' => $print];
+        $import = fn(array $r) => trim($r['source'] . ($r['batch'] ? ' ' . $r['batch'] : ''));
+        $state = fn(array $r) => $r['lock'] === null ? 'Can be corrected' : rtrim((string)$r['lock'], '.');
+        $num = fn($v, int $scale = 4) => rtrim(rtrim(Dec::fix($v ?? '0', $scale), '0'), '.');
+        $cols = match ($kind) {
+            'savings' => ['member_no' => $c('Member no.'), 'member' => $c('Member'), 'account_no' => $c('Account no.'), 'product' => $c('Savings product'),
+                'cut_off' => $c('Imported', 'date'), 'import' => $c('Import'), 'file' => $c('File', 'text', false),
+                'amount' => $c('Imported balance', 'money'), 'balance' => $c('Balance now', 'money'), 'state' => $c('Correction')],
+            'loans' => ['member_no' => $c('Member no.'), 'member' => $c('Member'), 'loan_no' => $c('Loan no.'), 'product' => $c('Loan product'),
+                'cut_off' => $c('Imported', 'date'), 'import' => $c('Import'), 'file' => $c('File', 'text', false),
+                'principal' => $c('Principal balance', 'money'), 'interest' => $c('Interest balance', 'money'), 'penalty' => $c('Penalties', 'money'),
+                'term' => $c('Terms'), 'maturity' => $c('Maturity', 'date'), 'state' => $c('Correction')],
+            'td' => ['member_no' => $c('Member no.'), 'member' => $c('Member'), 'certificate' => $c('Certificate no.'), 'account_no' => $c('Account no.', 'text', false),
+                'product' => $c('Time deposit product'), 'cut_off' => $c('Imported', 'date'), 'import' => $c('Import'), 'file' => $c('File', 'text', false),
+                'principal' => $c('Principal', 'money'), 'accrued' => $c('Accrued interest', 'money'), 'term' => $c('Term'), 'maturity' => $c('Maturity', 'date'),
+                'state' => $c('Correction')],
+            default => ['account' => $c('Account no.'), 'name' => $c('Member / customer'), 'code' => $c('Bill code'), 'bill_name' => $c('Bill name'),
+                'type' => $c('Type'), 'bill_no' => $c('Bill no.'), 'bill_date' => $c('Bill date', 'date'), 'upload' => $c('Upload'), 'import' => $c('Import'),
+                'file' => $c('File', 'text', false), 'amount' => $c('Amount', 'money'), 'state' => $c('Correction')],
+        };
+        $rows = [];
+        foreach (self::allRows($kind, $f) as $r) {
+            $rows[] = match ($kind) {
+                'savings' => ['member_no' => (string)$r['member_no'], 'member' => (string)$r['full_name'], 'account_no' => (string)$r['account_no'],
+                    'product' => self::productLabel('savings', (string)$r['product_code'], (string)$r['product_name']), 'cut_off' => $r['cut_off'], 'import' => $import($r),
+                    'file' => $r['file'], 'amount' => Dec::fix($r['amount']), 'balance' => Dec::fix($r['account_balance']), 'state' => $state($r)],
+                'loans' => ['member_no' => (string)$r['member_no'], 'member' => (string)$r['full_name'], 'loan_no' => (string)$r['loan_no'],
+                    'product' => self::productLabel('loans', (string)$r['product_code'], (string)$r['product_name']), 'cut_off' => $r['cut_off'], 'import' => $import($r),
+                    'file' => $r['file'], 'principal' => Dec::fix($r['principal_balance']), 'interest' => Dec::fix($r['interest_balance']), 'penalty' => Dec::fix($r['penalty_balance']),
+                    'term' => $num($r['term'], 2) . ' ' . $r['term_unit'] . ', ' . (Coop::MODES[$r['mode_of_payment']][0] ?? $r['mode_of_payment']) . ', ' . $num($r['rate']) . ' %',
+                    'maturity' => (string)$r['due_date'], 'state' => $state($r)],
+                'td' => ['member_no' => (string)$r['member_no'], 'member' => (string)$r['full_name'], 'certificate' => (string)$r['certificate_no'], 'account_no' => (string)$r['account_no'],
+                    'product' => self::productLabel('td', (string)$r['product_code'], (string)$r['product_name']), 'cut_off' => $r['cut_off'], 'import' => $import($r),
+                    'file' => $r['file'], 'principal' => Dec::fix($r['principal']), 'accrued' => Dec::fix($r['import_accrued']),
+                    'term' => ($r['term_label'] ?: $r['term_days'] . ' days') . ', ' . $num($r['rate']) . ' %', 'maturity' => (string)$r['maturity_date'], 'state' => $state($r)],
+                default => ['account' => $r['account'], 'name' => $r['name'] ?: '(account ' . $r['account'] . ')', 'code' => (string)($r['bill_code'] ?? ''),
+                    'bill_name' => trim((string)($r['bill_name'] ?? '')), 'type' => $r['type_label'], 'bill_no' => $r['bill_no'], 'bill_date' => (string)$r['bill_date'],
+                    'upload' => $r['upload_no'] . ', line ' . (int)$r['line_no'], 'import' => $import($r), 'file' => $r['file'], 'amount' => Dec::fix($r['amount_now']),
+                    'state' => $state($r)],
+            };
+        }
+        $totals = null;
+        $money = array_keys(array_filter($cols, fn($x) => $x['type'] === 'money'));
+        if ($rows) {
+            $totals = array_fill_keys(array_keys($cols), '');
+            $totals[array_key_first($cols)] = 'Total, ' . number_format(count($rows)) . ' ' . self::KINDS[$kind][1] . (count($rows) === 1 ? '' : 's');
+            foreach ($money as $k) {
+                $totals[$k] = Dec::fix(Dec::sum(array_column($rows, $k)));
+            }
+        }
+        return ['title' => 'Imported ' . self::KINDS[$kind][0], 'showing' => self::showing($kind, $f), 'cols' => $cols, 'rows' => $rows, 'totals' => $totals, 'count' => count($rows)];
+    }
+
     /**
      * The query of a kind's records as filtered by $f (ImportedRecords::filters; $skip leaves filters out): select
      * (the columns of a row), from (FROM ... WHERE ...), params, order, src (the import of a record: a key of SOURCES),

@@ -129,7 +129,7 @@ Every report supports filters, date presets, sorting, drill-down to the transact
 - **Footer:** a footer text lined up left, centre or right, a line above it, the printed-on line, signature lines with your own captions (Prepared by / Checked by / Approved by or anything else) and the names under them, and page numbers.
 - **Page:** the printer's own paper, A4, Letter, Folio (8.5 × 13) or Legal, upright or sideways, narrow, normal or wide margins, and the title repeated at the top of every page after the first.
 
-The modified report can be saved as a layout (its added fields included), shared with the other users and made the one that opens by default; **Home → Saved Report Layouts** lists them all. Users without the permission see the report the way the default layout sets it and can pick any shared layout from the **Layouts** menu, but cannot change or save one.
+The modified report can be saved as a layout (its added fields included), shared with the other users and made the one that opens by default; **Financial → Saved Report Layouts** lists them all. Users without the permission see the report the way the default layout sets it and can pick any shared layout from the **Layouts** menu, but cannot change or save one.
 
 ## 6. How access control works
 

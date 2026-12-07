@@ -4133,3 +4133,95 @@ a.att-name:hover { text-decoration: underline; }
   .imr-table td:first-child strong { white-space: normal; }
   .imr-file { max-width: 11.5rem; }
 }
+
+/* =====================================================================
+   Version 69: Imported Records printed (a print preview that saves a PDF) and exported to Excel; an imported loan's
+   amortization schedule and ledger in a window
+   ===================================================================== */
+/* the tabs of the imports with Print and Export to Excel at their right */
+.imr-srcbar { display: flex; align-items: stretch; min-width: 0; }
+.imr-srcbar .imr-srcs { flex: 1 1 auto; min-width: 0; }
+.imr-tools { flex: none; display: flex; align-items: center; gap: .4rem; padding: .3rem .85rem .3rem .5rem; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.imr-tools .btn { white-space: nowrap; }
+/* a loan's schedule and ledger, under its product */
+.imr-views { display: flex; flex-wrap: wrap; gap: .1rem .8rem; margin-top: .3rem; }
+.imr-view-link { display: inline-flex; align-items: center; gap: .3rem; padding: 0; border: 0; background: none; color: var(--blue-deep); font-size: .78rem; font-weight: 550; line-height: 1.5; white-space: nowrap; }
+.imr-view-link:hover { color: #0a4fb8; text-decoration: underline; text-underline-offset: 2px; }
+.imr-view-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+/* the footer of the correction: View Amortization and View Ledger at its left, the note above them */
+.imr-mfoot-views { display: flex; flex-wrap: wrap; gap: .5rem; margin-right: auto; }
+.imr-modal .modal-footer.has-views .imr-mfoot-note { flex: 1 1 100%; order: -1; margin-right: 0; }
+/* the window of a loan's schedule or ledger */
+.imr-vtabs { display: flex; gap: .15rem; padding: 0 1rem; border-bottom: 1px solid var(--line); background: var(--surface); }
+.imr-vtab { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem .7rem .5rem; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none;
+  color: var(--ink-soft); font-size: .84rem; font-weight: 550; white-space: nowrap; transition: color .12s ease, border-color .12s ease; }
+.imr-vtab:hover { color: var(--ink); }
+.imr-vtab.is-on { color: var(--blue-deep); border-bottom-color: var(--blue); font-weight: 650; }
+.imr-vtab:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 6px 6px 0 0; }
+.imr-vbody { min-height: 18rem; background: var(--surface-2); }
+.imr-vbody[aria-busy="true"] > :not(.imr-loading) { opacity: .55; transition: opacity .15s; }
+.imr-vbody .la-table-wrap { max-height: calc(100vh - 24rem); }
+.imr-view-none { padding: 2.5rem 1rem; text-align: center; color: var(--muted); }
+.imr-vviews { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .75rem; margin-right: auto; font-size: .86rem; }
+.imr-vviews .form-check { margin: 0; }
+.imr-vmodal .modal-footer .btn { white-space: nowrap; }
+@media (max-width: 991.98px) {
+  .imr-vbody .la-table-wrap { max-height: none; }
+  .imr-vmodal .modal-header, .imr-vmodal .modal-footer { border-radius: 0; }
+}
+@media (max-width: 575.98px) {
+  .imr-srcbar { flex-wrap: wrap; }
+  .imr-srcbar .imr-srcs { flex: 1 1 100%; }
+  .imr-tools { flex: 1 1 100%; padding: .45rem .5rem; }
+  .imr-tools .btn { flex: 1 1 0; }
+  .imr-mfoot-views { flex: 1 1 100%; margin-right: 0; }
+  .imr-mfoot-views .btn { flex: 1 1 0; }
+  .imr-vtabs { padding: 0 .4rem; overflow-x: auto; }
+  .imr-vviews { flex: 1 1 100%; }
+  .imr-vmodal .modal-footer .btn { flex: 1 1 auto; }
+}
+@media print {
+  .imr-tools, .imr-views { display: none !important; }
+}
+/* the print preview: the page as it prints, on a sheet of paper, with Back, Save as PDF and Print above it */
+body.imr-preview-body { background: #e9ecf1; }
+.imr-pbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem;
+  max-width: 1180px; margin: 0 auto 1rem; padding: .65rem .9rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--raise-1); }
+.imr-pbar-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.imr-pbar-text strong { font-size: .95rem; }
+.imr-pbar-text span { font-size: .8rem; color: var(--muted); }
+.imr-pbar-btns { display: flex; flex-wrap: wrap; gap: .45rem; }
+.doc.imr-print { max-width: 1180px; margin-bottom: 2rem; padding: 28px 32px 22px; }
+/* a narrow screen scrolls the table, the heading stays in place */
+.imr-print-scroll { overflow-x: auto; }
+.imr-print .coop-doc-head { margin-bottom: .6rem; }
+.imr-print-table { font-size: 8.5pt; margin: .5rem 0 0; font-variant-numeric: tabular-nums; --bs-table-bg: transparent; }
+.imr-print-table thead th { font-size: 7.8pt; font-weight: 700; vertical-align: bottom; border-bottom: 1.5px solid #000; white-space: nowrap; padding: .25rem .35rem; }
+.imr-print-table td { padding: .2rem .35rem; vertical-align: top; border-color: #d9dde3; }
+.imr-print-table .num { text-align: right; white-space: nowrap; }
+.imr-print-table tfoot th { border-top: 1.5px solid #000; border-bottom: 0; padding: .3rem .35rem; }
+.imr-print-foot { margin-top: .75rem; font-size: 7.5pt; color: #6b7280; }
+@media (max-width: 575.98px) {
+  .imr-pbar { border-radius: 0; margin: -1rem -1rem .75rem; border-width: 0 0 1px; }
+  .imr-pbar-btns { width: 100%; }
+  .imr-pbar-btns .btn { flex: 1 1 auto; }
+  .doc.imr-print { padding: 1rem .85rem; margin: 0 -1rem 1rem; border-radius: 0; border-width: 1px 0; }
+}
+@media print {
+  body.imr-preview-body { background: #fff; }
+  .doc.imr-print { max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; }
+  .imr-print-scroll { overflow: visible; }
+  .imr-print-table thead { display: table-header-group; }
+  .imr-print-table tr { break-inside: avoid; }
+}
+/* Import Fixed Assets: the totals of the rows under the review */
+.fai-sum { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem 2rem; margin: .85rem 0 0; padding: .8rem 1.1rem; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--raise-1); }
+.fai-sum > div { display: flex; flex-direction: column; min-width: 0; }
+.fai-sum > div > span { font-size: .72rem; font-weight: 650; color: var(--ink-soft); }
+.fai-sum > div > strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.fai-sum p { flex: 1 1 100%; margin: 0; font-size: .8rem; color: var(--muted); }
+@media (max-width: 575.98px) {
+  .fai-sum { gap: .5rem 1.25rem; padding: .7rem .85rem; }
+  .fai-sum > div { flex: 1 1 40%; }
+}

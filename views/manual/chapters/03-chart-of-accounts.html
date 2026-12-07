@@ -1,12 +1,24 @@
 <p>The <strong>Financial</strong> module (called Chart of Accounts before version 39) holds the accounts that every transaction posts to, the lists the other modules share, the journal entries you make by hand, and the financial statements. Most entries reach the general ledger on their own: an invoice, a bill, a check or a POS sale writes its ledger lines the moment it is saved. This chapter explains how to set the accounts up, how to record what the modules cannot post for you, and how to read the ledger and the statements.</p>
-<p>In the sidebar the module has four groups:</p>
+<p>In the sidebar the module has five groups:</p>
 <ul>
+<li><strong>Reporting:</strong> the <a href="manual.php?c=home-and-reports#pg-home-reports">Report Center</a> (every report you may open, by module), <a href="manual.php?c=home-and-reports#pg-home-memorized">Memorized Reports</a> and <a href="manual.php?c=home-and-reports#pg-home-report_layouts">Saved Report Layouts</a>. They were on the Home menu before version 69; their rights did not change. See <a href="#s-financial-reporting">Reporting</a> below.</li>
 <li><strong>Lists:</strong> Chart of Accounts, Account Types, Class List, Employees &amp; Other Names, Memorized Transactions.</li>
 <li><strong>Setup:</strong> Set Up Budgets, Module Default Accounts, Terms, Tax Codes &amp; Other Lists.</li>
-<li><strong>Transactions:</strong> Make Journal Entries.</li>
+<li><strong>Transactions:</strong> Make Journal Entries, Journal Entry Changes.</li>
 <li><strong>Reports:</strong> the trial balances, balance sheets, income statements, the comparative income statements and balance sheets (by month, quarter, year and your own ranges or dates), cash flow, ledgers and journal. Click <strong>Reports</strong> to open the list. The <a href="manual.php?c=home-and-reports#pg-home-reports">Report Center</a> lists them in its <strong>Financial Reports</strong> card.</li>
 </ul>
 <div class="man-callout man-note"><div class="man-callout-t"><i class="bi bi-info-circle"></i>Note</div><p>You see only the pages and buttons your role allows (see <a href="manual.php?c=administration#pg-admin-page_access">Page Access Configuration</a>). Adding, changing or deleting accounts and changing the module default accounts also needs the special permission <strong>Can change the Chart of Accounts and default accounts</strong>, set in <a href="manual.php?c=administration#pg-admin-roles">User Role Configuration</a>.</p></div>
+<h2 id="s-financial-reporting">Reporting<a class="man-hash" href="#s-financial-reporting" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
+<p>The first section of the Financial menu holds the pages that open and keep the reports of every module:</p>
+<div class="table-responsive man-table"><table class="table table-sm">
+<thead><tr><th>Page</th><th>What it is for</th></tr></thead>
+<tbody>
+<tr><td><a href="manual.php?c=home-and-reports#pg-home-reports">Report Center</a></td><td>Every report you may open, one card per module (the Financial reports in the <strong>Financial Reports</strong> card), with a search box and your memorized reports.</td></tr>
+<tr><td><a href="manual.php?c=home-and-reports#pg-home-memorized">Memorized Reports</a></td><td>The reports you memorized and those other users shared, with their e-mail schedules.</td></tr>
+<tr><td><a href="manual.php?c=home-and-reports#pg-home-report_layouts">Saved Report Layouts</a></td><td>Every report layout that is yours or shared with you, for all the reports at once: opened, made the default or deleted.</td></tr>
+</tbody></table></div>
+<p>The pages are the same as before version 69, when they were on the Home menu: their addresses, the memorized reports and the layouts are unchanged, and whoever could open them still can (Page Access Configuration lists them under Financial). The <strong>Report Center</strong> button stays on the Home Dashboard.</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/coa_reporting__menu.jpg" title="Click to enlarge"><img src="assets/manual/img/coa_reporting__menu.jpg" alt="The Financial menu open: Reporting first, with Report Center, Memorized Reports and Saved Report Layouts, then Lists, Setup, Transactions and Reports" loading="lazy" width="290" height="640"></a><figcaption>Financial &gt; Reporting: the Report Center, Memorized Reports and Saved Report Layouts at the top of the Financial menu.</figcaption></figure>
 <h2 id="pg-coa-accounts">Chart of Accounts<a class="man-hash" href="#pg-coa-accounts" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
 <p>The Chart of Accounts is the list of every account the books use: cash and bank accounts, receivables, inventory, payables, equity, income and expenses. Here you add accounts, group them under main accounts, give them their account type, mark the ones that keep a subsidiary ledger, and open the ledger or the register of any account.</p>
 <p><strong>Where to find it:</strong> Financial &gt; Chart of Accounts</p>

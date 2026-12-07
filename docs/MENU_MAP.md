@@ -2,7 +2,7 @@
 
 One side menu for the whole system, the same on the cooperative/accounting pages and on the water pages. Every page is
 listed with its page-access key (the key Page Access Configuration and User Role Configuration work on). A user sees
-only the pages given to his roles. Generated from the page registry of `cowasco_sample` on 2026-11-08; the three pages of version 60 (FB POS, FB POS Menu & Groups, Cash Count Sheet), the four reports of version 64 (Members & Others) and Imported Records of version 67 added; version 68 moved the Collection section of Water Billing to Teller (Water Bill Collection).
+only the pages given to his roles. Generated from the page registry of `cowasco_sample` on 2026-11-08; the three pages of version 60 (FB POS, FB POS Menu & Groups, Cash Count Sheet), the four reports of version 64 (Members & Others) and Imported Records of version 67 added; version 68 moved the Collection section of Water Billing to Teller (Water Bill Collection); version 69 moved Report Center, Memorized Reports and Saved Report Layouts from Home to Financial (Reporting).
 
 There is one Accounting (Financial, Banking, reports), one Inventory and one Membership (Members & Others, Parties)
 section. The Water Billing menu holds only water operations; the former water accounting, inventory and user pages
@@ -10,10 +10,11 @@ are retired (table at the end) and open the page that replaces them.
 
 ## Home
 
-- **Home** (5): Home Dashboard `home.dashboard`; Report Center `home.reports`; Memorized Reports `home.memorized`; Saved Report Layouts `home.report_layouts`; Find `home.find`
+- **Home** (2): Home Dashboard `home.dashboard`; Find `home.find`
 
 ## Financial
 
+- **Reporting** (3): Report Center `home.reports`; Memorized Reports `home.memorized`; Saved Report Layouts `home.report_layouts` (version 69: moved from Home; the keys unchanged)
 - **Lists** (5): Chart of Accounts `coa.accounts`; Account Types `coa.account_types`; Class List `coa.classes`; Employees & Other Names `coa.names`; Memorized Transactions `coa.memorized_txns`
 - **Setup** (3): Set Up Budgets `coa.budgets`; Module Default Accounts `coa.default_accounts`; Terms, Tax Codes & Other Lists `coa.lists`
 - **Transactions** (2): Make Journal Entries `coa.journal`; Journal Entry Changes `coa.je_edits`

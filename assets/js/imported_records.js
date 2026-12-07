@@ -5,6 +5,9 @@
  * loan: its amounts and terms, the loan as it will be shown as you type), Charges (past due interest and penalties
  * added to a loan, or taken off) and Delete. The window reads the record from the page, sends the correction with its
  * reason, and the page is shown again with what was done.
+ * Version 69: View Amortization and View Ledger (a loan's row, and the footer of the window that corrects it) open the
+ * loan's amortization schedule or loan ledger in a second window; opened from the correction, closing it goes back to
+ * the correction as it was left.
  */
 (function () {
   'use strict';
@@ -18,6 +21,7 @@
   const icoEl = modalEl.querySelector('[data-imr-ico]');
   const noteEl = modalEl.querySelector('[data-imr-note]');
   const saveBtn = modalEl.querySelector('[data-imr-save]');
+  const viewsEl = modalEl.querySelector('[data-imr-views]');
   const pickHome = document.getElementById('imrMemberPickHome');
   const modal = window.bootstrap ? window.bootstrap.Modal.getOrCreateInstance(modalEl) : null;
   const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,6 +32,7 @@
   };
   let state = null;        // {action, kind, id, rec}
   let seq = 0;
+  let aside = null;        // version 69: what to do once the correction window is put aside (open the loan's view)
 
   /** A request to the page: the answer as JSON, or an Error with the message of the server */
   function call(method, params) {
@@ -113,6 +118,8 @@
     icoEl.className = 'imr-mico' + (tone ? ' is-' + tone : '');
   }
   function footer(label, tone, note) {
+    if (viewsEl) viewsEl.hidden = true;
+    modalEl.querySelector('.modal-footer').classList.remove('has-views');
     saveBtn.hidden = !label;
     saveBtn.className = 'btn ' + (tone === 'danger' ? 'btn-danger' : 'btn-primary');
     saveBtn.innerHTML = label || '';
@@ -154,6 +161,8 @@
   }
 
   modalEl.addEventListener('hidden.bs.modal', () => {
+    // version 69: put aside to show the loan's schedule or ledger: kept as it is, shown again when that window closes
+    if (aside) { const go = aside; aside = null; go(); return; }
     // the member picker goes home, ready for the next window
     const mp = body.querySelector('.imr-mp');
     if (mp && pickHome) pickHome.appendChild(mp);
@@ -292,6 +301,11 @@
     form().addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') work(); });
     work();
     footer('<i class="bi bi-arrow-repeat" aria-hidden="true"></i> Make the loan again', '', 'A change of the principal balance or accrued interest is posted on ' + r.cut_off + '.');
+    // version 69: the loan's schedule and ledger as they are now, from the footer of the window
+    if (viewsEl) {
+      viewsEl.hidden = false;
+      modalEl.querySelector('.modal-footer').classList.add('has-views');
+    }
   }
 
   function renderCharges(r) {
@@ -398,6 +412,84 @@
       + '<div class="imr-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>' + esc(what[2]) + ' The import itself is not changed; the deletion is kept with its reason.</span></div>'
       + '<form class="imr-form" novalidate>' + reasonBox('Reason for deleting') + '</form>';
     footer('<i class="bi bi-trash3" aria-hidden="true"></i> Delete', 'danger', '');
+  }
+
+  // ------------------------------------------------------------------ version 69: View Amortization, View Ledger
+  const viewEl = document.getElementById('imrView');
+  const viewModal = viewEl && window.bootstrap ? window.bootstrap.Modal.getOrCreateInstance(viewEl) : null;
+  const vBody = viewEl ? viewEl.querySelector('[data-v-body]') : null;
+  const vPrint = viewEl ? viewEl.querySelector('[data-v-print]') : null;
+  const vClose = viewEl ? viewEl.querySelector('[data-v-close]') : null;
+  const vViews = viewEl ? viewEl.querySelector('[data-v-views]') : null;
+  const VIEWS = { amort: ['Amortization Schedule', 'calendar3'], ledger: ['Loan Ledger', 'journal-text'] };
+  let view = null;         // {what, id, sub, back}
+  let vseq = 0;
+
+  function viewUrl() {
+    const all = viewEl.querySelector('[data-v-param]:checked');
+    return cfg.view + '&what=' + view.what + '&id=' + encodeURIComponent(view.id) + (view.what === 'ledger' && all && all.value === 'all' ? '&view=all' : '');
+  }
+  function loadView() {
+    const t = VIEWS[view.what];
+    viewEl.querySelector('[data-v-title]').textContent = t[0];
+    viewEl.querySelector('[data-v-sub]').textContent = view.sub || '';
+    viewEl.querySelector('[data-v-ico]').innerHTML = '<i class="bi bi-' + t[1] + '" aria-hidden="true"></i>';
+    viewEl.querySelectorAll('[data-v-tab]').forEach((b) => {
+      const on = b.getAttribute('data-v-tab') === view.what;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (vViews) vViews.hidden = view.what !== 'ledger';
+    const url = viewUrl();
+    if (vPrint) vPrint.href = url + '&print=1';
+    vBody.setAttribute('aria-busy', 'true');
+    if (!vBody.firstChild) vBody.innerHTML = '<div class="imr-loading"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading the loan</div>';
+    const mine = ++vseq;
+    fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+      .then((html) => { if (mine === vseq) vBody.innerHTML = html; })
+      .catch(() => { if (mine === vseq) vBody.innerHTML = problem('The loan could not be loaded. Close the window and try again.'); })
+      .finally(() => { if (mine === vseq) vBody.removeAttribute('aria-busy'); });
+  }
+  function openView(what, id, sub, back) {
+    if (!viewEl || !viewModal) return;
+    view = { what: what, id: id, sub: sub, back: !!back };
+    const pb = viewEl.querySelector('#imrLvPb');
+    if (pb) pb.checked = true;
+    vBody.innerHTML = '';
+    if (vClose) vClose.innerHTML = back ? '<i class="bi bi-arrow-left" aria-hidden="true"></i> Back to the correction' : 'Close';
+    loadView();
+    viewModal.show();
+  }
+  if (viewEl) {
+    // a loan's row
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-imr-view]');
+      if (!b) return;
+      openView(b.getAttribute('data-imr-view'), b.getAttribute('data-id'), b.getAttribute('data-sub'), false);
+    });
+    // the footer of the correction: the window is put aside (as it was left) and comes back when this one closes
+    modalEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-imr-goview]');
+      if (!b || !state || !state.rec) return;
+      const r = state.rec;
+      const what = b.getAttribute('data-imr-goview');
+      aside = () => openView(what, r.id, r.member + ', loan ' + r.loan_no, true);
+      if (modal) modal.hide(); else aside();
+    });
+    viewEl.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-v-tab]');
+      if (!t || !view || t.getAttribute('data-v-tab') === view.what) return;
+      view.what = t.getAttribute('data-v-tab');
+      loadView();
+    });
+    viewEl.addEventListener('change', (e) => { if (e.target.matches('[data-v-param]') && view) loadView(); });
+    viewEl.addEventListener('hidden.bs.modal', () => {
+      const back = view && view.back;
+      view = null;
+      vBody.innerHTML = '';
+      if (back && modal && state) modal.show();
+    });
   }
 
   // ------------------------------------------------------------------ sending
