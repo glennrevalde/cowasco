@@ -1,0 +1,82 @@
+G-SMaRT Integrated Cooperative System - version 70 (2026-12-08)
+=================================================================
+
+The requests of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v31.xlsx, on the Consolidated Import (the importation file
+of the transition from the former system):
+  - the water account no. is accepted first and recorded in the database, then the bill balances are posted to it:
+    the file may give both the water account no. and the bill balances of that account, even when the account is
+    not in this program yet;
+  - the same for the savings, time deposits and loans: they are created from the importation file;
+  - for the member types "Associate - Joint", "Regular - Joint" and "Associate - Institutional" the date of birth is
+    not required during importation.
+
+This package holds only the files changed or added since version 69. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 69 must be in place first.
+
+What to run on the database
+---------------------------
+Nothing. Version 70 has no database update: the tables are as in version 69. Press Ctrl+F5 once in the
+browser.
+
+What changed
+------------
+Members & Others > Consolidated Import: the water account no. of the former system
+- A water account no. that is not on file is no longer refused ("No water-service account 41263"). The member line
+  says: "Water account no. 41263 is not on file: it is recorded for the member with this number (...), then its
+  bill balances are posted to it." Its bill balances are checked against that account.
+- Saving records the water-service account first, with the number of the file, in the member's name and for the
+  member (the same party: it is the member's water-service account on Member Information and on Water Service
+  Accounts), active; then the member's savings, time deposits, loans and bill balances, the bill balances posted
+  to that account.
+- Its rate code and pipe size: those of its row (water_rate_code, water_pipe_size), else those chosen on the page
+  under Values for the blank cells > Water-service accounts to record (Water rate code, Water pipe size). With no
+  rate code anywhere, it is recorded without one (with the pipe size of the page, else the first active one) and
+  the line warns: "Account 41263 has no rate code yet: set its rate code and pipe size on Water Service Accounts
+  before its first reading". Water Service Accounts counts them in its No Rate Code box; there, tick the accounts
+  and choose a rate code and pipe size beside Apply to Selected to set them on all at once. A rate code without a
+  pipe size is in red.
+- A water account no. on file is used as before (the member becomes the same person as its holder). A rate code
+  and pipe size on its line are no longer refused ("not both"): the account keeps its own, and the line says so.
+- The same new water account no. on two members of the file is in red. A water account no. has up to 50 letters,
+  numbers, spaces, periods, underscores, slashes and hyphens.
+- Recording the accounts takes the Create right on Water Service Accounts, as opening one did.
+- Member Information saves a member whose water-service account has no rate code yet (its other details can be
+  changed); choosing the rate code and pipe size on its Water Defaults sets them on the account. The account list
+  of the Water Defaults says "None yet" for its rate code.
+
+Savings, time deposits and loans from the file
+- As before, each is created by the import for the member with the numbers of the file (savings_account_no,
+  td_certificate_no, loan_no; blank: the next number), after the member and its water-service account. The page's
+  format card and the User's Manual now say so; the tests run a member with all of them and its water account no.
+  not on file.
+
+Date of birth of joint and institutional members
+- Import Members and the Consolidated Import take no date of birth for the member types Associate - Joint, Regular -
+  Joint and Associate - Institutional (by their code or name, in any letters): the member is saved with none. The
+  other member types still need it: "Enter the date of birth. It may be left blank only for Associate - Joint,
+  Regular - Joint, Associate - Institutional."
+- With no date of birth, the same name is the same member: on file ("..., with no date of birth, is already a
+  member: 100201.") and twice in the file ("The same name, with no date of birth, is also on line 3 of the file").
+- A date of birth given for these types is still checked.
+- A member type written as a word that only begins the names of member types, such as "Associate", now lists them:
+  "Member type "Associate" is not on Member Types: write one of Associate - Individual (ASI), Associate - Joint
+  (ASJ), Associate - Institutional (ASN), or choose it." Correct the file, or choose the type in the review.
+
+The Consolidated Import page
+- The messages under a line wrap to the width of the lines and stay in view when the lines are scrolled sideways
+  (they were cut off at the left on a wide file).
+
+Help
+- The User's Manual, chapter 13: Importing members (the date of birth), Consolidated Import (the water account no.
+  of the former system, with a new picture; the columns; the values for the blank cells; what is checked).
+
+Files of this package
+---------------------
+app/ConsolidatedImport.php, app/CsvImports.php, app/MemberDefaults.php, app/WaterAccounts.php,
+assets/css/app.css, assets/js/consolidated_import.js, assets/manual/img/coop_consolidated_import__water.jpg,
+modules/coop/consolidated_import.php, modules/coop/member.php, modules/coop/members.php,
+views/manual/chapters/13-cooperative.html, views/manual/search.json, the tests (tests/coop/cases_v70.php and the
+others changed) and the documents (this file, docs/ADDITIONAL_MODULE_V31_CHECKLIST.md and the others changed).

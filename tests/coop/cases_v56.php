@@ -235,7 +235,8 @@ test('Version 56: Consolidated Import checks every line with the checks of the f
     eq($first['errors'], ['Correct the member\'s line (line 1) first.'], '...its account: the member\'s problem said once, on the member\'s line');
     check(str_contains($err('V56-101'), 'date of birth "1990-13-40" is not a date') && in_array('birth_date', $by['V56-101']['cells'], true), 'line of member 101: the date of birth in red (Import Members\' check)');
     check(str_contains($err('V56-103'), 'The same person (name and date of birth) is also on line') && in_array('last_name', $by['V56-103']['cells'], true), 'the same person twice under two member nos.');
-    check(str_contains($err('V56-105'), 'not both'), 'a water account and a rate code to open one: not both');
+    // (version 70: an account no. not on file is recorded with the rate code and pipe size of its row, so both may be given)
+    check(!str_contains($err('V56-105'), 'not both') && str_contains($err('V56-105'), 'Rate code "A" is 2 rate codes'), 'a water account no. not on file with a rate code: the account is recorded with it, the rate code of two classifications asked');
     $s = v56Lines((int)$b['id'], 'savings');
     $sv = [];
     foreach ($s as $x) {

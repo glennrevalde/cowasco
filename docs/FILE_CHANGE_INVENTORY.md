@@ -9,10 +9,10 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 | Cooperative system, changed | 221 |
 | Water system, unchanged (under water/) | 24 |
 | Water system, adapted (under water/) | 214 |
-| New | 470 |
+| New | 474 |
 | Cooperative files not shipped | 1 |
 | Water files not shipped | 61 |
-| **Shipped in total** | **1580** |
+| **Shipped in total** | **1584** |
 
 ## New files
 
@@ -58,6 +58,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `UPGRADE_v67.txt`
 - `UPGRADE_v68.txt`
 - `UPGRADE_v69.txt`
+- `UPGRADE_v70.txt`
 - `app/AccountTypes.php`
 - `app/AssetImport.php`
 - `app/Attachments.php`
@@ -131,6 +132,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `assets/manual/img/coa_reporting__menu.jpg`
 - `assets/manual/img/coop_consolidated_import__main.jpg`
 - `assets/manual/img/coop_consolidated_import__td.jpg`
+- `assets/manual/img/coop_consolidated_import__water.jpg`
 - `assets/manual/img/coop_imported_records__amort.jpg`
 - `assets/manual/img/coop_imported_records__loan.jpg`
 - `assets/manual/img/coop_imported_records__main.jpg`
@@ -290,6 +292,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `docs/ADDITIONAL_MODULE_V29_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V2_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V30_CHECKLIST.md`
+- `docs/ADDITIONAL_MODULE_V31_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V3_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V4_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V5_CHECKLIST.md`
@@ -384,6 +387,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `tests/coop/cases_v67.php`
 - `tests/coop/cases_v68.php`
 - `tests/coop/cases_v69.php`
+- `tests/coop/cases_v70.php`
 - `tests/coop/cases_water.php`
 - `tests/coop/fixtures/v65_biff5.xls`
 - `tests/coop/fixtures/v65_libreoffice.xls`

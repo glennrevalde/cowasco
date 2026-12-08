@@ -4225,3 +4225,5 @@ body.imr-preview-body { background: #e9ecf1; }
   .fai-sum { gap: .5rem 1.25rem; padding: .7rem .85rem; }
   .fai-sum > div { flex: 1 1 40%; }
 }
+/* Consolidated Import: the water-service accounts to record, under Values for the blank cells */
+.ci-opts-sub { margin-top: .55rem; padding-top: .6rem; border-top: 1px solid var(--line-soft); font-size: .78rem; font-weight: 650; color: var(--ink-soft); }

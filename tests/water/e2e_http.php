@@ -2722,6 +2722,77 @@ Checks::true('...the same upload sent again (Back, refresh) uploads nothing', (i
 $cas->get($fa69 . '&a=import');
 Checks::true('...a user without the Create right of the Fixed Asset Register cannot import', $cas->status === 403 || str_contains($cas->body, 'denied'));
 
+// ======================================================================================== v70 (workbook v31)
+Checks::section('v70 Consolidated Import: a water account no. not on file recorded, then its bill balances; savings, time deposits and loans with the numbers of the file; no date of birth for joint and institutional members');
+$admin->get($ci);
+Checks::true('the format: a number not on file recorded first, then its bill balances; the numbers of the file; the date of birth of joint and institutional members', $admin->status === 200 && !$bad64($admin->body)
+    && str_contains($admin->body, 'the account is recorded for the member with that number first, then its bill balances are posted to it')
+    && str_contains($admin->body, '<strong>Savings, time deposits and loans</strong> are opened for the member with the numbers of the file')
+    && (bool)preg_match('/<strong>Date of birth:<\/strong> needed for every member except a joint or institutional member type \([^)]*Regular - Joint[^)]*\)/', $admin->body));
+$no70 = 'E70-' . substr((string)time(), -5);
+$lp70 = (string)$q('SELECT code FROM loan_products WHERE is_active = 1 ORDER BY sort_order, id LIMIT 1');
+$rel70 = Coop::addMonths($today, -5);
+$dep70 = date('Y-m-d', strtotime($today . ' -40 days'));
+$ciCsv70 = "Member No,Last Name,First Name,Middle Name,Birth Date,Member Type,Membership Date,Barangay,City,Province,Water Account No.,Savings Code,Savings Balance,Savings Account No,"
+    . "td_principal,td_date_deposited,td_term,td_rate,td_product,td_certificate_no,Loan Name,Principal,Term,Mode,Amortization Type,Interest Rate,Release Date,Principal Paid,Interest Paid,Penalties Paid,Loan No,One-Time Balance,One-Time Code\n"
+    . "E70-001,Cruz-Santos,Pedro and Ana,-,,Associate - Joint,2026-01-01,Canbanua,Argao,Cebu,{$no70}A,03,1000,E70-SA-1,20000,$dep70,180 days,4.5,E58,E70-TD-1,$lp70,30000,12 months,Monthly,\"Diminishing, equal amortization\",18,$rel70,10000,1500,0,E70-LN-1,640,$ciFee\n"
+    . "E70-002,Argao Water Users,Association,-,,ASN,2026-01-01,Poblacion,Argao,Cebu,{$no70}B,03,500,,,,,,,,,,,,,,,,,,,180,$ciFee\n"
+    . "E70-003,Tan,Rosa,-,,REG,2026-01-01,Poblacion,Argao,Cebu,,03,100,,,,,,,,,,,,,,,,,,,,\n";
+$ciPost($admin, ['a' => 'create', 'file_name' => 'transition_e2e70.csv', 'bytes' => (string)strlen($ciCsv70)]);
+$c70 = (int)($admin->json['id'] ?? 0);
+$ciPost($admin, ['a' => 'chunk', 'id' => (string)$c70, 'index' => '0'], $ciCsv70);
+$ciPost($admin, ['a' => 'parse', 'id' => (string)$c70]);
+$admin->get($ci . '&id=' . $c70);
+Checks::true('the file read: Values for the blank cells with the water rate code and pipe size of the accounts to record', $admin->status === 200 && !$bad64($admin->body)
+    && str_contains($admin->body, 'Water-service accounts to record') && str_contains($admin->body, 'name="water_rate_code"') && str_contains($admin->body, '<option value="">None yet (set on Water Service Accounts)</option>')
+    && str_contains($admin->body, 'name="water_pipe_size"') && str_contains($admin->body, 'A water account no. that is not on file is recorded for its member with that number, then its bill balances are posted to it'));
+$admin->post($ci . '&id=' . $c70, ['_csrf' => $admin->csrf(), 'action' => 'options', 'id' => (string)$c70, 'cut_off_date' => $today, 'savings_txn_code' => 'INI', 'balancing_account' => '3900',
+    'class_id' => (string)$classId, 'installments' => '1', 'payment_mode' => 'Monthly', 'water_rate_code' => '', 'water_pipe_size' => '']);
+for ($i = 0; $i < 50; $i++) {
+    $ciPost($admin, ['a' => 'check', 'id' => (string)$c70]);
+    if (!empty($admin->json['done']) || $admin->status !== 200) {
+        break;
+    }
+}
+$admin->get($ci . '&a=lines&id=' . $c70 . '&kind=member');
+$l70 = [];
+foreach ((array)($admin->json['lines'] ?? []) as $l) {
+    $l70[$l['values']['member_no'] ?? ''] = $l;
+}
+Checks::true('Members: the joint member with no date of birth and a water account no. not on file good: "it is recorded for the member with this number ... then its bill balances are posted to it"',
+    ($l70['E70-001']['errors'] ?? ['x']) === [] && str_contains(implode(' ', $l70['E70-001']['notes'] ?? []), 'Water account no. ' . $no70 . 'A is not on file: it is recorded for the member with this number (no rate code yet')
+    && str_contains(implode(' ', $l70['E70-001']['notes'] ?? []), 'set its rate code and pipe size on Water Service Accounts before its first reading'), json_encode($l70['E70-001'] ?? null));
+Checks::true('...the institution (ASN) with no date of birth good', ($l70['E70-002']['errors'] ?? ['x']) === []);
+Checks::true('...the regular member with no date of birth in red, the date of birth cell named', str_contains(implode(' ', $l70['E70-003']['errors'] ?? []), 'Enter the date of birth. It may be left blank only for')
+    && in_array('birth_date', $l70['E70-003']['cells'] ?? [], true));
+$admin->get($ci . '&a=lines&id=' . $c70 . '&kind=bill');
+Checks::true('Bill balances: the two balances of the accounts to record good', ($admin->json['total'] ?? 0) === 2 && !array_filter((array)($admin->json['lines'] ?? []), fn($l) => $l['errors']), substr($admin->body, 0, 300));
+$ciPost($admin, ['a' => 'edit', 'id' => (string)$c70, 'line' => (string)($l70['E70-003']['id'] ?? 0), 'field' => 'birth_date', 'value' => '1990-02-14']);
+Checks::eq('...the date of birth entered in the review: no line in red', 0, (int)($admin->json['summary']['bad'] ?? -1));
+for ($i = 0; $i < 50; $i++) {
+    $ciPost($admin, ['a' => 'save', 'id' => (string)$c70]);
+    if (!empty($admin->json['done']) || $admin->status !== 200) {
+        break;
+    }
+}
+Checks::true('Save: the three members saved', ($admin->json['done'] ?? false) === true && ($admin->json['saved'] ?? 0) === 3, substr($admin->body, 0, 300));
+$w70 = DB::all('SELECT w.*, m.member_no FROM water_accounts w JOIN members m ON m.party_id = w.party_id WHERE w.account_number IN (:a, :b) ORDER BY w.account_number', ['a' => $no70 . 'A', 'b' => $no70 . 'B']);
+$accts = array_merge($accts, array_map(fn($w) => (int)$w['pkey'], $w70));
+Checks::true('...water accounts ' . $no70 . 'A and ' . $no70 . 'B recorded with the numbers of the file, the members\' (the same party), active, no rate code yet',
+    count($w70) === 2 && $w70[0]['member_no'] === 'E70-001' && $w70[1]['member_no'] === 'E70-002' && $w70[0]['rc_id'] === null && $w70[1]['rc_id'] === null && $w70[0]['status'] === 'A'
+    && (int)$q("SELECT water_account_id FROM members WHERE member_no = 'E70-001'") === (int)$w70[0]['pkey'], json_encode($w70));
+Checks::eq('...their bill balances posted to them', [640.0, 180.0], array_map(fn($w) => $money($q("SELECT SUM(total_amount) FROM one_time_bills WHERE member_id = :m AND status = 'unpaid'", ['m' => $w['pkey']])), $w70));
+Checks::eq('...no date of birth for the joint and institutional members, the regular member\'s as entered', [null, null, '1990-02-14'],
+    DB::column("SELECT birth_date FROM members WHERE member_no IN ('E70-001', 'E70-002', 'E70-003') ORDER BY member_no"));
+Checks::eq('...the savings account, time deposit and loan made with the numbers of the file', [1, 1, 1], [(int)$q("SELECT COUNT(*) FROM sav_accounts WHERE account_no = 'E70-SA-1'"),
+    (int)$q("SELECT COUNT(*) FROM td_placements WHERE certificate_no = 'E70-TD-1'"), (int)$q("SELECT COUNT(*) FROM loan_accounts WHERE loan_no = 'E70-LN-1'")]);
+$admin->get('water/views/member_list.php?search=' . rawurlencode($no70 . 'A'));
+Checks::true('Water Service Accounts lists the account recorded, with No Rate Code', $admin->status === 200 && str_contains($admin->body, $no70 . 'A') && str_contains($admin->body, 'No Rate Code') && !$bad64($admin->body));
+$admin->get('index.php?p=coop.members&a=import');
+Checks::true('Import Members: the date of birth may be left blank for a joint or institutional member type', $admin->status === 200 && !$bad64($admin->body)
+    && str_contains($admin->body, 'The date of birth may be left blank for a joint or institutional member type (') && str_contains($admin->body, 'of any member type'));
+Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

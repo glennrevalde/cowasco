@@ -129,9 +129,9 @@ final class ConsolidatedImport
             // the water module is not installed
         }
         $f += [
-            'water_account_no' => ['section' => 'water', 'label' => 'Water account no.', 'size' => 'sm', 'hint' => 'The member\'s water-service account (Water Service Accounts): the member becomes the same person as its holder, and the member\'s bill balances go to it.'],
-            'water_rate_code' => ['section' => 'water', 'label' => 'Water rate code', 'type' => 'select', 'options' => $rateCodes, 'size' => 'md', 'more' => true, 'hint' => 'To open a water-service account for the member: the rate code / classification (Rate Codes), with the pipe size.'],
-            'water_pipe_size' => ['section' => 'water', 'label' => 'Water pipe size', 'type' => 'select', 'options' => $pipes, 'size' => 'sm', 'more' => true, 'hint' => 'The pipe size of the water-service account to open: its name (1/2 inch, 3/4 inch ...) or its code (1/2, 3/4 ...).'],
+            'water_account_no' => ['section' => 'water', 'label' => 'Water account no.', 'size' => 'sm', 'hint' => 'The member\'s water-service account no. An account on file (Water Service Accounts): the member becomes the same person as its holder. A number not on file (the former system\'s): the account is recorded for the member with that number. The member\'s bill balances go to it.'],
+            'water_rate_code' => ['section' => 'water', 'label' => 'Water rate code', 'type' => 'select', 'options' => $rateCodes, 'size' => 'md', 'more' => true, 'hint' => 'The rate code / classification (Rate Codes) of a water-service account to open: with the water account no. not on file, or alone (the next account no.). Blank: the rate code of the page; none, for an account no. not on file (set it on Water Service Accounts).'],
+            'water_pipe_size' => ['section' => 'water', 'label' => 'Water pipe size', 'type' => 'select', 'options' => $pipes, 'size' => 'sm', 'more' => true, 'hint' => 'The pipe size of the water-service account to open: its name (1/2 inch, 3/4 inch ...) or its code (1/2, 3/4 ...). Blank: the pipe size of the page.'],
             'water_zone' => ['section' => 'water', 'label' => 'Water zone', 'type' => 'num', 'size' => 'xs', 'more' => true, 'hint' => 'The zone of the account to open (a number).'],
             'water_sequence' => ['section' => 'water', 'label' => 'Meter sequence', 'size' => 'sm', 'more' => true, 'hint' => 'The reading sequence of the account to open.'],
             'water_connection_date' => ['section' => 'water', 'label' => 'Connection date', 'type' => 'date', 'size' => 'sm', 'more' => true, 'hint' => 'The connection date of the account to open. Blank: today.'],
@@ -467,6 +467,9 @@ final class ConsolidatedImport
             'class_id' => '',
             'installments' => '1',
             'payment_mode' => 'Monthly',
+            // a water-service account to open (an account no. not on file, or a row with a rate code or pipe size only)
+            'water_rate_code' => '',
+            'water_pipe_size' => '',
         ];
     }
 
@@ -703,7 +706,7 @@ final class ConsolidatedImport
     public static function setOptions(array $b, array $posted): array
     {
         $o = $b['options'];
-        foreach (['cut_off_date', 'savings_txn_code', 'balancing_account', 'class_id', 'installments', 'payment_mode'] as $k) {
+        foreach (['cut_off_date', 'savings_txn_code', 'balancing_account', 'class_id', 'installments', 'payment_mode', 'water_rate_code', 'water_pipe_size'] as $k) {
             if (array_key_exists($k, $posted)) {
                 $o[$k] = mb_substr(trim((string)$posted[$k]), 0, 60);
             }
@@ -928,16 +931,48 @@ final class ConsolidatedImport
     {
         $low = fn($v) => ($v = mb_strtolower(trim((string)$v))) === '' ? null : mb_substr($v, 0, 60);
         $amount = fn($v) => ($a = CsvReview::amount((string)$v)) === null || abs((float)$a) > 9999999999999 ? null : $a;
+        // a member: the name with the date of birth, or with none for a joint or institutional member type
+        $person = function () use ($vals): ?string {
+            $last = trim((string)($vals['last_name'] ?? ''));
+            if ($last === '' || trim((string)($vals['first_name'] ?? '')) === '') {
+                return null;
+            }
+            $raw = trim((string)($vals['birth_date'] ?? ''));
+            $bd = $raw !== '' ? CsvReview::date($raw) : null;
+            if (!$bd && ($raw !== '' || !self::typeWithoutBirth((string)($vals['member_type'] ?? '')))) {
+                return null;
+            }
+            return mb_substr(mb_strtolower(Members::fullName(['last_name' => $last, 'first_name' => trim((string)$vals['first_name']), 'middle_name' => self::middle((string)($vals['middle_name'] ?? '')),
+                'suffix' => trim((string)($vals['suffix'] ?? ''))])), 0, 178) . '|' . ($bd ?? '');
+        };
         return match ($kind) {
-            'member' => [$low($vals['member_no'] ?? ''), ($last = trim((string)($vals['last_name'] ?? ''))) !== '' && trim((string)($vals['first_name'] ?? '')) !== '' && ($bd = CsvReview::date((string)($vals['birth_date'] ?? '')))
-                ? mb_substr(mb_strtolower(Members::fullName(['last_name' => $last, 'first_name' => trim((string)$vals['first_name']), 'middle_name' => self::middle((string)($vals['middle_name'] ?? '')), 'suffix' => trim((string)($vals['suffix'] ?? ''))])) . '|' . $bd, 0, 190)
-                : null, $low($vals['water_account_no'] ?? ''), null],
+            'member' => [$low($vals['member_no'] ?? ''), $person(), $low($vals['water_account_no'] ?? ''), null],
             'savings' => [$low($vals['savings_account_no'] ?? ''), null, null, $amount($vals['savings_balance'] ?? '')],
             'td' => [$low($vals['td_certificate_no'] ?? ''), null, null, $amount($vals['td_principal'] ?? '')],
             'loan' => [$low($vals['loan_no'] ?? ''), null, null, $amount($vals['loan_principal'] ?? '')],
             // a bill balance: its billing type (the share capital balances make no journal entry, so need no class)
             default => [bbu_type_key((string)($vals['bill_type'] ?? '')), null, null, $amount($vals['bill_balance'] ?? '')],
         };
+    }
+
+    /** Whether a member type of a file (its code or name) is one imported without a date of birth (joint, institutional) */
+    private static function typeWithoutBirth(string $type): bool
+    {
+        $type = mb_strtolower(trim($type));
+        if ($type === '') {
+            return false;
+        }
+        $optional = self::memo('types_no_birth', function () {
+            $out = [];
+            foreach (Members::types() as $t) {
+                if (CsvImports::birthOptional($t)) {
+                    $out[mb_strtolower((string)$t['code'])] = true;
+                    $out[mb_strtolower((string)$t['name'])] = true;
+                }
+            }
+            return $out;
+        });
+        return isset($optional[$type]);
     }
 
     private static function middle(string $v): string
@@ -1111,7 +1146,9 @@ final class ConsolidatedImport
                 $first = DB::value("SELECT MIN(line_no) FROM coop_import_lines WHERE batch_id = :b AND kind = 'member' AND status IN ('pending', 'saved') AND key_person = :k AND id <> :id",
                     ['b' => $b['id'], 'k' => $ml['key_person'], 'id' => $mid]);
                 if ($first && (int)$first < $line) {
-                    $err($mid, 'The same person (name and date of birth) is also on line ' . $first . ' of the file, with another member no.', ['last_name', 'first_name', 'birth_date']);
+                    $err($mid, str_ends_with((string)$ml['key_person'], '|')
+                        ? 'The same name, with no date of birth, is also on line ' . $first . ' of the file, with another member no.'
+                        : 'The same person (name and date of birth) is also on line ' . $first . ' of the file, with another member no.', ['last_name', 'first_name', 'birth_date']);
                 }
             }
             [$types, $branches] = self::memo('types_branches', function () {
@@ -1155,7 +1192,7 @@ final class ConsolidatedImport
         }
 
         // ---------------------------------------------------- the water-service account
-        $water = self::checkWater($b, $ml, $mv, $existing, $memberName, $err, $note);
+        $water = self::checkWater($b, $o, $ml, $mv, $existing, $memberName, $err, $note);
 
         // ---------------------------------------------------- savings
         $savRows = [];
@@ -1350,7 +1387,7 @@ final class ConsolidatedImport
             }
         }
         if ($water) {
-            $parts[] = $water['virtual'] ? 'a water-service account to open' : 'water account ' . $water['no'];
+            $parts[] = $water['virtual'] ? ($water['open']['account_number'] !== '' ? 'water account ' . $water['no'] . ' to record' : 'a water-service account to open') : 'water account ' . $water['no'];
         }
         if ($fsc) {
             $parts[] = 'fixed share capital billing of ' . Dec::money($fsc['amount']) . ' ' . strtolower(ShareCapitalBilling::FREQUENCIES[$fsc['frequency']][0]);
@@ -1549,31 +1586,55 @@ final class ConsolidatedImport
     }
 
     /**
-     * The member's water-service account: named by its account no., or opened from a rate code and a pipe size, or the
-     * member's own (a member on file). Returns ['no', 'virtual', 'pkey', 'party_id', 'member_party', 'open' => fields]
-     * or null when the member has none.
+     * The member's water-service account: an account on file named by its account no.; an account no. not on file
+     * (the number of the former system), opened for the member with that number before its bill balances are posted;
+     * an account opened from a rate code and a pipe size (the next number); or the member's own (a member on file).
+     * The rate code and pipe size of an account to open are the row's, else the page's (Values for the blank cells);
+     * an account no. not on file may be opened without a rate code. Returns ['no', 'virtual', 'pkey', 'party_id',
+     * 'member_party', 'open' => fields] or null when the member has none.
      */
-    private static function checkWater(array $b, array $ml, array $mv, ?array $existing, string $name, callable $err, callable $note): ?array
+    private static function checkWater(array $b, array $o, array $ml, array $mv, ?array $existing, string $name, callable $err, callable $note): ?array
     {
         $mid = (int)$ml['id'];
         $no = trim((string)($mv['water_account_no'] ?? ''));
         $rc = trim((string)($mv['water_rate_code'] ?? ''));
         $pipe = trim((string)($mv['water_pipe_size'] ?? ''));
         if (!MemberDefaults::waterReady()) {
-            if ($no !== '' || $rc !== '') {
+            if ($no !== '' || $rc !== '' || $pipe !== '') {
                 $err($mid, 'The water billing module is not installed: the water columns cannot be imported.', ['water_account_no']);
             }
             return null;
         }
-        if ($no !== '' && ($rc !== '' || $pipe !== '')) {
-            $err($mid, 'Give the water account no. of an account on file, or the rate code and pipe size of an account to open, not both.', ['water_account_no', 'water_rate_code']);
-            return null;
-        }
         if ($no !== '') {
-            $w = DB::row('SELECT * FROM water_accounts WHERE account_number = :n', ['n' => $no]) ?: (ctype_digit($no) ? DB::row("SELECT * FROM water_accounts WHERE pkey = :n AND (account_number IS NULL OR account_number = '')", ['n' => (int)$no]) : null);
-            if (!$w) {
-                $err($mid, 'No water-service account ' . $no . ' (Water Service Accounts).', ['water_account_no']);
+            if (mb_strlen($no) > 50 || !preg_match('~^[A-Za-z0-9 ._/-]+$~u', $no)) {
+                $err($mid, 'The water account no. "' . $no . '" may have up to 50 letters, numbers, spaces, periods, underscores, slashes and hyphens.', ['water_account_no']);
                 return null;
+            }
+            // the same account no. on another member's line of the file
+            $first = DB::value("SELECT MIN(line_no) FROM coop_import_lines WHERE batch_id = :b AND kind = 'member' AND status IN ('pending', 'saved') AND key_water = :k AND id <> :id",
+                ['b' => $b['id'], 'k' => mb_strtolower(mb_substr($no, 0, 60)), 'id' => $mid]);
+            if ($first && (int)$first < (int)$ml['line_no']) {
+                $err($mid, 'Water account no. ' . $no . ' is also on line ' . $first . ' of the file (another member).', ['water_account_no']);
+                return null;
+            }
+            $w = self::waterOnFile($no);
+            if (!$w) {
+                // not on file: the account of the former system, recorded first with its number, then its bill balances
+                $open = self::waterOpenFields($mv, $o, $err, $mid, true);
+                if (!$open) {
+                    return null;
+                }
+                $open['account_number'] = $no;
+                $mine = $existing ? MemberDefaults::waterAccounts($existing) : [];
+                $note($mid, 'Water account no. ' . $no . ' is not on file: it is recorded for the member with this number (' . $open['label'] . '), then its bill balances are posted to it.'
+                    . ($mine ? ' The member keeps water account ' . implode(', ', array_map(fn($x) => (string)($x['account_number'] ?: $x['pkey']), $mine)) . ' as well.' : ''));
+                if (!$open['rc_id']) {
+                    $note($mid, 'Account ' . $no . ' has no rate code yet: set its rate code and pipe size on Water Service Accounts before its first reading (or choose the water rate code under Values for the blank cells).');
+                }
+                return ['no' => $no, 'virtual' => true, 'pkey' => 0, 'party_id' => null, 'member_party' => false, 'open' => $open];
+            }
+            if ($rc !== '' || $pipe !== '') {
+                $note($mid, 'Water account no. ' . $no . ' is on file: its own rate code and pipe size stay (Water Service Accounts); those of the line are not used.');
             }
             if (strtoupper((string)$w['status']) !== 'A') {
                 $err($mid, 'Water-service account ' . $no . ' is not active.', ['water_account_no']);
@@ -1598,17 +1659,11 @@ final class ConsolidatedImport
                 }
                 $note($mid, 'Becomes the same person as the holder of water-service account ' . $no . ' (' . $holder . ').');
             }
-            $first = DB::value("SELECT MIN(line_no) FROM coop_import_lines WHERE batch_id = :b AND kind = 'member' AND status IN ('pending', 'saved') AND key_water = :k AND id <> :id",
-                ['b' => $b['id'], 'k' => mb_strtolower($no), 'id' => $mid]);
-            if ($first && (int)$first < (int)$ml['line_no']) {
-                $err($mid, 'Water-service account ' . $no . ' is also on line ' . $first . ' of the file (another member).', ['water_account_no']);
-                return null;
-            }
             return ['no' => (string)($w['account_number'] ?: $w['pkey']), 'virtual' => false, 'pkey' => (int)$w['pkey'], 'party_id' => $w['party_id'] ? (int)$w['party_id'] : null,
                 'member_party' => (bool)$owner, 'open' => null];
         }
         if ($rc !== '' || $pipe !== '') {
-            $open = self::waterOpenFields($mv, $err, $mid);
+            $open = self::waterOpenFields($mv, $o, $err, $mid, false);
             if (!$open) {
                 return null;
             }
@@ -1632,16 +1687,28 @@ final class ConsolidatedImport
         return null;
     }
 
-    /** The water-service account to open: the rate code, pipe size, zone, sequence and connection date checked */
-    private static function waterOpenFields(array $mv, callable $err, int $mid): ?array
+    /**
+     * The water-service account to open: the rate code, pipe size, zone, sequence and connection date checked. A blank
+     * rate code or pipe size is the page's (Values for the blank cells). An account named by its account no. ($numbered)
+     * may be opened without a rate code: its pipe size is then the row's, the page's, else the first active one.
+     */
+    private static function waterOpenFields(array $mv, array $o, callable $err, int $mid, bool $numbered): ?array
     {
         $rcRaw = trim((string)($mv['water_rate_code'] ?? ''));
         $pipeRaw = trim((string)($mv['water_pipe_size'] ?? ''));
         $ok = true;
         $rc = null;
-        if ($rcRaw === '') {
-            $err($mid, 'Enter the water rate code of the account to open.', ['water_rate_code']);
-            $ok = false;
+        $pipe = null;
+        // the page's rate code and pipe size, by their id (as chosen from the lists)
+        $pageRc = $rcRaw === '' && ctype_digit((string)($o['water_rate_code'] ?? '')) ? DB::row('SELECT rc_id, rc_code, rc_name FROM rate_code WHERE rc_id = :id', ['id' => (int)$o['water_rate_code']]) : null;
+        $pagePipe = $pipeRaw === '' && ctype_digit((string)($o['water_pipe_size'] ?? '')) ? DB::row('SELECT * FROM water_pipe_sizes WHERE pipe_size_id = :id', ['id' => (int)$o['water_pipe_size']]) : null;
+        if ($pageRc) {
+            $rc = $pageRc;
+        } elseif ($rcRaw === '') {
+            if (!$numbered) {
+                $err($mid, 'Enter the water rate code of the account to open (or choose it under Values for the blank cells).', ['water_rate_code']);
+                $ok = false;
+            }
         } else {
             $hits = self::rateCodeHits($rcRaw);
             if (count($hits) === 1) {
@@ -1654,10 +1721,24 @@ final class ConsolidatedImport
                 $ok = false;
             }
         }
-        $pipe = null;
-        if ($pipeRaw === '') {
-            $err($mid, 'Enter the pipe size of the water-service account to open.', ['water_pipe_size']);
-            $ok = false;
+        if ($pagePipe) {
+            $pipe = $pagePipe;
+            if ((int)$pipe['is_active'] !== 1) {
+                $err($mid, 'The pipe size chosen under Values for the blank cells (' . $pipe['size_label'] . ') is not active (Water Meter Rates).', ['water_pipe_size']);
+                $ok = false;
+            }
+        } elseif ($pipeRaw === '') {
+            if ($rc || !$numbered) {
+                $err($mid, 'Enter the pipe size of the water-service account to open (or choose it under Values for the blank cells).', ['water_pipe_size']);
+                $ok = false;
+            } else {
+                // no rate code yet: the first active pipe size, until the rate code and pipe size are set
+                $pipe = DB::row('SELECT * FROM water_pipe_sizes WHERE is_active = 1 ORDER BY pipe_size_id LIMIT 1');
+                if (!$pipe) {
+                    $err($mid, 'No active pipe size is set up (Water Meter Rates): a water-service account cannot be opened.', ['water_account_no']);
+                    $ok = false;
+                }
+            }
         } else {
             $pipe = self::pipeSizeOf($pipeRaw);
             if (!$pipe || (int)$pipe['is_active'] !== 1) {
@@ -1690,8 +1771,16 @@ final class ConsolidatedImport
             $err($mid, 'The connection date "' . $date . '" is not a date before today.', ['water_connection_date']);
             $ok = false;
         }
-        return $ok ? ['rc_id' => (int)$rc['rc_id'], 'pipe_size_id' => (int)$pipe['pipe_size_id'], 'zone' => $zone !== '' ? (int)$zone : null, 'sequence' => $seq !== '' ? $seq : null,
-            'connection_date' => $conn, 'label' => 'rate code ' . trim($rc['rc_code'] . ' ' . $rc['rc_name']) . ', pipe ' . $pipe['size_label']] : null;
+        return $ok ? ['rc_id' => $rc ? (int)$rc['rc_id'] : null, 'pipe_size_id' => (int)$pipe['pipe_size_id'], 'zone' => $zone !== '' ? (int)$zone : null, 'sequence' => $seq !== '' ? $seq : null,
+            'connection_date' => $conn, 'account_number' => '',
+            'label' => ($rc ? 'rate code ' . trim($rc['rc_code'] . ' ' . $rc['rc_name']) . ($pageRc ? ' (the page\'s)' : '') : 'no rate code yet') . ', pipe ' . $pipe['size_label'] . ($pagePipe ? ' (the page\'s)' : '')] : null;
+    }
+
+    /** A water-service account on file by its account no., or by its key when it has no account no. */
+    private static function waterOnFile(string $no): ?array
+    {
+        return DB::row('SELECT * FROM water_accounts WHERE account_number = :n', ['n' => $no])
+            ?: (ctype_digit($no) ? DB::row("SELECT * FROM water_accounts WHERE pkey = :n AND (account_number IS NULL OR account_number = '')", ['n' => (int)$no]) : null);
     }
 
     /** The rate codes a water_rate_code cell names: by its id, code, name, or code and name */
@@ -2211,13 +2300,41 @@ final class ConsolidatedImport
         }
         $has = fn(string $key) => (bool)DB::value("SELECT id FROM coop_import_lines WHERE batch_id = :b AND kind = 'member' AND status = 'pending' AND vals LIKE :k LIMIT 1",
             ['b' => $b['id'], 'k' => '%"' . $key . '":%']);
-        if ($has('water_rate_code') && !Access::can('water.member_list', 'create')) {
+        if (!Access::can('water.member_list', 'create') && ($has('water_rate_code') || $has('water_pipe_size') || self::waterToRecord($b))) {
             $missing[] = 'Create on Water Service Accounts (water-service accounts are opened)';
         }
         if ($has('fsc_amount') && !Access::can('water.share_capital_billing', 'create')) {
             $missing[] = 'Create on Fixed Share Capital Billing';
         }
         return $missing;
+    }
+
+    /** Whether a member line still to save names a water account no. that is not on file (an account to record) */
+    private static function waterToRecord(array $b): bool
+    {
+        if (!MemberDefaults::waterReady()) {
+            return false;
+        }
+        $nos = DB::column("SELECT DISTINCT key_water FROM coop_import_lines WHERE batch_id = :b AND kind = 'member' AND status = 'pending' AND key_water IS NOT NULL", ['b' => $b['id']]);
+        foreach (array_chunk($nos, 500) as $chunk) {
+            $in = implode(',', array_fill(0, count($chunk), '?'));
+            $found = [];
+            foreach (DB::column("SELECT LOWER(account_number) FROM water_accounts WHERE account_number IN ($in)", $chunk) as $n) {
+                $found[(string)$n] = true;
+            }
+            $ids = array_values(array_filter($chunk, fn($v) => !isset($found[$v]) && ctype_digit((string)$v)));
+            if ($ids) {
+                foreach (DB::column("SELECT pkey FROM water_accounts WHERE (account_number IS NULL OR account_number = '') AND pkey IN (" . implode(',', array_map('intval', $ids)) . ')') as $k) {
+                    $found[(string)$k] = true;
+                }
+            }
+            foreach ($chunk as $v) {
+                if (!isset($found[(string)$v])) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -2340,7 +2457,8 @@ final class ConsolidatedImport
                         $refs[$mid] = 'Member ' . $c['existing']['member_no'] . ' (on file)';
                     }
                 }
-                // 2. the water-service accounts: opened, or the account named (the member's from now on)
+                // 2. the water-service accounts, before the bill balances: an account no. not on file recorded with its
+                // number, an account opened from a rate code and pipe size, or the account named (the member's from now on)
                 $waterNo = [];
                 foreach ($ctx as $mid => $c) {
                     if (!$c['water']) {
@@ -2348,12 +2466,10 @@ final class ConsolidatedImport
                     }
                     $m = $memberOf[$mid];
                     if ($c['water']['virtual']) {
-                        $w = $c['water']['open'];
-                        DB::update('members', ['water_rc_id' => $w['rc_id'], 'water_pipe_size_id' => $w['pipe_size_id'], 'water_zone' => $w['zone'], 'water_sequence' => $w['sequence'],
-                            'water_connection_date' => $w['connection_date'], 'water_connection_status' => 'active'], 'id = :id', ['id' => $m['id']]);
-                        $pkey = MemberDefaults::applyWater((int)$m['id'], self::PAGE);
+                        $pkey = MemberDefaults::openWaterAccount((int)$m['id'], $c['water']['open'], self::PAGE,
+                            'Water-service account of member ' . $m['member_no'] . ', recorded by the Consolidated Import (' . $file . ')');
                         $waterNo[$mid] = (string)(DB::value('SELECT account_number FROM water_accounts WHERE pkey = :p', ['p' => $pkey]) ?: $pkey);
-                        $refs[$mid] .= ', water account ' . $waterNo[$mid] . ' opened';
+                        $refs[$mid] .= ', water account ' . $waterNo[$mid] . ' ' . ($c['water']['open']['account_number'] !== '' ? 'recorded' : 'opened');
                         $made['water']++;
                     } else {
                         $waterNo[$mid] = $c['water']['no'];
@@ -2498,6 +2614,12 @@ final class ConsolidatedImport
         $cut = Coop::addDays(substr(today(), 0, 8) . '01', -1);
         $water = (string)(DB::value("SELECT w.account_number FROM water_accounts w WHERE w.status = 'A' AND NOT EXISTS (SELECT 1 FROM members m WHERE m.party_id = w.party_id) ORDER BY w.pkey LIMIT 1") ?: '');
         $waterName = $water !== '' ? DB::row('SELECT lastname, firstname FROM water_accounts WHERE account_number = :n', ['n' => $water]) : null;
+        if ($water === '' && MemberDefaults::waterReady()) {
+            // no account on file to name: an account no. of the former system, recorded for the member with its bill balance
+            for ($n = 10001; $n < 10200 && self::waterOnFile((string)$n); $n++) {
+            }
+            $water = (string)$n;
+        }
         $codes = [];
         try {
             foreach (DB::column('SELECT code FROM bill_codes ORDER BY code_id') as $c) {
@@ -2509,7 +2631,8 @@ final class ConsolidatedImport
         $m1 = ['member_no' => '100301', 'last_name' => $waterName['lastname'] ?? 'Dela Cruz', 'first_name' => $waterName['firstname'] ?? 'Juan', 'middle_name' => 'Santos',
             'birth_date' => '1985-04-12', 'gender' => 'M', 'civil_status' => 'married', 'member_type' => $type, 'membership_date' => '2015-06-01', 'barangay' => 'Poblacion',
             'city' => 'San Isidro', 'province' => 'Nueva Ecija', 'mobile' => '09171234567', 'water_account_no' => $water,
-            // an account on file is given by its account no. alone: the rate code and pipe size open a new one
+            // an account no. alone: an account on file, or the former system's number recorded for the member (without a
+            // rate code, or with the page's); a rate code and pipe size alone open a new one with the next number
             'water_rate_code' => '', 'water_pipe_size' => ''];
         // the second member opens a water-service account: a rate code and pipe size of a complete tariff
         $m2 = ['member_no' => '100302', 'last_name' => 'Reyes', 'first_name' => 'Maria Luisa', 'middle_name' => '-', 'birth_date' => '03/28/1990', 'gender' => 'F', 'civil_status' => 'single',

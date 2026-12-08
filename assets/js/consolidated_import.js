@@ -131,6 +131,11 @@
   const undoWrap = root.querySelector('[data-ci-undowrap]');
   const undoText = root.querySelector('[data-ci-undotext]');
   statusPick.value = st.status;
+  // the messages under a line wrap to the visible width of the lines and stay in view when they scroll sideways
+  const scroller = root.querySelector('[data-ci-scroll]');
+  const fit = () => { if (scroller && scroller.clientWidth) root.style.setProperty('--csvr-vw', scroller.clientWidth + 'px'); };
+  fit();
+  window.addEventListener('resize', fit);
 
   // ------------------------------------------------------------------ the counts above the lines
   function paintSummary() {
@@ -272,6 +277,7 @@
       const empty = '<tbody class="csvr-none"><tr><td colspan="' + (cols().filter((c) => !c.more).length + 3) + '">'
         + (st.q || st.bad ? 'No line matches.' : (st.status === 'removed' ? 'No line removed.' : 'No ' + esc(kinds[st.kind].many) + ' in this file.')) + '</td></tr></tbody>';
       table.innerHTML = head() + (j.lines.length ? j.lines.map(lineHtml).join('') : empty);
+      fit();
       const from = j.total ? (j.page - 1) * cfg.pageLines + 1 : 0;
       root.querySelector('[data-ci-range]').textContent = j.total ? 'Lines ' + num(from) + ' to ' + num(from + j.lines.length - 1) + ' of ' + num(j.total) : '';
       root.querySelector('[data-ci-page]').textContent = 'Page ' + num(j.page) + ' of ' + num(j.pages);

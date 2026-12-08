@@ -769,7 +769,7 @@ if ($tab === 'profile'):
     <div class="table-responsive mt-3"><table class="table table-sm align-middle mb-0"><thead><tr><th>Water-service account</th><th>Rate code</th><th class="d-none d-md-table-cell">Zone</th><th>Connection</th><th class="d-none d-md-table-cell">Account</th></tr></thead><tbody>
       <?php foreach ($wAccounts as $w): ?><tr>
         <td><?= Access::page('water.member_list') ? '<a href="' . h(url('water.member_list', ['search' => $w['account_number']])) . '">' . h((string)$w['account_number']) . '</a>' : h((string)$w['account_number']) ?><?= (int)$w['pkey'] === (int)($wv['account']['pkey'] ?? 0) ? ' <span class="small text-muted">(these defaults)</span>' : '' ?></td>
-        <td><?= h(trim((string)$w['rc_code'] . ' ' . (string)$w['rc_name'])) ?></td><td class="d-none d-md-table-cell"><?= $w['zone'] !== null ? 'Zone ' . (int)$w['zone'] : '' ?></td>
+        <td><?= ($rcText = trim((string)$w['rc_code'] . ' ' . (string)$w['rc_name'])) !== '' ? h($rcText) : '<span class="text-muted">None yet</span>' ?></td><td class="d-none d-md-table-cell"><?= $w['zone'] !== null ? 'Zone ' . (int)$w['zone'] : '' ?></td>
         <td><?= ($w['connection_status'] ?? 'active') === 'disconnected' ? '<span class="text-danger">Disconnected</span>' . ($w['disconnected_at'] ? ' <span class="small text-muted">since ' . h(fdate(substr((string)$w['disconnected_at'], 0, 10))) . '</span>' : '') : '<span class="text-success">Connected</span>' ?></td>
         <td class="d-none d-md-table-cell"><?= ($w['status'] ?? 'A') === 'A' ? 'Active' : 'Inactive' ?></td></tr><?php endforeach; ?>
     </tbody></table></div>

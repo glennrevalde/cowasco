@@ -535,7 +535,10 @@ final class MemberDefaults
                 fail('The member has several water-service accounts: choose the one the Water Defaults are for.');
             }
         }
-        if ($rc || $pipe) {
+        // an account opened without a rate code (an import of the former system) keeps its pipe size until a rate code
+        // is chosen: the member's other details can be saved meanwhile
+        $noRateYet = $w && !$rc && $pipe && empty($w['rc_id']) && (int)$w['pipe_size_id'] === $pipe;
+        if (($rc || $pipe) && !$noRateYet) {
             if (!$rc || !$pipe) {
                 fail('Choose both the rate code / classification and the pipe size (Water Defaults).');
             }
@@ -580,6 +583,44 @@ final class MemberDefaults
         }
         self::setConnection(WaterAccounts::get((int)$w['pkey']), $m, $pageKey);
         return (int)$w['pkey'];
+    }
+
+    /**
+     * Opens a water-service account for the member as an import gives it: the account no. of the former system
+     * ($w['account_number'], or blank for the next number), the rate code (null: none yet, to be set on Water Service
+     * Accounts before the first reading), the pipe size, zone, meter sequence and connection date. The caller has
+     * checked them. A member without a water-service account gets its Water Defaults from it and has it as the
+     * account the defaults apply to; a member with accounts keeps them as they are and has one more. Returns the
+     * account (pkey).
+     */
+    public static function openWaterAccount(int $memberId, array $w, string $pageKey, string $reason): int
+    {
+        if (!self::waterReady()) {
+            fail('The water billing module is not installed.');
+        }
+        $m = Coop::member($memberId) ?? fail('Member not found.');
+        if (empty($m['party_id'])) {
+            Party::syncMember($memberId);
+            $m = Coop::member($memberId);
+        }
+        self::loadWaterHelpers();
+        $rc = !empty($w['rc_id']) ? (int)$w['rc_id'] : null;
+        $first = !self::waterAccounts($m);
+        if ($first) {
+            // the member's Water Defaults: a rate code with its pipe size, or neither (the account has a pipe size)
+            DB::update('members', ['water_rc_id' => $rc, 'water_pipe_size_id' => $rc ? (int)$w['pipe_size_id'] : null, 'water_zone' => $w['zone'] ?? null,
+                'water_sequence' => $w['sequence'] ?? null, 'water_connection_date' => $w['connection_date'] ?? null, 'water_connection_status' => 'active'], 'id = :id', ['id' => $memberId]);
+            $m = Coop::member($memberId);
+        }
+        $f = array_merge(self::waterOpenFields($m), [
+            'account_number' => trim((string)($w['account_number'] ?? '')), 'rc_id' => $rc, 'pipe_size_id' => !empty($w['pipe_size_id']) ? (int)$w['pipe_size_id'] : null,
+            'zone' => $w['zone'] ?? null, 'meter_sequence' => $w['sequence'] ?? null, 'connection_date' => ($w['connection_date'] ?? null) ?: today(), 'reason' => $reason,
+        ]);
+        $pkey = WaterAccounts::open($f, $pageKey);
+        if ($first) {
+            DB::update('members', ['water_account_id' => $pkey], 'id = :id', ['id' => $memberId]);
+        }
+        return $pkey;
     }
 
     /**

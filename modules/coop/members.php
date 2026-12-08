@@ -18,9 +18,10 @@ if (g('a') === 'import') {
         },
         'can_post' => $canPost, 'no_post' => 'You may read and check the file; uploading it (members created Active) needs the Approve right on Member Information.',
         'done' => url($pageKey, ['status' => 'active']), 'confirm' => 'Upload the members? Each one is created as an Active member.',
-        'intro' => 'Individual members of the former system: each row becomes a member with the status <strong>Active</strong>. Import the members first, then their savings and time deposits. '
+        'intro' => 'The members of the former system, of any member type: each row becomes a member with the status <strong>Active</strong>. Import the members first, then their savings and time deposits. '
             . 'The <strong>full template</strong> has a column for every other detail of the member (addresses, work, grouping, spouse, beneficiaries ...): keep only the columns you have.',
-        'help' => 'Dates as YYYY-MM-DD or MM/DD/YYYY. A member no. or a name and date of birth already on file is refused.',
+        'help' => 'Dates as YYYY-MM-DD or MM/DD/YYYY. The date of birth may be left blank for a joint or institutional member type (' . h(implode(', ', CsvImports::birthOptionalTypes()) ?: 'Associate - Joint, Regular - Joint, Associate - Institutional') . '). '
+            . 'A member no., or a name and date of birth (or a name with no date of birth), already on file is refused.',
     ];
     $state = CsvReview::handle($cfg);
     coop_layout('Import members', ['actions' => (Access::can('coop.consolidated_import', 'create') ? btn_link(url('coop.consolidated_import'), 'Consolidated Import', 'btn-outline-primary', 'files') . ' ' : '') . btn_link(url($pageKey), 'Member Center', 'btn-outline-secondary', 'arrow-left'), 'js' => ['js/csv_review.js']]);

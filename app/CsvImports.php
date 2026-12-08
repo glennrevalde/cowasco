@@ -43,7 +43,7 @@ final class CsvImports
                 'first_name' => ['label' => 'First name', 'req' => true],
                 'middle_name' => ['label' => 'Middle name', 'req' => true, 'hint' => 'Write - for a member who has none.'],
                 'suffix' => ['label' => 'Suffix', 'size' => 'xs', 'hint' => 'Jr., Sr., III ...'],
-                'birth_date' => ['label' => 'Date of birth', 'req' => true, 'type' => 'date', 'size' => 'sm', 'hint' => 'YYYY-MM-DD or MM/DD/YYYY.'],
+                'birth_date' => ['label' => 'Date of birth', 'req' => true, 'type' => 'date', 'size' => 'sm', 'hint' => 'YYYY-MM-DD or MM/DD/YYYY. May be left blank for a joint or institutional member type (Associate - Joint, Regular - Joint, Associate - Institutional).'],
                 'gender' => ['label' => 'Sex', 'type' => 'select', 'options' => ['F' => 'Female', 'M' => 'Male'], 'size' => 'sm'],
                 'civil_status' => ['label' => 'Civil status', 'type' => 'select', 'options' => Members::CIVIL, 'size' => 'sm'],
                 'member_type' => ['label' => 'Member type', 'req' => true, 'type' => 'select', 'options' => self::memberTypes(), 'size' => 'sm', 'hint' => 'The code or the name, as on Member Types.'],
@@ -436,6 +436,34 @@ final class CsvImports
         return $l;
     }
 
+    /** The member types imported without a date of birth: the joint and institutional ones */
+    public const BIRTH_OPTIONAL_KINDS = ['joint', 'institutional'];
+
+    /**
+     * Whether a member of this type may be imported without a date of birth: a joint or institutional member type
+     * (Associate - Joint, Regular - Joint, Associate - Institutional on Member Types)
+     */
+    public static function birthOptional(array $type): bool
+    {
+        return in_array((string)($type['member_kind'] ?? ''), self::BIRTH_OPTIONAL_KINDS, true)
+            || in_array(mb_strtolower(trim((string)($type['name'] ?? ''))), ['associate - joint', 'regular - joint', 'associate - institutional'], true);
+    }
+
+    /** The names of the active member types imported without a date of birth */
+    public static function birthOptionalTypes(): array
+    {
+        static $names = null;
+        if ($names === null || !self::$memo) {
+            $names = [];
+            foreach (Members::types() as $t) {
+                if ((int)$t['is_active'] === 1 && self::birthOptional($t)) {
+                    $names[] = (string)$t['name'];
+                }
+            }
+        }
+        return $names;
+    }
+
     private static function checkMember(array &$r, array $types, array $branches, array &$seen): array
     {
         $err = [];
@@ -450,9 +478,14 @@ final class CsvImports
                 $err[] = 'The ' . str_replace('_', ' ', $k) . ' is longer than ' . $len . ' characters.';
             }
         }
+        // the member type first: a joint or institutional member type needs no date of birth
+        $t = $types[mb_strtolower(trim((string)$r['member_type']))] ?? null;
+        $noBirth = $t && self::birthOptional($t);
         $birth = CsvReview::date((string)$r['birth_date']);
         if ($r['birth_date'] === '') {
-            $err[] = 'Enter the date of birth.';
+            if (!$noBirth) {
+                $err[] = 'Enter the date of birth.' . (($names = self::birthOptionalTypes()) ? ' It may be left blank only for ' . implode(', ', $names) . '.' : '');
+            }
         } elseif (!$birth) {
             $err[] = 'The date of birth "' . $r['birth_date'] . '" is not a date.';
         } elseif ($birth > today() || $birth < date('Y-m-d', strtotime('-120 years'))) {
@@ -475,11 +508,18 @@ final class CsvImports
                 $notes[] = 'The member was under 15 years old on the membership date.';
             }
         }
-        $t = $types[mb_strtolower(trim((string)$r['member_type']))] ?? null;
         if (trim((string)$r['member_type']) === '') {
             $err[] = 'Choose the member type.';
         } elseif (!$t) {
-            $err[] = 'Member type "' . $r['member_type'] . '" is not on Member Types.';
+            // a word that begins the names of member types ("Associate"): those types named
+            $given = mb_strtolower(trim((string)$r['member_type']));
+            $like = [];
+            foreach ($types as $x) {
+                if ((int)$x['is_active'] === 1 && str_starts_with(mb_strtolower((string)$x['name']), $given . ' ')) {
+                    $like[(int)$x['id']] = $x['name'] . ($x['code'] !== '' && $x['code'] !== null ? ' (' . $x['code'] . ')' : '');
+                }
+            }
+            $err[] = 'Member type "' . $r['member_type'] . '" is not on Member Types' . ($like ? ': write one of ' . implode(', ', $like) . ', or choose it.' : '.');
         } elseif ((int)$t['is_active'] !== 1) {
             $err[] = 'Member type ' . $t['name'] . ' is not active.';
         } else {
@@ -541,6 +581,17 @@ final class CsvImports
                 $err[] = $full . ', born ' . fdate($birth) . ', is already a member: ' . $dup . '.';
             } elseif (isset($seen[$key])) {
                 $err[] = 'The same person (name and date of birth) is also on line ' . $seen[$key] . ' of the file.';
+            }
+            $seen[$key] ??= (int)$r['_line'];
+        } elseif (trim((string)$r['last_name']) !== '' && trim((string)$r['first_name']) !== '' && $noBirth && $r['birth_date'] === '') {
+            // no date of birth (a joint or institutional member): the same name with no date of birth is the same member,
+            // as Member Information takes it
+            $dup = DB::value("SELECT member_no FROM members WHERE full_name = :n AND COALESCE(birth_date, '') = ''", ['n' => $full]);
+            $key = 'nb:' . mb_strtolower($full) . '|';
+            if ($dup) {
+                $err[] = $full . ', with no date of birth, is already a member: ' . $dup . '.';
+            } elseif (isset($seen[$key])) {
+                $err[] = 'The same name, with no date of birth, is also on line ' . $seen[$key] . ' of the file.';
             }
             $seen[$key] ??= (int)$r['_line'];
         }
@@ -1024,7 +1075,7 @@ final class CsvImports
             $x = self::memberExtraData($r);
             $id = Members::save($x['member'] + [
                 'member_no' => $no, 'member_kind' => 'individual', 'last_name' => trim((string)$r['last_name']), 'first_name' => trim((string)$r['first_name']),
-                'middle_name' => self::middle((string)$r['middle_name']) ?: null, 'suffix' => trim((string)$r['suffix']) ?: null, 'gender' => $r['gender'] ?: null, 'birth_date' => $r['birth_date'],
+                'middle_name' => self::middle((string)$r['middle_name']) ?: null, 'suffix' => trim((string)$r['suffix']) ?: null, 'gender' => $r['gender'] ?: null, 'birth_date' => $r['birth_date'] ?: null,
                 'civil_status' => $r['civil_status'] ?: null, 'member_type_id' => $types[$r['member_type']] ?? null,
                 'branch_id' => ($r['branch'] ?? '') !== '' ? ($branches[$r['branch']] ?? null) : Coop::defaultBranchId(), 'membership_date' => $r['membership_date'],
                 'res_street' => trim((string)$r['street']) ?: null, 'res_barangay' => trim((string)$r['barangay']), 'res_city' => trim((string)$r['city']), 'res_province' => trim((string)$r['province']),

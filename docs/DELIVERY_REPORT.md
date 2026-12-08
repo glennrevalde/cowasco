@@ -754,3 +754,24 @@ balance per asset or no entry, Run Depreciation going on after the depreciation 
 `2027_06_13_report_tools_financial.sql` (the pages table, MySQL 5.5), registered in `app/Schema.php`,
 `tools/install.php` and the bundled databases. The User's Manual has the Reporting section, the import of fixed assets,
 and the printing, export and loan views of Imported Records (five pictures new or taken again). See `UPGRADE_v69.txt`.
+
+## 46. Version 70: the Consolidated Import records a water account no. of the former system before its bill balances; no date of birth for joint and institutional members (workbook v31)
+
+Asked (ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v31.xlsx; mapped in `docs/ADDITIONAL_MODULE_V31_CHECKLIST.md`): on the
+importation file of the transition, the water account no. accepted first and recorded in the database, then the bill
+balances posted to it, the file giving both the water account no. and the bill balances of that account; the same for
+the savings, time deposits and loans, created by the file; no date of birth required for the member types Associate -
+Joint, Regular - Joint and Associate - Institutional.
+
+Built: the Consolidated Import accepts a water account no. that is not on file (`ConsolidatedImport::checkWater`,
+`waterOpenFields`): its bill balances are checked against it, and saving records it first with the number of the file
+for the member (`MemberDefaults::openWaterAccount`, `WaterAccounts::open` with a given number and no rate code), then the
+savings, time deposits, loans and bill balances. Its rate code and pipe size are the row's, else the page's (two new
+lists under Values for the blank cells), else none yet with a warning (Water Service Accounts sets them, many at once).
+An account no. on file is as before; a rate code on its line is no longer refused. Member Information saves a member
+whose account has no rate code yet. The savings, time deposits and loans were and are made with the numbers of the file;
+the page and the manual say so. Import Members and the Consolidated Import take no date of birth for the joint and
+institutional member types (`CsvImports::birthOptional`), the member saved with none and known by its name; the other
+types still need it, and "Associate" alone names the three types it begins. The messages under a line of the review
+stay in view when the lines scroll sideways. No migration. The User's Manual (chapter 13) has the new section on the
+water account no. of the former system with a picture. See `UPGRADE_v70.txt`.

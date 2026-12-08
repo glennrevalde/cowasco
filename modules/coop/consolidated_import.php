@@ -248,7 +248,9 @@ if (!$b):
             <li><strong>Several accounts on one row:</strong> number the columns of the second one, <code>savings2_code</code>, <code>savings2_balance</code>, <code>td2_principal</code>, <code>loan2_principal</code> ... (or <code>savings_code_2</code>).</li>
             <li><strong>Or on the rows under the member:</strong> a row with no member name or member no. adds its accounts to the member above. A row with the same member no., or the same name and date of birth, is the same member.</li>
             <li><strong>A member already on file:</strong> give the member no.; only the accounts and balances of the file are added.</li>
-            <li><strong>Water bill balances</strong> go to the member's water-service account: give its account no. in <code>water_account_no</code> (the member becomes the same person as its holder), or open one with <code>water_rate_code</code> and <code>water_pipe_size</code> (the Excel template lists the rate codes and pipe sizes on file).</li>
+            <li><strong>Water bill balances</strong> go to the member's water-service account: give its account no. in <code>water_account_no</code>. An account on file: the member becomes the same person as its holder. A number not on file (the former system's): the account is recorded for the member with that number first, then its bill balances are posted to it (with the <code>water_rate_code</code> and <code>water_pipe_size</code> of the row or of the page, or without a rate code). Or open one with the next number from <code>water_rate_code</code> and <code>water_pipe_size</code> (the Excel template lists the rate codes and pipe sizes on file).</li>
+            <li><strong>Savings, time deposits and loans</strong> are opened for the member with the numbers of the file (<code>savings_account_no</code>, <code>td_certificate_no</code>, <code>loan_no</code>), or the next numbers when blank.</li>
+            <li><strong>Date of birth:</strong> needed for every member except a joint or institutional member type (<?= h(implode(', ', CsvImports::birthOptionalTypes()) ?: 'Associate - Joint, Regular - Joint, Associate - Institutional') ?>).</li>
             <li><strong>Cut-off date:</strong> a <code>Cut-Off Date</code> column dates what a row brings: the savings balances, the totals paid on the loans, the time deposits and the bill balances. On the member's row it dates every line of the member; on a row under the member, the lines of that row. Blank: the cut-off date of the page.</li>
             <li><strong>Time deposits:</strong> <code>td_principal</code>, <code>td_accrued_interest</code>, <code>td_date_deposited</code>, <code>td_term</code>, <code>td_rate</code> and <code>td_maturity_date</code> (the term or the maturity date is enough), on the member's row or a row under it.</li>
           </ul>
@@ -296,6 +298,7 @@ $cfg = [
 $codes = CsvImports::importCodes();
 $accounts = LoanImport::accounts();
 $classOptions = Classes::ready() ? Classes::options(((int)($o['class_id'] ?? 0)) ?: null) : [];
+$waterOptions = MemberDefaults::waterReady() ? MemberDefaults::waterOptions() : [];
 ?>
 <div class="ci" id="ci" data-ci-batch data-url="<?= h(url($pageKey)) ?>" data-csrf="<?= h(csrf_token()) ?>" data-cfg="<?= h(json_encode($cfg, JSON_UNESCAPED_UNICODE)) ?>">
 
@@ -376,6 +379,16 @@ $classOptions = Classes::ready() ? Classes::options(((int)($o['class_id'] ?? 0))
             <div class="col-6"><label class="form-label" for="ciInst">Installments left</label><input class="form-control form-control-sm" id="ciInst" name="installments" inputmode="numeric" value="<?= h((string)$o['installments']) ?>"></div>
             <div class="col-6"><label class="form-label" for="ciMode">Installment payment mode</label><select class="form-select form-select-sm" id="ciMode" name="payment_mode" data-no-combo>
               <?php foreach (['Monthly', 'Quarterly', 'Semi-annually', 'Annually'] as $mo): ?><option<?= $mo === $o['payment_mode'] ? ' selected' : '' ?>><?= $mo ?></option><?php endforeach; ?></select></div>
+            <?php if ($waterOptions): ?>
+            <div class="col-12 ci-opts-sub">Water-service accounts to record</div>
+            <div class="col-sm-6"><label class="form-label" for="ciRate">Water rate code</label><select class="form-select form-select-sm" id="ciRate" name="water_rate_code">
+              <option value="">None yet (set on Water Service Accounts)</option>
+              <?php foreach ($waterOptions['rates'] as $rid => $label): ?><option value="<?= (int)$rid ?>"<?= (string)$rid === (string)$o['water_rate_code'] ? ' selected' : '' ?>><?= h((string)$label) ?></option><?php endforeach; ?></select></div>
+            <div class="col-sm-6"><label class="form-label" for="ciPipe">Water pipe size</label><select class="form-select form-select-sm" id="ciPipe" name="water_pipe_size" data-no-combo>
+              <option value="">The first active one</option>
+              <?php foreach ($waterOptions['pipes'] as $pid => $label): ?><option value="<?= (int)$pid ?>"<?= (string)$pid === (string)$o['water_pipe_size'] ? ' selected' : '' ?>><?= h((string)$label) ?></option><?php endforeach; ?></select></div>
+            <div class="col-12"><div class="form-text">A water account no. that is not on file is recorded for its member with that number, then its bill balances are posted to it. It takes the rate code and pipe size of its row, else these. With no rate code it is recorded without one: set it on Water Service Accounts before the first reading.</div></div>
+            <?php endif; ?>
           </div>
           <?php if ($canCreate): ?><div class="mt-3"><button class="btn btn-outline-primary btn-sm"><i class="bi bi-check2"></i> Use these values and check again</button></div><?php endif; ?>
         </div>

@@ -160,32 +160,50 @@ final class WaterAccounts
     }
 
     /**
-     * Opens a water-service account for a party already on file (a member, from Member Information > Water Defaults):
-     * the next account key (syssequence SysMemberIDSeq) and account number (from 50001), the address and the mobile
-     * number in the water address and contact tables, linked to the party and to its customer record. The caller has
-     * checked the rate code and pipe size. Returns the account key (water_accounts.pkey).
-     * $f: lastname, firstname, middlename, dateofbirth, placeofbirth, tinno, gender, civilstatus, occupation, zone,
-     *     meter_sequence, rc_id, pipe_size_id, connection_date, address_subgroup, party_id, customer_id,
-     *     housebldg, street, barangay, city, province, zip, mobile, reason
+     * Opens a water-service account for a party already on file (a member, from Member Information > Water Defaults,
+     * or the Consolidated Import): the next account key (syssequence SysMemberIDSeq) and the account number given
+     * (account_number: the number of the former system, refused when another account has it) or else the next one
+     * (from 50001), the address and the mobile number in the water address and contact tables, linked to the party
+     * and to its customer record. The caller has checked the rate code and pipe size; the rate code may be left out
+     * (set on Water Service Accounts before the first reading), and a missing pipe size is the first active one.
+     * Returns the account key (water_accounts.pkey).
+     * $f: account_number, lastname, firstname, middlename, dateofbirth, placeofbirth, tinno, gender, civilstatus,
+     *     occupation, zone, meter_sequence, rc_id, pipe_size_id, connection_date, address_subgroup, party_id,
+     *     customer_id, housebldg, street, barangay, city, province, zip, mobile, reason
      */
     public static function open(array $f, string $pageKey = 'water.member_list'): int
     {
         MemberDefaults::loadWaterHelpers();
         return DB::tx(function () use ($f, $pageKey) {
             $pdo = DB::pdo();
+            $given = trim((string)($f['account_number'] ?? ''));
+            if ($given !== '') {
+                if (mb_strlen($given) > 50) {
+                    fail('The water account no. ' . $given . ' is longer than 50 characters.');
+                }
+                if (DB::value('SELECT pkey FROM water_accounts WHERE account_number = :n', ['n' => $given])) {
+                    fail('Water account no. ' . $given . ' is already on file (Water Service Accounts).');
+                }
+            }
             $max = (int)DB::value('SELECT COALESCE(MAX(pkey), 0) FROM water_accounts');
             $pkey = sysseq_next_numeric($pdo, 'SysMemberIDSeq', $max);
-            $no = max(50001, (int)DB::value("SELECT COALESCE(MAX(CAST(account_number AS UNSIGNED)), 50000) FROM water_accounts WHERE account_number REGEXP '^[0-9]+$'") + 1);
-            for ($i = 0; $i < 100 && DB::value('SELECT pkey FROM water_accounts WHERE account_number = :n', ['n' => (string)$no]); $i++) {
-                $no++;
+            if ($given !== '') {
+                $no = $given;
+            } else {
+                $no = max(50001, (int)DB::value("SELECT COALESCE(MAX(CAST(account_number AS UNSIGNED)), 50000) FROM water_accounts WHERE account_number REGEXP '^[0-9]+$'") + 1);
+                for ($i = 0; $i < 100 && DB::value('SELECT pkey FROM water_accounts WHERE account_number = :n', ['n' => (string)$no]); $i++) {
+                    $no++;
+                }
             }
+            $pipe = !empty($f['pipe_size_id']) ? (int)$f['pipe_size_id']
+                : (int)(DB::value('SELECT pipe_size_id FROM water_pipe_sizes WHERE is_active = 1 ORDER BY pipe_size_id LIMIT 1') ?: 1);
             $date = !empty($f['connection_date']) ? (string)$f['connection_date'] : today();
             $row = [
                 'pkey' => $pkey, 'lastname' => $f['lastname'] ?? null, 'firstname' => $f['firstname'] ?? null, 'middlename' => $f['middlename'] ?? null,
                 'dateofbirth' => $f['dateofbirth'] ?? null, 'placeofbirth' => $f['placeofbirth'] ?? null, 'tinno' => $f['tinno'] ?? null, 'gender' => $f['gender'] ?? null,
                 'civilstatus' => $f['civilstatus'] ?? null, 'occupation' => $f['occupation'] ?? null, 'datecreated' => date('Y-m-d H:i:s'),
                 'createdby' => mb_substr((string)(Auth::user()['username'] ?? 'system'), 0, 45), 'status' => 'A', 'account_number' => (string)$no,
-                'zone' => $f['zone'] ?? null, 'meter_sequence' => $f['meter_sequence'] ?? null, 'rc_id' => (int)$f['rc_id'], 'pipe_size_id' => (int)$f['pipe_size_id'],
+                'zone' => $f['zone'] ?? null, 'meter_sequence' => $f['meter_sequence'] ?? null, 'rc_id' => !empty($f['rc_id']) ? (int)$f['rc_id'] : null, 'pipe_size_id' => $pipe,
                 'connection_date' => $date, 'party_id' => !empty($f['party_id']) ? (int)$f['party_id'] : null,
             ];
             if (Members::waterSubgroupReady()) {
