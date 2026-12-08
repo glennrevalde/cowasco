@@ -27,6 +27,9 @@ final class Members
     ];
     /** member grouping list => the length of the member column that keeps it */
     public const GROUPING_LISTS = ['account_class' => 40, 'account_group' => 60, 'address_subgroup' => 60, 'savings_group' => 60];
+
+    /** The kinds of account a member list is filtered by (Member Center, Batch Member Edit: "Per account") */
+    public const ACCOUNT_KINDS = ['share_capital' => 'Share Capital', 'savings' => 'Savings', 'time_deposit' => 'Time Deposit', 'loans' => 'Loans', 'water_bill' => 'Water Bill'];
     public const LIST_SINGULAR = [
         'account_class' => 'account class', 'account_group' => 'account group', 'address_subgroup' => 'address sub-group', 'savings_group' => 'savings group',
         'loan_purpose' => 'loan purpose', 'collateral_type' => 'collateral type', 'doc_type' => 'document type', 'id_type' => 'ID type',
@@ -376,6 +379,67 @@ final class Members
             }
         }
         return $ok;
+    }
+
+    /** The kinds of account offered by the "Per account" filter: Water Bill only with the water billing module */
+    public static function accountKindOptions(): array
+    {
+        $out = self::ACCOUNT_KINDS;
+        if (!MemberDefaults::waterReady()) {
+            unset($out['water_bill']);
+        }
+        return $out;
+    }
+
+    /**
+     * The condition of a member list (members as $m) for the members with an account of a kind: an open share capital,
+     * savings or time deposit account, an open loan (current, past due or restructured), a water-service account
+     */
+    public static function accountKindSql(string $kind, string $m = 'm'): ?string
+    {
+        $sav = fn(string $types) => "EXISTS (SELECT 1 FROM sav_accounts xa JOIN sav_products xp ON xp.id = xa.product_id WHERE xa.member_id = $m.id AND xa.status <> 'closed' AND xp.product_type IN ($types))";
+        return match ($kind) {
+            'share_capital' => $sav("'share_capital'"),
+            'savings' => $sav("'ordinary', 'special'"),
+            'time_deposit' => $sav("'time_deposit'"),
+            'loans' => "EXISTS (SELECT 1 FROM loan_accounts xl WHERE xl.member_id = $m.id AND xl.status IN ('current', 'past_due', 'restructured'))",
+            'water_bill' => MemberDefaults::waterReady() ? "EXISTS (SELECT 1 FROM water_accounts xw WHERE xw.party_id = $m.party_id)" : null,
+            default => null,
+        };
+    }
+
+    /**
+     * The open balance of the water bills of members (member id => balance), as their balances show it (Member
+     * Information, Member Statement of Account: MemberBalances::waterBalance): the open bills of every bill code of the
+     * water-service accounts of each member's party, the share capital bills left out. A member with no water-service
+     * account is not in it. For a page of a member list: one query for the page's accounts.
+     */
+    public static function waterBalances(array $members): array
+    {
+        if (!MemberDefaults::waterReady()) {
+            return [];
+        }
+        $byParty = [];
+        foreach ($members as $m) {
+            if (!empty($m['party_id'])) {
+                $byParty[(int)$m['party_id']][] = (int)$m['id'];
+            }
+        }
+        if (!$byParty) {
+            return [];
+        }
+        $accts = DB::all('SELECT pkey, party_id FROM water_accounts WHERE party_id IN (' . implode(',', array_keys($byParty)) . ')');
+        if (!$accts) {
+            return [];
+        }
+        $bal = BillAccounts::balancesByAccount(array_map(fn($a) => (int)$a['pkey'], $accts));
+        $out = [];
+        foreach ($accts as $a) {
+            foreach ($byParty[(int)$a['party_id']] as $mid) {
+                $out[$mid] = Dec::add($out[$mid] ?? '0', $bal[(int)$a['pkey']] ?? '0', 2);
+            }
+        }
+        return array_map(fn($v) => Dec::fix($v), $out);
     }
 
     public static function clusters(): array

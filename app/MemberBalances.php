@@ -145,7 +145,7 @@ final class MemberBalances
             'savings' => self::savingsAccounts($mid),
             'td' => self::productAccounts($m, 'td'),
             'loans' => self::loanCodes($mid),
-            'water' => self::waterCodes($m),
+            'water' => self::waterBills($m),
             default => throw new InvalidArgumentException('Unknown balance.'),
         };
     }
@@ -288,38 +288,51 @@ final class MemberBalances
         return $name !== '' ? $code . ' ' . $name : $code;
     }
 
-    /** Water bills: one row per bill code, the bills of every water-service account of the member */
-    private static function waterCodes(array $m): array
+    /** The letter of a bill type in the key of one bill (level 2 of a bill: "bw123", the water bill 123) */
+    private const BILL_TAGS = ['water' => 'w', 'one_time' => 'o', 'installment' => 'i', 'recurring' => 'r'];
+
+    /** The key of one bill for level 2 ("" for a kind of bill with none) */
+    private static function billKey(array $b): string
+    {
+        $tag = self::BILL_TAGS[$b['type']] ?? '';
+        return $tag !== '' ? 'b' . $tag . (int)$b['id'] : '';
+    }
+
+    /**
+     * Water bills: one row per bill, by its bill date (oldest first), never added up per account or bill code; the
+     * bills of every water-service account of the member that are not cancelled (version 74: "the water bill should be
+     * displayed per bill date, do not lump")
+     */
+    private static function waterBills(array $m): array
     {
         $accts = self::waterAccounts($m);
-        $rows = [];
-        foreach (BillAccounts::billsOf(array_keys($accts)) as $b) {
-            $cid = (int)($b['code_id'] ?? 0);
-            $k = 'c' . $cid;
-            $rows[$k] ??= ['drill' => $k, 'name' => BillAccounts::codeLabel($cid, $b['code'], $b['code_desc'] ?? ''), 'bills' => 0, 'open' => 0, 'amount' => '0', 'paid' => '0', 'balance' => '0'];
-            $rows[$k]['bills']++;
-            $rows[$k]['open'] += $b['open'] ? 1 : 0;
-            $rows[$k]['amount'] = Dec::add($rows[$k]['amount'], $b['amount'], 2);
-            $rows[$k]['paid'] = Dec::add($rows[$k]['paid'], $b['paid'], 2);
-            $rows[$k]['balance'] = Dec::add($rows[$k]['balance'], $b['balance'], 2);
-        }
-        uasort($rows, fn($x, $y) => strcasecmp($x['name'], $y['name']));
+        $many = count($accts) > 1;
         $out = [];
         $total = '0';
-        foreach ($rows as $r) {
-            $total = Dec::add($total, $r['balance'], 2);
-            $out[] = ['drill' => $r['drill'], 'name' => $r['name'], 'sub' => $r['bills'] . ' ' . ($r['bills'] === 1 ? 'bill' : 'bills') . ($r['open'] ? ', ' . $r['open'] . ' open' : ', all paid'),
-                'amount' => Dec::fix($r['amount']), 'paid' => Dec::fix($r['paid']), 'balance' => Dec::fix($r['balance'])];
+        $open = 0;
+        foreach (BillAccounts::billsOf(array_keys($accts)) as $b) {
+            if ($b['state'] === 'cancelled') {
+                continue;
+            }
+            $total = Dec::add($total, $b['balance'], 2);
+            $open += $b['open'] ? 1 : 0;
+            $out[] = ['drill' => self::billKey($b), 'date' => $b['bill_date'], 'name' => BillAccounts::codeLabel((int)($b['code_id'] ?? 0), $b['code'], $b['code_desc'] ?? ''),
+                'sub' => implode(', ', array_filter([$b['invoice_no'] !== '' ? 'invoice ' . $b['invoice_no'] : '', $b['due_date'] ? 'due ' . fdate($b['due_date']) : '',
+                    mb_strtolower($b['status']), $many && $b['account_no'] !== '' ? 'account ' . $b['account_no'] : ''])),
+                'amount' => Dec::fix($b['amount']), 'paid' => Dec::fix($b['paid']), 'balance' => Dec::fix($b['balance'])];
         }
         $facts = [];
+        if ($out) {
+            $facts['Bills'] = count($out) . ($open ? ', ' . $open . ' open' : ', all paid');
+        }
         foreach ($accts as $a) {
             $facts['Water-service account ' . trim((string)$a['account_number'])] = self::waterAccountState($a);
         }
         return ['kind' => 'water', 'title' => self::KINDS['water'], 'total' => Dec::fix($total),
-            'columns' => [['key' => 'name', 'label' => 'Bill code'], ['key' => 'amount', 'label' => 'Billed', 'type' => 'money'], ['key' => 'paid', 'label' => 'Paid', 'type' => 'money'],
-                ['key' => 'balance', 'label' => 'Balance', 'type' => 'money']],
+            'columns' => [['key' => 'date', 'label' => 'Bill date', 'type' => 'date'], ['key' => 'name', 'label' => 'Bill'], ['key' => 'amount', 'label' => 'Billed', 'type' => 'money'],
+                ['key' => 'paid', 'label' => 'Paid', 'type' => 'money'], ['key' => 'balance', 'label' => 'Balance', 'type' => 'money']],
             'rows' => $out, 'facts' => $facts,
-            'note' => 'Every bill of the member\'s water-service accounts that is not cancelled: water bills, one-time, installment and recurring bills (the Fixed Share Capital bills are in the share capital).',
+            'note' => 'Every bill of the member\'s water-service accounts that is not cancelled, one row per bill date: water bills, one-time, installment and recurring bills (the Fixed Share Capital bills are in the share capital). A row opens the bill with its payments.',
             'empty' => $accts ? 'No bill yet.' : 'No water-service account.'];
     }
 
@@ -349,6 +362,7 @@ final class MemberBalances
             $kind === 'td' && $tag === 'p' => self::tdDetail($mid, $id),
             $kind === 'loans' && $tag === 'p' => self::loanDetail($mid, $id),
             $kind === 'water' && $tag === 'c' => self::waterDetail($m, $id),
+            $kind === 'water' && $tag === 'b' => self::waterDetail($m, null, substr($key, 1)),
             default => null,
         };
     }
@@ -638,14 +652,19 @@ final class MemberBalances
             'sections' => $sections];
     }
 
-    /** Water bills of a bill code: every invoice and the payments applied to it, in date order with the running balance */
-    private static function waterDetail(array $m, int $codeId): ?array
+    /**
+     * Water bills of a bill code ($codeId), or one bill ($bill: its key without the "b", as level 1 gives it): every
+     * invoice and the payments applied to it, in date order with the running balance
+     */
+    private static function waterDetail(array $m, ?int $codeId, string $bill = ''): ?array
     {
         $accts = self::waterAccounts($m);
-        $bills = array_values(array_filter(BillAccounts::billsOf(array_keys($accts)), fn($b) => (int)($b['code_id'] ?? 0) === $codeId));
+        $bills = array_values(array_filter(BillAccounts::billsOf(array_keys($accts)),
+            fn($b) => $bill !== '' ? self::billKey($b) === 'b' . $bill : (int)($b['code_id'] ?? 0) === $codeId));
         if (!$bills) {
             return null;
         }
+        $codeId ??= (int)($bills[0]['code_id'] ?? 0);
         $pays = self::waterPayments($bills);
         $events = [];
         $many = count($accts) > 1;
@@ -691,13 +710,20 @@ final class MemberBalances
         $open = count(array_filter($bills, fn($b) => $b['open']));
         $name = BillAccounts::codeLabel($codeId, $bills[0]['code'], $bills[0]['code_desc'] ?? '');
         $facts = ['Bills' => (string)count($bills), 'Open bills' => (string)$open, 'Billed' => Dec::money($inv), 'Paid' => Dec::money($paid)];
+        if ($bill !== '') {
+            // one bill: its date in the name, its own facts
+            $b = $bills[0];
+            $name .= ' dated ' . fdate($b['bill_date']);
+            $facts = ['Bill date' => fdate($b['bill_date']), 'Due date' => fdate($b['due_date']), 'Invoice' => $b['invoice_no'], 'Status' => $b['status'], 'Billed' => Dec::money($inv), 'Paid' => Dec::money($paid)];
+        }
         foreach ($accts as $a) {
             $facts['Account ' . trim((string)$a['account_number'])] = self::waterAccountState($a);
         }
         $nos = array_map(fn($a) => trim((string)$a['account_number']), $accts);
         return ['kind' => 'water', 'title' => self::KINDS['water'], 'name' => $name, 'total' => Dec::fix($bal),
             'sums' => ['Invoices' => Dec::fix($inv), 'Payments' => Dec::fix($paid), 'Balance' => Dec::fix($bal)],
-            'sections' => [['heading' => (count($nos) > 1 ? 'Water-service accounts ' : 'Water-service account ') . implode(', ', $nos), 'link' => Access::page(BillAccounts::PAGE) ? ['page' => BillAccounts::PAGE, 'params' => ['status' => 'all', 'code' => $codeId > 0 ? (string)$codeId : ''], 'label' => 'Open the Bill Accounts Center'] : null,
+            'sections' => [['heading' => $bill !== '' && $bills[0]['account_no'] !== '' ? 'Water-service account ' . $bills[0]['account_no'] : (count($nos) > 1 ? 'Water-service accounts ' : 'Water-service account ') . implode(', ', $nos),
+                'link' => Access::page(BillAccounts::PAGE) ? ['page' => BillAccounts::PAGE, 'params' => $bill !== '' ? ['status' => 'all', 'q' => $bills[0]['invoice_no']] : ['status' => 'all', 'code' => $codeId > 0 ? (string)$codeId : ''], 'label' => 'Open the Bill Accounts Center'] : null,
                 'facts' => $facts, 'note' => '',
                 'tables' => [['caption' => 'Invoices and payments', 'columns' => [['key' => 'date', 'label' => 'Date', 'type' => 'date'], ['key' => 'ref', 'label' => 'Reference', 'type' => 'ref'],
                     ['key' => 'what', 'label' => 'Description'], ['key' => 'invoice', 'label' => 'Invoice', 'type' => 'money'], ['key' => 'payment', 'label' => 'Payment', 'type' => 'money'],

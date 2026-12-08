@@ -291,6 +291,8 @@ $registryOut = [
 
         // ---------------- Cooperative: members and set-up
         'coop.members'            => ['coop', 'Member Center', 'center', 'Transactions', 'coop/members.php', [], 1],
+        // version 74 (workbook v33): many members' details edited at once
+        'coop.member_batch'       => ['coop', 'Batch Member Edit', 'transaction', 'Transactions', 'coop/member_batch.php', [], 1],
         'coop.member'             => ['coop', 'Member Information', 'transaction', 'Transactions', 'coop/member.php', [], 0],
         'coop.member_statement'   => ['coop', 'Member Statement of Account', 'transaction', 'Transactions', 'coop/member_statement.php', [], 1],
         // no longer in the menu (version 39): its vouchers still open from their links (view, print, void)

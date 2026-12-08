@@ -36,6 +36,10 @@ $type = gint('type');
 $branch = gint('branch');
 $cluster = gint('cluster');
 $flag = in_array(g('flag'), ['hold', 'alert', 'no_capital', 'underpaid'], true) ? (string)g('flag') : '';
+// the members with an account of a kind (share capital, savings, time deposit, loans, water bill)
+$acctKinds = Members::accountKindOptions();
+$acct = isset($acctKinds[g('acct')]) ? (string)g('acct') : '';
+$water = MemberDefaults::waterReady();
 // account class, account group, address sub-group or savings group: "account_group:Market vendors"
 $grp = (string)g('grp');
 $grpKey = '';
@@ -88,6 +92,9 @@ if ($flag === 'hold') {
 } elseif ($flag === 'underpaid') {
     $where .= " AND m.subscribed_capital > $sc";
 }
+if ($acct !== '' && ($cond = Members::accountKindSql($acct))) {
+    $where .= ' AND ' . $cond;
+}
 $total = (int)DB::value("SELECT COUNT(*) FROM members m WHERE $where", $p);
 $page = max(1, (int)g('pg', '1'));
 $per = 50;
@@ -96,6 +103,10 @@ $rows = DB::all("SELECT m.*, $sc AS share_capital,
                         (SELECT COALESCE(SUM(l.principal_balance),0) FROM loan_accounts l WHERE l.member_id = m.id AND l.status IN ('current','past_due','restructured')) AS loans,
                         (SELECT COUNT(*) FROM loan_accounts l WHERE l.member_id = m.id AND l.status = 'past_due') AS past_due
                    FROM members m WHERE $where ORDER BY m.full_name LIMIT " . (($page - 1) * $per) . ", $per", $p);
+// the open balance of the water bills of the page's members, as their balances show it
+$waterBal = $water ? Members::waterBalances($rows) : [];
+// the amount opens the member's water bills, one row per bill date
+$canMember = Access::page('coop.member');
 $counts = DB::pairs('SELECT m.status, COUNT(*) FROM members m WHERE 1 = 1' . $bf . ' GROUP BY m.status', $bp);
 $types = Members::typeOptions(false);
 
@@ -111,6 +122,9 @@ if (Access::can('coop.member', 'create')) {
 }
 if (Access::can('coop.consolidated_import', 'create')) {
     $actions .= ' ' . btn_link(url('coop.consolidated_import'), 'Consolidated Import', 'btn-outline-primary', 'files');
+}
+if (Access::page(MemberBatch::PAGE)) {
+    $actions .= ' ' . btn_link(url(MemberBatch::PAGE), 'Batch Member Edit', 'btn-outline-primary', 'pencil-square');
 }
 if (Access::page('rpt.coop_members')) {
     $actions .= ' ' . btn_link(url('rpt.coop_members'), 'Masterlist report', 'btn-outline-secondary', 'file-earmark-spreadsheet');
@@ -134,19 +148,23 @@ $tile = fn(string $st, string $label, string $cls) => '<a class="coop-tile ' . $
   <?php if (Coop::userBranchId() === null && count(Coop::branches()) > 1): ?><?= select_field('branch', 'Branch', Coop::branchOptions(false), $branch, ['class' => 'col-6 col-md-2', 'blank' => 'All branches']) ?><?php endif; ?>
   <?php if ($grpOptions): ?><?= select_field('grp', 'Grouping', $grpOptions, $grpKey !== '' ? $grp : '', ['class' => 'col-6 col-md-2', 'blank' => 'Any grouping']) ?><?php endif; ?>
   <?= select_field('flag', 'Show only', ['hold' => 'On hold', 'alert' => 'With an alert', 'no_capital' => 'No share capital yet', 'underpaid' => 'Subscription not fully paid'], $flag, ['class' => 'col-6 col-md-2', 'blank' => 'Everyone']) ?>
+  <?= select_field('acct', 'Per account', $acctKinds, $acct, ['class' => 'col-6 col-md-2', 'blank' => 'Any account', 'extra' => 'data-no-combo title="The members with an open account of this kind (a water-service account for Water Bill)"']) ?>
   <div class="col-auto"><button class="btn btn-sm btn-primary"><i class="bi bi-search"></i> Show</button> <a class="btn btn-sm btn-outline-secondary" href="<?= h(url($pageKey)) ?>">Clear</a></div>
 </form>
 <div class="card">
-  <table class="table table-sm table-hover"><thead><tr><th>Member</th><th>Type</th><th>Status</th><th>Branch</th><th>Member since</th><th class="num">Share capital</th><th class="num">Savings</th><th class="num">Loans</th></tr></thead><tbody>
+  <table class="table table-sm table-hover"><thead><tr><th>Member</th><th>Type</th><th>Status</th><th>Branch</th><th>Member since</th><th class="num">Share capital</th><th class="num">Savings</th><th class="num">Loans</th><?= $water ? '<th class="num" title="The open balance of the water bills of the member\'s water-service accounts">Water Bill</th>' : '' ?></tr></thead><tbody>
   <?php foreach ($rows as $r): ?>
     <tr><td><a href="<?= h(url('coop.member', ['id' => $r['id']])) ?>"><?= h($r['full_name']) ?></a>
         <?= (int)$r['hold_flag'] ? ' <i class="bi bi-slash-circle text-danger" title="On hold: ' . h((string)$r['hold_reason']) . '"></i>' : '' ?><?= $r['alert_note'] ? ' <i class="bi bi-exclamation-triangle text-warning" title="' . h($r['alert_note']) . '"></i>' : '' ?>
         <div class="small text-muted"><?= h($r['member_no']) ?><?= $r['res_city'] ? ', ' . h($r['res_city']) : '' ?></div></td>
       <td class="small"><?= h($types[(int)$r['member_type_id']] ?? '') ?></td><td><?= coop_status($r['status']) ?></td><td class="small"><?= h(Coop::branchName($r['branch_id'] ? (int)$r['branch_id'] : null)) ?></td>
       <td><?= h(fdate($r['membership_date'])) ?></td><td class="num"><?= cm($r['share_capital']) ?></td><td class="num"><?= cm($r['savings']) ?></td>
-      <td class="num"><?= cm($r['loans'], true) ?><?= (int)$r['past_due'] ? '<div class="small text-danger">past due</div>' : '' ?></td></tr>
+      <td class="num"><?= cm($r['loans'], true) ?><?= (int)$r['past_due'] ? '<div class="small text-danger">past due</div>' : '' ?></td>
+      <?php if ($water): ?><td class="num"><?php if (isset($waterBal[(int)$r['id']])): ?><?= $canMember
+          ? '<a href="' . h(url('coop.member', ['id' => $r['id'], 'drill' => 'water'])) . '" title="Each bill by its bill date">' . cm($waterBal[(int)$r['id']]) . '</a>'
+          : cm($waterBal[(int)$r['id']]) ?><?php endif; ?></td><?php endif; ?></tr>
   <?php endforeach; ?>
-  <?php if (!$rows): ?><tr><td colspan="8" class="text-muted p-3">No member matches.<?= Access::can('coop.member', 'create') ? ' <a href="' . h(url('coop.member')) . '">Add a member</a>.' : '' ?></td></tr><?php endif; ?>
+  <?php if (!$rows): ?><tr><td colspan="<?= $water ? 9 : 8 ?>" class="text-muted p-3">No member matches.<?= Access::can('coop.member', 'create') ? ' <a href="' . h(url('coop.member')) . '">Add a member</a>.' : '' ?></td></tr><?php endif; ?>
   </tbody></table>
 </div>
 <?php if ($total > $per): $pages = (int)ceil($total / $per); ?>

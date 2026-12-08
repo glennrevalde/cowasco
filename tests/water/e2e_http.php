@@ -2085,10 +2085,10 @@ foreach (['share', 'savings', 'td', 'loans', 'water'] as $kind) {
 Checks::true('each balance by product (the window\'s view: a part of a page, no layout)', $ok64, $why64);
 $admin->get($mp64 . '&drill=water', $fetch64);
 $wl64 = $admin->body;
-preg_match('/data-bal-drill="(c\d+)"/', $wl64, $c64);
-Checks::true('...the water bills by bill code: a line that opens a bill code', (bool)$c64, substr(strip_tags($wl64), 0, 200));
-$admin->get($mp64 . '&drill=water&key=' . ($c64[1] ?? 'c0'), $fetch64);
-Checks::true('a bill code opens its invoices and payments, with the balance after each', $admin->status === 200 && str_contains($admin->body, 'data-bal-level="2"') && str_contains($admin->body, 'Invoices and payments')
+preg_match('/data-bal-drill="(b[wior]\d+)"/', $wl64, $c64);
+Checks::true('...the water bills one row per bill date (version 74): a line that opens its bill', (bool)$c64 && str_contains($wl64, '>Bill date</th>'), substr(strip_tags($wl64), 0, 200));
+$admin->get($mp64 . '&drill=water&key=' . ($c64[1] ?? 'bw0'), $fetch64);
+Checks::true('a bill opens its invoice and payments, with the balance after each', $admin->status === 200 && str_contains($admin->body, 'data-bal-level="2"') && str_contains($admin->body, 'Invoices and payments')
     && str_contains($admin->body, 'bal-c-invoice') && !$bad64($admin->body));
 $admin->get($mp64 . '&drill=water&key=c999999', $fetch64);
 Checks::true('a bill code the member has no bill of opens nothing', $admin->status === 200 && str_contains($admin->body, 'bal-empty') && !str_contains($admin->body, 'data-bal-level'));
@@ -2098,7 +2098,7 @@ $admin->get($mp64 . '&drill=share&key=' . ($p64[1] ?? 'p0'), $fetch64);
 Checks::true('share capital by product, then its deposits, dividends and withdrawals', $p64 && str_contains($admin->body, '>Dividend</th>') && str_contains($admin->body, '>Withdrawal</th>') && !$bad64($admin->body));
 $admin->get($mp64 . '&drill=loans&print=1');
 Checks::true('Print: the view on a page of its own, with the cooperative\'s heading, printed on load', $admin->status === 200 && str_contains($admin->body, 'coop-doc bal-print') && str_contains($admin->body, 'window.print()') && !$bad64($admin->body));
-$admin->get($mp64 . '&drill=water&key=' . ($c64[1] ?? 'c0'));
+$admin->get($mp64 . '&drill=water&key=' . ($c64[1] ?? 'bw0'));
 Checks::true('the link of a report: Member Information with the window opening on the view', $admin->status === 200 && str_contains($admin->body, 'data-bal-auto=') && str_contains($admin->body, 'data-bal-auto-key="' . ($c64[1] ?? '') . '"'));
 $cas->get($mp64 . '&drill=water', $fetch64);
 Checks::true('a user who does not open Member Information gets no balance', $cas->status === 403 || !str_contains($cas->body, 'data-bal-level'), (string)$cas->status);
@@ -3018,6 +3018,74 @@ Checks::eq('...the savings balances posted under their rows\' classes', ['CREDIT
 foreach (DB::column('SELECT pkey FROM water_accounts WHERE party_id = :p', ['p' => $mem73['party_id'] ?? 0]) as $pk) {
     $accts[] = (int)$pk;
 }
+Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
+
+// ======================================================================================== v74 (workbook v33; the water bills per bill date)
+Checks::section('v74 Member Center: Per account and the Water Bill column; the water bills one row per bill date; Consolidated Import: Show only with problem; Batch Member Edit');
+$m74 = DB::row("SELECT * FROM members WHERE member_no = 'E73-001'");
+$admin->get('index.php?p=coop.members&acct=water_bill&q=E73-001');
+Checks::true('Member Center, Per account Water Bill: the member with water-service accounts; the Water Bill column with the open balance of its bills (707.20), opening its bills',
+    $admin->status === 200 && str_contains($admin->body, '>Water Bill</th>') && str_contains($admin->body, 'E73-001') && str_contains($admin->body, '>707.20</a>')
+    && str_contains($admin->body, 'drill=water') && str_contains($admin->body, 'name="acct"') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+$admin->get('index.php?p=coop.members&acct=loans&q=E73-001');
+Checks::true('...Per account Loans: not that member (no loan)', $admin->status === 200 && str_contains($admin->body, 'No member matches.') && !$bad64($admin->body));
+$admin->get('index.php?p=coop.members');
+Checks::true('...and a button to Batch Member Edit', str_contains($admin->body, 'p=coop.member_batch') && str_contains($admin->body, 'Batch Member Edit'));
+$admin->get('index.php?p=coop.member&id=' . (int)$m74['id'] . '&drill=water', $fetch64);
+preg_match_all('/data-bal-drill="(bw\d+)"/', $admin->body, $k74);
+Checks::eq('Member Information > Water bills: one row per bill, never added up per account (three bills of two accounts, two of them on one date)', 3, count($k74[1]));
+Checks::eq('...each with its bill date', 3, substr_count($admin->body, '>' . fdate($bd73) . '</td>'));
+$admin->get('index.php?p=coop.member&id=' . (int)$m74['id'] . '&drill=water&key=' . ($k74[1][2] ?? 'bw0'), $fetch64);
+Checks::true('...a row opens that bill alone: 120.00', $admin->status === 200 && str_contains($admin->body, 'data-bal-level="2"') && str_contains($admin->body, '120.00') && !str_contains($admin->body, '441.70'), substr(strip_tags($admin->body), 0, 300));
+
+// Consolidated Import: Show only with problem
+$ciCsv74 = "member_no,last_name,first_name,middle_name,birth_date,member_type,membership_date,barangay,city,province,cut_off_date\n"
+    . "E74-001,Zamora,Zeny,A,1990-01-01,E74 NO TYPE,2026-01-01,Langtad,Argao,Cebu,$cut73\n"
+    . "E74-002,Yap,Yolanda,B,1990-02-02,E74 NO TYPE,2026-01-01,Langtad,Argao,Cebu,$cut73\n"
+    . "E74-003,Xavier,Xena,C,1990-03-03,REG,2026-01-01,Langtad,Argao,Cebu,$cut73\n";
+$ciPost($admin, ['a' => 'create', 'file_name' => 'problems_e2e74.csv', 'bytes' => (string)strlen($ciCsv74)]);
+$c74 = (int)($admin->json['id'] ?? 0);
+$ciPost($admin, ['a' => 'chunk', 'id' => (string)$c74, 'index' => '0'], $ciCsv74);
+$ciPost($admin, ['a' => 'parse', 'id' => (string)$c74]);
+$admin->post($ci . '&id=' . $c74, ['_csrf' => $admin->csrf(), 'action' => 'options', 'id' => (string)$c74, 'cut_off_date' => $cut73, 'savings_txn_code' => 'INI', 'balancing_account' => '3900',
+    'class_id' => '', 'installments' => '1', 'payment_mode' => 'Monthly', 'water_rate_code' => '', 'water_pipe_size' => '']);
+for ($i = 0; $i < 50; $i++) {
+    $ciPost($admin, ['a' => 'check', 'id' => (string)$c74]);
+    if (!empty($admin->json['done']) || $admin->status !== 200) {
+        break;
+    }
+}
+$admin->get($ci . '&a=problems&id=' . $c74 . '&kind=member');
+$p74 = (array)($admin->json['problems'] ?? []);
+Checks::true('Show only with problem: the problems of the members, each once with its lines (the member type of two lines one problem), the lines in red counted once',
+    count($p74) === 1 && ($p74[0]['lines'] ?? 0) === 2 && ($admin->json['lines'] ?? 0) === 2 && !str_contains((string)($p74[0]['text'] ?? ''), 'Zamora'), substr($admin->body, 0, 400));
+$admin->get($ci . '&a=lines&id=' . $c74 . '&kind=member&status=pending&bad=1&problem=' . urlencode((string)($p74[0]['key'] ?? '')));
+Checks::eq('...a problem chosen: its two lines alone', ['Zamora', 'Yap'], array_map(fn($l) => $l['values']['last_name'] ?? '', (array)($admin->json['lines'] ?? [])));
+$admin->get($ci . '&id=' . $c74);
+Checks::true('...the switch Show only with problem on the review, beside the tabs', $admin->status === 200 && str_contains($admin->body, 'id="ciOnlyBad"') && str_contains($admin->body, 'Show only with problem')
+    && str_contains($admin->body, 'data-ci-problems') && !$bad64($admin->body));
+$admin->post($ci . '&id=' . $c74, ['_csrf' => $admin->csrf(), 'action' => 'cancel', 'id' => (string)$c74]);
+
+// Batch Member Edit
+$mb = 'index.php?p=coop.member_batch';
+$admin->get($mb . '&q=E73-001&fs=1&f[]=gender&f[]=civil_status&f[]=occupation&f[]=water_zone');
+Checks::true('Batch Member Edit opens: the member found, the details chosen as columns', $admin->status === 200 && str_contains($admin->body, '<strong>1</strong> member found') && str_contains($admin->body, 'data-k="gender"')
+    && str_contains($admin->body, 'data-k="water_zone"') && str_contains($admin->body, 'js/member_batch.js') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+$admin->get($mb);
+Checks::true('...again with no choice: the details chosen before (kept for the session)', str_contains($admin->body, 'data-k="occupation"'));
+$admin->post($mb, ['_csrf' => $admin->csrf(), 'a' => 'save', 'changes' => json_encode([(int)$m74['id'] => ['gender' => 'Female', 'occupation' => 'E74 Vendor']])]);
+Checks::true('Save: the member saved', ($admin->json['saved'] ?? 0) === 1 && ($admin->json['rows'][(int)$m74['id']]['gender'] ?? '') === 'F', substr($admin->body, 0, 300));
+Checks::eq('...as kept', ['F', 'E74 Vendor'], array_values(DB::row('SELECT gender, occupation FROM members WHERE id = :id', ['id' => $m74['id']])));
+$admin->post($mb, ['_csrf' => $admin->csrf(), 'a' => 'save', 'changes' => json_encode([(int)$m74['id'] => ['occupation' => 'E74 Other', 'civil_status' => 'Engaged']])]);
+Checks::true('...a wrong value: said on its cell, nothing saved', ($admin->json['errors'][(int)$m74['id']]['civil_status'] ?? '') === '"Engaged" is not one of the choices of civil status.'
+    && DB::value('SELECT occupation FROM members WHERE id = :id', ['id' => $m74['id']]) === 'E74 Vendor', substr($admin->body, 0, 300));
+$admin->post($mb, ['_csrf' => $admin->csrf(), 'a' => 'apply_all', 'filters' => json_encode(['q' => 'E73-001']), 'field' => 'civil_status', 'value' => 'married', 'after' => '0']);
+Checks::true('Set for all, every member found: done in steps, the member changed', ($admin->json['done'] ?? false) === true && ($admin->json['saved'] ?? 0) === 1
+    && DB::value('SELECT civil_status FROM members WHERE id = :id', ['id' => $m74['id']]) === 'married', substr($admin->body, 0, 300));
+$admin->post($mb, ['_csrf' => $admin->csrf(), 'a' => 'apply_all', 'filters' => json_encode(['q' => 'E73-001']), 'field' => 'last_name', 'value' => 'X', 'after' => '0']);
+Checks::true('...a member\'s own detail (a name): refused', $admin->status === 422 && str_contains((string)($admin->json['error'] ?? ''), 'each member\'s own'), substr($admin->body, 0, 200));
+$cas->post($mb, ['_csrf' => $cas->csrf(), 'a' => 'save', 'changes' => json_encode([(int)$m74['id'] => ['occupation' => 'E74 Cashier']])]);
+Checks::true('a user without Batch Member Edit cannot save there', $cas->status !== 200 && DB::value('SELECT occupation FROM members WHERE id = :id', ['id' => $m74['id']]) === 'E74 Vendor', (string)$cas->status);
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
 
 // ======================================================================================== final ledger integrity

@@ -847,3 +847,29 @@ date another bill (FORMER-<date>-2); takes a line's own later cut-off date with 
 product a second account. With the products copied from a model of TEST 2, the whole file checks good and saves: 5,752
 members, 7,752 savings accounts, 33 time deposits, 632 loans, 8,118 water bills on 3,535 water accounts, the trial
 balance even. No migration. See `UPGRADE_v73.txt`.
+
+## 50. Version 74: Member Center filtered per account with the Water Bill balance; Batch Member Edit; the Consolidated Import's Show only with problem; the water bills shown per bill date (workbook v33)
+
+Asked (`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v33.xlsx`, mapped in `docs/ADDITIONAL_MODULE_V33_CHECKLIST.md`): on the
+Consolidated Import, "a facility that will show only the details of the data with problems" (a switch drawn beside the
+tabs); on the Member Center, a filter by account (Share Capital, Savings, Time Deposit, Loans, Water Bill) and the Water
+Bill balance of each member; a page Batch Member Edit under Member Center to edit member data by batch, with filters
+(member type, address group, sex, per account, account class and others) and every field of the membership available to
+choose for editing. Then, in the conversation of 8 December 2026: "in the consolidated import, please do not lump the
+water bill per account, let the importation per Bill Date" and "the water bill should be displayed per bill date, do not
+lump please".
+
+Found: the Consolidated Import already saved each bill row as its own bill on its own bill date with its own invoice (file
+10: 8,118 rows, 8,118 bills). What added the bills up was Member Information > Water bills: one line per bill code, the
+bills of every account and date summed.
+
+Built: Member Center's Per account filter and Water Bill column (the open balance of the bills of the member's
+water-service accounts, the figure of the member's balances, one query a page, the amount opening the bills); Member
+Information > Water bills one line per bill by bill date, a line opening that bill; the Consolidated Import's switch
+Show only with problem (only the lines in red and only their problems, every tab counting its lines in red, the problems
+listed once with their counts, names, numbers, dates and amounts written "...", a problem's lines alone); Members &
+Others > Batch Member Edit (app/MemberBatch.php, modules/coop/member_batch.php, assets/js/member_batch.js): the filters,
+the chooser of every detail of the membership by group, the grid saved all or none through Members::save (the name, its
+parties, the TIN and mobile kept, the audit trail, the Water Defaults carried to the water-service account), Set for all
+on the page or every member found in steps; a phone shows each member as a card. One migration (the page and its rights,
+those of Member Information); the bundled databases rebuilt with it. See `UPGRADE_v74.txt`.

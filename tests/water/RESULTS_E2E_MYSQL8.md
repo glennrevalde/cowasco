@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-08 22:13:21 (22.3 s)
+- **Run:** 2026-12-08 23:52:15 (27.1 s)
 - **Server:** http://127.0.0.1:8098
-- **Database:** coop_e2e73 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e74 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 8.0.46-0ubuntu0.24.04.5
-- **Result:** 812 passed, 0 failed, 812 checks
+- **Result:** 830 passed, 0 failed, 830 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261208-221300-A933 | COL-20261208-221300-A933 | PASS |
+| payment number = official receipt number | COL-20261208-235149-E5F6 | COL-20261208-235149-E5F6 | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261208-221300-A933 | COL-20261208-221300-A933 | PASS |
+| retry of the same request returns the same receipt | COL-20261208-235149-E5F6 | COL-20261208-235149-E5F6 | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok 09e21 B | E2E Purok 09e21 B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok df3ea B | E2E Purok df3ea B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -763,8 +763,8 @@
 | the member panel: Share capital, Savings, Time deposits, Loans and Water bills open by product | ["share","savings","td","loans","water"] | ["share","savings","td","loans","water"] | PASS |
 | ...Water bills with the open balance of the member's bills, in a panel of five | yes | yes | PASS |
 | each balance by product (the window's view: a part of a page, no layout) | yes | yes | PASS |
-| ...the water bills by bill code: a line that opens a bill code | yes | yes | PASS |
-| a bill code opens its invoices and payments, with the balance after each | yes | yes | PASS |
+| ...the water bills one row per bill date (version 74): a line that opens its bill | yes | yes | PASS |
+| a bill opens its invoice and payments, with the balance after each | yes | yes | PASS |
 | a bill code the member has no bill of opens nothing | yes | yes | PASS |
 | share capital by product, then its deposits, dividends and withdrawals | yes | yes | PASS |
 | Print: the view on a page of its own, with the cooperative's heading, printed on load | yes | yes | PASS |
@@ -947,7 +947,7 @@
 | Bill balances: the two balances of the accounts to record good | yes | yes | PASS |
 | ...the date of birth entered in the review: no line in red | 0 | 0 | PASS |
 | Save: the three members saved | yes | yes | PASS |
-| ...water accounts E70-39200A and E70-39200B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
+| ...water accounts E70-45132A and E70-45132B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
 | ...their bill balances posted to them | [640,180] | [640,180] | PASS |
 | ...no date of birth for the joint and institutional members, the regular member's as entered | [null,null,"1990-02-14"] | [null,null,"1990-02-14"] | PASS |
 | ...the savings account, time deposit and loan made with the numbers of the file | [1,1,1] | [1,1,1] | PASS |
@@ -1012,6 +1012,29 @@
 | ...the person an Associate - Individual, the institution an institutional member | ["Associate - Individual","Associate - Institutional","institutional"] | ["Associate - Individual","Associate - Institutional","institutional"] | PASS |
 | ...the member's two water accounts, each with its bills | [["E73-W011",1,441.7],["E73-W012",2,265.5]] | [["E73-W011",1,441.7],["E73-W012",2,265.5]] | PASS |
 | ...the savings balances posted under their rows' classes | ["CREDIT73","MAIN73"] | ["CREDIT73","MAIN73"] | PASS |
+| trial balance: debits = credits | 0.00 | 0.00 | PASS |
+
+## v74 Member Center: Per account and the Water Bill column; the water bills one row per bill date; Consolidated Import: Show only with problem; Batch Member Edit
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Member Center, Per account Water Bill: the member with water-service accounts; the Water Bill column with the open balance of its bills (707.20), opening its bills | yes | yes | PASS |
+| ...Per account Loans: not that member (no loan) | yes | yes | PASS |
+| ...and a button to Batch Member Edit | yes | yes | PASS |
+| Member Information > Water bills: one row per bill, never added up per account (three bills of two accounts, two of them on one date) | 3 | 3 | PASS |
+| ...each with its bill date | 3 | 3 | PASS |
+| ...a row opens that bill alone: 120.00 | yes | yes | PASS |
+| Show only with problem: the problems of the members, each once with its lines (the member type of two lines one problem), the lines in red counted once | yes | yes | PASS |
+| ...a problem chosen: its two lines alone | ["Zamora","Yap"] | ["Zamora","Yap"] | PASS |
+| ...the switch Show only with problem on the review, beside the tabs | yes | yes | PASS |
+| Batch Member Edit opens: the member found, the details chosen as columns | yes | yes | PASS |
+| ...again with no choice: the details chosen before (kept for the session) | yes | yes | PASS |
+| Save: the member saved | yes | yes | PASS |
+| ...as kept | ["F","E74 Vendor"] | ["F","E74 Vendor"] | PASS |
+| ...a wrong value: said on its cell, nothing saved | yes | yes | PASS |
+| Set for all, every member found: done in steps, the member changed | yes | yes | PASS |
+| ...a member's own detail (a name): refused | yes | yes | PASS |
+| a user without Batch Member Edit cannot save there | yes | yes | PASS |
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
 
 ## Ledger integrity at the end

@@ -6,7 +6,7 @@ declare(strict_types=1);
  * page shows a balance by product or bill code (level 1); a row opens its transactions (level 2). The same views
  * print (print=1). The figures come from app/MemberBalances.php.
  *
- *   index.php?p=coop.member&id=<member>&drill=<share|savings|td|loans|water>[&key=<p1|a7|c3>]
+ *   index.php?p=coop.member&id=<member>&drill=<share|savings|td|loans|water>[&key=<p1|a7|c3|bw12>]
  *     asked by the window (X-Requested-With: fetch): the view alone
  *     print=1: the view on a page of its own, printed
  *     anything else: Member Information, which opens the window on that view (a report links here)

@@ -20,7 +20,7 @@ $balAuto = null;
 $balKind = is_string(g('drill')) ? (string)g('drill') : '';
 if ($m && isset(MemberBalances::KINDS[$balKind])) {
     require_once __DIR__ . '/_member_balances.php';
-    $balKey = is_string(g('key')) && preg_match('/^[pac]\d{1,10}$/', (string)g('key')) ? (string)g('key') : '';
+    $balKey = is_string(g('key')) && preg_match('/^(?:[pac]\d{1,10}|b[wior]\d{1,10})$/', (string)g('key')) ? (string)g('key') : '';
     bal_respond($m, $balKind, $balKey);
     $balAuto = [$balKind, $balKey];
 }

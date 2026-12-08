@@ -2367,6 +2367,12 @@ final class ConsolidatedImport
         if (!empty($f['bad'])) {
             $where .= ' AND l.bad = 1';
         }
+        // the lines of one problem (Show only with problem: a problem of the list chosen)
+        $problem = trim((string)($f['problem'] ?? ''));
+        if ($problem !== '' && $status === 'pending') {
+            $ids = self::problemLines($b, $kind)[$problem] ?? [];
+            $where .= ' AND l.id IN (' . ($ids ? implode(',', array_map('intval', $ids)) : '0') . ')';
+        }
         $q = trim((string)($f['q'] ?? ''));
         if ($q !== '') {
             $where .= ' AND (l.vals LIKE :q OR l.info LIKE :q2 OR m.vals LIKE :q3 OR l.line_no = :qn OR l.file_row = :qr)';
@@ -2382,6 +2388,87 @@ final class ConsolidatedImport
                            FROM coop_import_lines l LEFT JOIN coop_import_lines m ON m.id = l.member_line_id
                           WHERE $where ORDER BY l.line_no LIMIT " . self::PAGE_LINES . ' OFFSET ' . (($page - 1) * self::PAGE_LINES), $p);
         return ['lines' => array_map([self::class, 'view'], $rows), 'total' => $total, 'page' => $page, 'pages' => $pages];
+    }
+
+    /**
+     * The problems of the lines of a kind in red, each once with how many lines have it (Show only with problem): [['key',
+     * 'text' (the message with what changes from line to line as "...": problemText), 'example' (the message of its
+     * first line), 'lines'], ...], the most frequent first
+     */
+    public static function problems(array $b, string $kind): array
+    {
+        if (!isset(self::KINDS[$kind])) {
+            fail('Choose what to show.');
+        }
+        $out = [];
+        foreach (self::problemLines($b, $kind, $texts) as $key => $ids) {
+            $out[] = ['key' => $key, 'text' => $texts[$key][0], 'example' => $texts[$key][1], 'lines' => count($ids)];
+        }
+        usort($out, fn($x, $y) => $y['lines'] <=> $x['lines'] ?: strcmp($x['text'], $y['text']));
+        return $out;
+    }
+
+    /** How many lines of a kind are in red (a line may have several problems) */
+    public static function badLines(array $b, string $kind): int
+    {
+        return (int)DB::value("SELECT COUNT(*) FROM coop_import_lines WHERE batch_id = :b AND kind = :k AND status = 'pending' AND bad = 1", ['b' => $b['id'], 'k' => $kind]);
+    }
+
+    /** The lines in red of a kind by problem: key => [line id, ...] ($texts: key => [the message as grouped, an example]) */
+    private static function problemLines(array $b, string $kind, ?array &$texts = null): array
+    {
+        $texts = [];
+        $out = [];
+        $last = 0;
+        do {
+            $rows = DB::all("SELECT l.id, l.errors, l.vals, m.vals AS member_vals FROM coop_import_lines l LEFT JOIN coop_import_lines m ON m.id = l.member_line_id
+                              WHERE l.batch_id = :b AND l.kind = :k AND l.status = 'pending' AND l.bad = 1 AND l.id > :i ORDER BY l.id LIMIT 5000",
+                ['b' => $b['id'], 'k' => $kind, 'i' => $last]);
+            foreach ($rows as $r) {
+                $last = (int)$r['id'];
+                // the names of the line and of its member, which a message repeats
+                $names = [];
+                foreach ([$r['vals'], $r['member_vals']] as $json) {
+                    foreach ((array)json_decode((string)$json, true) as $vk => $vv) {
+                        if (is_string($vk) && (str_contains($vk, 'name') || $vk === 'suffix') && is_scalar($vv)) {
+                            $names[] = (string)$vv;
+                        }
+                    }
+                }
+                foreach (array_unique(array_map('strval', (array)json_decode((string)$r['errors'], true))) as $e) {
+                    $t = self::problemText($e, $names);
+                    $key = substr(md5($t), 0, 12);
+                    $texts[$key] ??= [$t, $e];
+                    $out[$key][] = $last;
+                }
+            }
+        } while (count($rows) === 5000);
+        return $out;
+    }
+
+    /**
+     * A message with what changes from line to line as "...", so the lines of one problem go together: the line and row
+     * numbers, dates, amounts, numbers and codes (member, account, product no., a reference), a value in quotes, and
+     * the names of the line's member ($names)
+     */
+    public static function problemText(string $e, array $names = []): string
+    {
+        $t = $e;
+        // the names first (longest first), as whole words
+        $names = array_values(array_unique(array_filter(array_map(fn($n) => trim((string)$n), $names), fn($n) => mb_strlen($n) >= 2 && preg_match('/\pL/u', $n))));
+        usort($names, fn($a, $b) => mb_strlen($b) <=> mb_strlen($a));
+        foreach ($names as $n) {
+            $t = (string)preg_replace('/(?<![\pL\pN])' . preg_quote($n, '/') . '(?![\pL\pN])/iu', '...', $t);
+        }
+        $t = (string)preg_replace('/\b(lines?|Lines?|rows?|Rows?) \d+(?:(?:, | and | or )\d+)*/u', '$1 ...', $t);
+        $t = (string)preg_replace('~\b\d{1,2}/\d{1,2}/\d{4}\b|\b\d{4}-\d{2}-\d{2}\b~', '...', $t);
+        $t = (string)preg_replace('/-?\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b|-?\b\d+\.\d+\b/', '...', $t);
+        // a number or a code with a number in it (WTR-4242, BAL-00075, FORMER-20250702, 00101853031)
+        $t = (string)preg_replace('/(?<![\pL\pN.])[\pL_-]*\d[\pL\pN_\/-]*/u', '...', $t);
+        $t = (string)preg_replace('/"[^"]{1,120}"/u', '"..."', $t);
+        // "..., ..." and "... and ..." as one
+        $t = (string)preg_replace('/\.\.\.(?:(?:,\s*|\s+(?:and|or)\s+|\s*\/\s*|\s+)\.\.\.)+/u', '...', $t);
+        return str_replace('....', '...', $t);
     }
 
     /** A line as the review shows it */

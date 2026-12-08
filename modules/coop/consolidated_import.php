@@ -46,7 +46,7 @@ if (g('t') === 'template') {
 
 // ------------------------------------------------------------------ the actions of the page (JSON)
 $a = (string)(p('a') ?: g('a'));
-if ($ready && $a !== '' && in_array($a, ['create', 'chunk', 'parse', 'check', 'lines', 'edit', 'remove', 'restore', 'save', 'summary'], true)) {
+if ($ready && $a !== '' && in_array($a, ['create', 'chunk', 'parse', 'check', 'lines', 'problems', 'edit', 'remove', 'restore', 'save', 'summary'], true)) {
     $json(function () use ($a, $pageKey, $batchOf) {
         @set_time_limit(600);
         switch ($a) {
@@ -84,7 +84,14 @@ if ($ready && $a !== '' && in_array($a, ['create', 'chunk', 'parse', 'check', 'l
             case 'lines':
                 $b = $batchOf(false);
                 $kind = (string)g('kind', 'member');
-                return ConsolidatedImport::lines($b, $kind, ['bad' => g('bad') === '1', 'q' => (string)g('q'), 'status' => (string)g('status', 'pending')], (int)g('page', '1'));
+                return ConsolidatedImport::lines($b, $kind, ['bad' => g('bad') === '1', 'q' => (string)g('q'), 'status' => (string)g('status', 'pending'),
+                    'problem' => (string)g('problem')], (int)g('page', '1'));
+
+            case 'problems':
+                // Show only with problem: the problems of a kind, each with its lines
+                $b = $batchOf(false);
+                $kind = (string)g('kind', 'member');
+                return ['problems' => ConsolidatedImport::problems($b, $kind), 'lines' => ConsolidatedImport::badLines($b, $kind)];
 
             case 'edit':
                 $b = $batchOf();
@@ -417,20 +424,27 @@ $waterOptions = MemberDefaults::waterReady() ? MemberDefaults::waterOptions() : 
   <?php endif; ?>
 
   <div class="csvr ci-review" data-ci-review>
-    <div class="csvr-bar">
-      <div class="ci-views" role="tablist" data-ci-views>
-        <?php foreach (ConsolidatedImport::KINDS as $k => [$title]): ?>
-          <button type="button" class="ci-view" role="tab" data-ci-view="<?= h($k) ?>" aria-selected="false"><?= h($title) ?> <span data-count></span></button>
-        <?php endforeach; ?>
+    <div class="csvr-bar ci-bar">
+      <div class="ci-bar-top">
+        <div class="ci-views" role="tablist" data-ci-views>
+          <?php foreach (ConsolidatedImport::KINDS as $k => [$title]): ?>
+            <button type="button" class="ci-view" role="tab" data-ci-view="<?= h($k) ?>" aria-selected="false"><?= h($title) ?> <span data-count></span></button>
+          <?php endforeach; ?>
+        </div>
+        <?php if ($b['status'] !== 'saved'): ?>
+        <div class="form-check form-switch ci-onlybad" title="Only the lines with a problem, in every tab, with only their problems under them; the problems listed with how many lines have each">
+          <input class="form-check-input" type="checkbox" role="switch" id="ciOnlyBad" data-ci-onlybad><label class="form-check-label" for="ciOnlyBad">Show only with problem</label>
+        </div>
+        <?php endif; ?>
       </div>
       <div class="csvr-tools">
         <input type="search" class="form-control form-control-sm" placeholder="Find in the lines" aria-label="Find in the lines" data-ci-find>
-        <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="ciBad" data-ci-bad><label class="form-check-label" for="ciBad">Only lines with a problem</label></div>
         <select class="form-select form-select-sm ci-status-pick" data-ci-status data-no-combo aria-label="Which lines">
           <option value="pending"><?= $b['status'] === 'saved' ? 'Not saved' : 'In the review' ?></option><option value="removed">Removed</option><option value="saved">Saved</option>
         </select>
       </div>
     </div>
+    <div class="ci-problems" data-ci-problems hidden></div>
     <div class="csvr-scroll" data-ci-scroll><table class="csvr-table ci-table" data-ci-table></table></div>
     <p class="ci-fill-legend" data-ci-filllegend hidden><span class="ci-fill-swatch" aria-hidden="true"></span><span>A cell in blue is blank in the file: the import fills it in (a time deposit's interest rate and term as set up on the product, its maturity date from the term; a bill's billing type worked out from its charge category).<span data-ci-filledit> Type or choose a value to use another.</span></span></p>
     <div class="ci-pager" data-ci-pager>

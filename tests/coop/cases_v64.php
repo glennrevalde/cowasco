@@ -126,9 +126,10 @@ test('Version 64: the member panel has a Water bills balance (every bill code of
     eq(array_column($ln['rows'], 'drill'), ['p' . $GLOBALS['ids']['loan.EMR']], 'loans by loan code');
     check(str_starts_with($ln['rows'][0]['name'], '2 Emergency Loan'), 'the loan code with its product: ' . $ln['rows'][0]['name']);
     $wa = MemberBalances::level1($m, 'water');
-    $codes = array_column($wa['rows'], 'balance', 'drill');
-    eqm($codes['c' . $GLOBALS['wt']['code']] ?? 'x', Dec::sub($f['wamt'], '100.00', 2), 'water bills by bill code: the water bill code');
-    eqm($codes['c' . $f['code']] ?? 'x', '300.00', '...and the one-time bill\'s code (the cancelled bill is not a bill)');
+    // version 74: one row per bill, by its bill date (not one row per bill code)
+    $bills = array_column($wa['rows'], 'balance', 'drill');
+    eqm($bills['bw' . $f['reading']] ?? 'x', Dec::sub($f['wamt'], '100.00', 2), 'water bills one row per bill: the water bill');
+    eq(array_values(array_map(fn($r) => $r['balance'], array_filter($wa['rows'], fn($r) => str_starts_with($r['drill'], 'bo')))), ['300.00'], '...and the one-time bill (the cancelled bill is not a bill)');
     check(isset($wa['facts']['Water-service account W964001']) && $wa['facts']['Water-service account W964001'] === 'Active, connected', 'the member\'s water-service account and its state');
     eq(MemberBalances::level1(Coop::member($f['plain']), 'water')['rows'], [], 'no water-service account: no bill code');
     eq(MemberBalances::level1(Coop::member($f['plain']), 'water')['empty'], 'No water-service account.', '...and it says so');
@@ -212,7 +213,7 @@ test('Version 64: a bill code opens its invoices and the payments applied to the
     eq(BillAccounts::codeLabel(0, '', ''), 'Water bill', 'a bill without a bill code');
     // the view and the window: the page's own answer
     $html = bal_view($m, 'water', '', MemberBalances::level1($m, 'water'), false);
-    check(str_contains($html, 'data-bal-level="1"') && str_contains($html, 'data-bal-drill="c' . $f['code'] . '"'), 'the list: a line that opens the bill code');
+    check(str_contains($html, 'data-bal-level="1"') && str_contains($html, 'data-bal-drill="bw' . $f['reading'] . '"'), 'the list: a line per bill that opens it (version 74)');
     $html2 = bal_view($m, 'water', 'c' . $f['code'], $ot, false);
     check(str_contains($html2, 'data-bal-level="2"') && str_contains($html2, 'Invoices and payments') && !str_contains($html2, 'data-bal-drill'), 'the transactions: no further line to open');
     $printed = bal_view($m, 'loans', '', MemberBalances::level1($m, 'loans'), true);

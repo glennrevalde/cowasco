@@ -1,0 +1,100 @@
+G-SMaRT Integrated Cooperative System - version 74 (2026-12-08)
+=================================================================
+
+The requests of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v33.xlsx:
+  - Consolidated Import: "a facility that will show only the details of the data with problems" (the switch Show
+    only with problem drawn beside the tabs);
+  - Member Center: a filter by account (Share Capital, Savings, Time Deposit, Loans, Water Bill) and the Water Bill
+    balance of each member;
+  - Members & Others > Batch Member Edit: the member data edited by batch, with filters (member type, address group,
+    sex, per account, account class and others), the user choosing which fields of the membership data to show for
+    editing, every field available;
+and the messages of 8 December 2026: "in the consolidated import, please do not lump the water bill per account, let
+the importation per Bill Date" and "the water bill should be displayed per bill date, do not lump please".
+
+This package holds only the files changed or added since version 73. Copy the folder over your installation, keeping
+the folder structure. config/config.php is not included and is never changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 73 must be in place first.
+
+What to run on the database
+---------------------------
+database/migrations/2027_06_20_batch_member_edit.sql (back up the database first)
+    phpMyAdmin: click the database > Import > choose the file > Go
+    Navicat:    right-click the database > Execute SQL File
+    or:         mysql -u root -p your_database < database/migrations/2027_06_20_batch_member_edit.sql
+It adds the page Members & Others > Batch Member Edit, under Member Center, and gives it to the roles that have Member
+Information, with the same rights (changing the members takes the Edit right on it). No table is created or changed,
+nothing is deleted and no amount changes. It can be run again safely. Until it is run, the program asks for it. Then
+press Ctrl+F5 once in the browser.
+A company of the platform: Platform > Companies > Update databases runs it.
+The bundled databases (database/accounting_system.sql and database/accounting_system_clean.sql, from which a new company
+is made) already have it.
+
+What changed
+------------
+The water bills: one per bill date, never added up per account
+- The Consolidated Import already saves each bill row of the file as a bill of its own, on its own bill date, with its
+  own amount and its own invoice dated on that date (file 10: 8,118 bill rows, 8,118 bills; account 41016 has four
+  bills of 174.00 dated 04/02, 05/02, 06/02 and 07/02/2025). It is now tested for it, two bills of one date included.
+- Member Information > Water bills (the amount on the member panel) showed one line per bill code, the bills of every
+  account and date added up. It now shows one line per bill, by its bill date, oldest first: the bill date, the bill
+  code, the invoice no., the due date and the status, billed, paid and the balance; with several water-service
+  accounts, each line names its account. A line opens that bill alone with its payments. (A report's link by bill code
+  still opens the bills of that code.)
+- Member Center > Water Bill (below) opens these lines.
+
+Member Center
+- Per account: the members with an account of one kind: Share Capital, Savings (ordinary or special) or Time Deposit
+  (an account not closed), Loans (current, past due or restructured), Water Bill (a water-service account).
+- Water Bill: a column after Loans with what each member still owes on the bills of its water-service accounts, the
+  same figure as Water bills on Member Information; click it to see the bills by bill date. Blank for a member with no
+  water-service account. Shown when the water billing module is installed.
+- A button Batch Member Edit.
+
+Members & Others > Batch Member Edit (new)
+- Filters: Find, Status, Member type, Sex (or Not given), Per account, Account class, Address sub-group (or None given,
+  and the names the members have that are not on the lists), Branch; More filters: Kind of member, Civil status,
+  Account group, Savings group, Cluster, Segment, Barangay, Municipality / city, Member since from and to.
+- Details to edit: every detail of the membership, in the groups of Member Information (name and type, personal
+  details, contact, the three addresses, education and work, membership, grouping, alerts and notes, Water Defaults),
+  ticked one by one, by group, found by typing, All, None or First choice. The choice is kept while logged in.
+- The grid: the members found (25, 50, 100 or 200 a page), the member's name and number at the left, kept in view; a
+  box for each detail chosen. A changed cell is tinted blue and counted in the bar at the bottom; Enter goes to the
+  member below. Save changes checks every change first as Member Information does: if one is wrong nothing is saved and
+  the cell is in red with the reason. Each member is saved as Member Information saves it (its name made again and
+  carried to its customer and supplier records, its own edit in the audit trail), its Water Defaults and address
+  sub-group carried to its water-service account. Undo changes puts the cells back.
+- Set for all (the button of a column, or above the grid): one value for the members on the page (the cells filled,
+  saved with Save changes), or for every member found on every page: saved at once, a member at a time, with a
+  progress bar; a member that cannot take the value is left as it is and listed with the reason. The names, passbook
+  no., date of birth, TIN, mobile, e-mail and meter sequence (each member's own) have no Set for all.
+- Not changed here: the member no., the status, the hold, the photo and signature, the lists of the member's tabs. The
+  confidential details only for the users who may see them; the Water Defaults only with the Edit right on Water
+  Service Accounts.
+- On a phone each member is a card of its details.
+
+Consolidated Import: Show only with problem
+- The switch at the right of the tabs (it replaces the box "Only lines with a problem"): the lines in red only, in every
+  tab; each tab counts its lines in red (a tab with none dimmed); under each line only its problem; the review goes to
+  the first tab with a problem.
+- Above the lines, the problems of the tab, each once with how many lines have it, the most frequent first; the names,
+  numbers, dates and amounts that change from line to line written "..." ("462 Water-service account ... is member
+  ... (...)'s already ..."). Click one to see only its lines. Every line with a problem shows them all.
+
+The User's Manual: chapter 13 (Member Center: Per account and Water Bill, with a picture; Batch Member Edit, a new
+section with three pictures; Member Information: Water bills by bill date; Consolidated Import: Show only with problem,
+the water bills one per bill date). Search index rebuilt.
+
+Files of this package
+---------------------
+app/ConsolidatedImport.php, app/MemberBalances.php, app/MemberBatch.php (new), app/Members.php, app/Schema.php,
+app/registry.php, assets/css/app.css, assets/js/consolidated_import.js, assets/js/member_batch.js (new),
+assets/manual/img/coop_member_batch__fields.jpg, coop_member_batch__main.jpg, coop_member_batch__set.jpg and
+coop_members__per_account.jpg (new), database/accounting_system.sql, database/accounting_system_clean.sql,
+database/migrations/2027_06_20_batch_member_edit.sql (new), modules/coop/_member_balances.php,
+modules/coop/consolidated_import.php, modules/coop/member.php, modules/coop/member_batch.php (new),
+modules/coop/members.php, tools/install.php, views/manual/chapters/13-cooperative.html, views/manual/manual.json,
+views/manual/search.json, the tests (tests/coop/cases_v74.php (new), tests/coop/cases_v64.php, tests/coop/run.php,
+tests/water/e2e_http.php and the results) and the documents (this file, docs/ADDITIONAL_MODULE_V33_CHECKLIST.md (new)
+and the others changed).

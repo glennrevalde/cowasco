@@ -111,7 +111,8 @@
   const id = String(cfg.id);
   const kinds = cfg.kinds;
   let summary = cfg.summary;
-  const st = { kind: 'member', page: 1, bad: false, q: '', status: cfg.status === 'saved' ? 'saved' : 'pending', pages: 1, total: 0, busy: false, undo: [] };
+  // only: Show only with problem (the lines in red of every tab, only their problems under them); problem: one problem of its list
+  const st = { kind: 'member', page: 1, only: false, problem: '', q: '', status: cfg.status === 'saved' ? 'saved' : 'pending', pages: 1, total: 0, busy: false, undo: [] };
   const fromHash = (window.location.hash || '').replace('#', '');
   if (kinds[fromHash]) st.kind = fromHash;
 
@@ -119,7 +120,8 @@
   const tiles = root.querySelectorAll('[data-ci-tile]');
   const views = root.querySelectorAll('[data-ci-view]');
   const find = root.querySelector('[data-ci-find]');
-  const badOnly = root.querySelector('[data-ci-bad]');
+  const onlyBad = root.querySelector('[data-ci-onlybad]');
+  const problemsBox = root.querySelector('[data-ci-problems]');
   const statusPick = root.querySelector('[data-ci-status]');
   const msg = root.querySelector('[data-ci-msg]');
   const run = root.querySelector('[data-ci-run]');
@@ -158,7 +160,8 @@
     views.forEach((v) => {
       const k = v.getAttribute('data-ci-view');
       const x = s.kinds[k];
-      v.querySelector('[data-count]').textContent = '(' + num(st.status === 'removed' ? x.removed : (st.status === 'saved' ? x.saved : x.lines)) + ')';
+      v.querySelector('[data-count]').textContent = '(' + num(st.status === 'removed' ? x.removed : (st.status === 'saved' ? x.saved : (st.only ? x.bad : x.lines))) + ')';
+      v.classList.toggle('is-quiet', st.only && st.status === 'pending' && !x.bad);
       v.classList.toggle('is-on', k === st.kind);
       v.classList.toggle('is-bad', !saved && x.bad > 0);
       v.setAttribute('aria-selected', k === st.kind ? 'true' : 'false');
@@ -274,9 +277,11 @@
     }
     const parts = [];
     if (l.status === 'saved' && l.saved_ref) parts.push('<div class="ci-saved"><i class="bi bi-check2"></i> Saved: ' + esc(l.saved_ref) + '</div>');
-    if (l.info) parts.push('<div class="csvr-info">' + l.info + '</div>');
+    const quiet = st.only && l.status === 'pending';
+    if (l.info && !quiet) parts.push('<div class="csvr-info">' + l.info + '</div>');
     (l.errors || []).forEach((e) => parts.push('<div class="csvr-err"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> ' + esc(e) + '</div>'));
-    (l.notes || []).forEach((e) => parts.push('<div class="csvr-note"><i class="bi bi-info-circle" aria-hidden="true"></i> ' + esc(e) + '</div>'));
+    if (!quiet) (l.notes || []).forEach((e) => parts.push('<div class="csvr-note"><i class="bi bi-info-circle" aria-hidden="true"></i> ' + esc(e) + '</div>'));
+    if (quiet && !(l.errors || []).length && l.checked) parts.push('<div class="ci-fixed"><i class="bi bi-check2-circle" aria-hidden="true"></i> No problem left on this line.</div>');
     if (!l.checked && l.status === 'pending') parts.push('<div class="ci-wait"><i class="bi bi-hourglass-split"></i> Not checked yet.</div>');
     if (parts.length) h += '<tr class="csvr-msg"><td></td><td colspan="' + span + '"><div>' + parts.join('') + '</div></td></tr>';
     return h + '</tbody>';
@@ -292,13 +297,17 @@
   function load() {
     const ticket = ++loading;
     table.setAttribute('aria-busy', 'true');
-    return call('GET', { a: 'lines', id: id, kind: st.kind, page: String(st.page), bad: st.bad ? '1' : '0', q: st.q, status: st.status }).then((j) => {
+    const only = st.only && st.status === 'pending';
+    if (only) problems();
+    else if (problemsBox) problemsBox.hidden = true;
+    return call('GET', { a: 'lines', id: id, kind: st.kind, page: String(st.page), bad: only ? '1' : '0', problem: only ? st.problem : '', q: st.q, status: st.status }).then((j) => {
       if (ticket !== loading) return;
       st.page = j.page;
       st.pages = j.pages;
       st.total = j.total;
       const empty = '<tbody class="csvr-none"><tr><td colspan="' + (cols().filter((c) => !c.more).length + 3) + '">'
-        + (st.q || st.bad ? 'No line matches.' : (st.status === 'removed' ? 'No line removed.' : 'No ' + esc(kinds[st.kind].many) + ' in this file.')) + '</td></tr></tbody>';
+        + (st.only && st.status === 'pending' && !st.q && !st.problem ? 'No ' + esc(kinds[st.kind].one) + ' has a problem.'
+          : (st.q || st.only ? 'No line matches.' : (st.status === 'removed' ? 'No line removed.' : 'No ' + esc(kinds[st.kind].many) + ' in this file.'))) + '</td></tr></tbody>';
       table.innerHTML = head() + (j.lines.length ? j.lines.map(lineHtml).join('') : empty);
       fit();
       legend();
@@ -310,6 +319,51 @@
       table.removeAttribute('aria-busy');
       paintSummary();
     }).catch((e) => { table.removeAttribute('aria-busy'); say(e.message); });
+  }
+
+  /**
+   * Show only with problem: the problems of the tab, each once with how many lines have it (its line numbers, dates and
+   * amounts as "..."); choosing one shows only its lines
+   */
+  let problemTicket = 0;
+  function problems() {
+    if (!problemsBox) return;
+    const ticket = ++problemTicket;
+    const kind = st.kind;
+    call('GET', { a: 'problems', id: id, kind: kind }).then((j) => {
+      if (ticket !== problemTicket || !st.only || kind !== st.kind) return;
+      const list = j.problems || [];
+      if (st.problem && !list.some((p) => p.key === st.problem)) st.problem = '';
+      // the lines in red (a line with two problems is counted once)
+      const total = typeof j.lines === 'number' ? j.lines : list.reduce((n, p) => n + p.lines, 0);
+      let h = '<div class="ci-problems-head"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i> <span>' + (list.length
+        ? num(list.length) + ' problem' + (list.length === 1 ? '' : 's') + ' in ' + esc(kinds[kind].many) + (list.length > 1 ? ': choose one to see only its lines' : '')
+        : 'No problem in ' + esc(kinds[kind].many)) + '</span></div>';
+      if (list.length) {
+        h += '<div class="ci-problems-list" role="list">';
+        if (list.length > 1) {
+          h += '<button type="button" class="ci-problem' + (st.problem === '' ? ' is-on' : '') + '" data-ci-problem="" role="listitem"><span class="ci-problem-n">' + num(total) + '</span><span class="ci-problem-t">Every line with a problem</span></button>';
+        }
+        list.forEach((p) => {
+          h += '<button type="button" class="ci-problem' + (st.problem === p.key ? ' is-on' : '') + '" data-ci-problem="' + esc(p.key) + '" role="listitem" title="' + esc('For example: ' + p.example) + '">'
+            + '<span class="ci-problem-n">' + num(p.lines) + '</span><span class="ci-problem-t">' + esc(p.text) + '</span></button>';
+        });
+        h += '</div>';
+      }
+      problemsBox.innerHTML = h;
+      problemsBox.hidden = false;
+    }).catch(() => { if (ticket === problemTicket) problemsBox.hidden = true; });
+  }
+  if (problemsBox) {
+    problemsBox.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ci-problem]');
+      if (!b) return;
+      const key = b.getAttribute('data-ci-problem');
+      st.problem = st.problem === key ? '' : key;
+      st.page = 1;
+      problemsBox.querySelectorAll('[data-ci-problem]').forEach((x) => x.classList.toggle('is-on', x.getAttribute('data-ci-problem') === st.problem));
+      load();
+    });
   }
 
   /** The legend of the cells the import fills in, when the page shows one */
@@ -408,6 +462,7 @@
     if (!kinds[k]) return;
     st.kind = k;
     st.page = 1;
+    st.problem = '';
     try { history.replaceState(null, '', '#' + k); } catch (e) { /* the address stays */ }
     load();
   };
@@ -416,7 +471,22 @@
   window.addEventListener('hashchange', () => { const k = (window.location.hash || '').replace('#', ''); if (kinds[k] && k !== st.kind) pick(k); });
   let timer = null;
   find.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { st.q = find.value.trim(); st.page = 1; load(); }, 350); });
-  badOnly.addEventListener('change', () => { st.bad = badOnly.checked; st.page = 1; load(); });
+  if (onlyBad) {
+    onlyBad.addEventListener('change', () => {
+      st.only = onlyBad.checked;
+      st.problem = '';
+      st.page = 1;
+      root.classList.toggle('is-onlybad', st.only);
+      if (st.only && st.status !== 'pending') { st.status = 'pending'; statusPick.value = 'pending'; paintUndo(); }
+      // a tab with no problem: the first tab that has one
+      const k = summary && summary.kinds;
+      if (st.only && k && !k[st.kind].bad) {
+        const first = Object.keys(kinds).find((x) => k[x] && k[x].bad);
+        if (first) { pick(first); return; }
+      }
+      load();
+    });
+  }
   statusPick.addEventListener('change', () => { st.status = statusPick.value; st.page = 1; paintUndo(); load(); });
   root.querySelector('[data-ci-prev]').addEventListener('click', () => { if (st.page > 1) { st.page--; load(); } });
   root.querySelector('[data-ci-next]').addEventListener('click', () => { if (st.page < st.pages) { st.page++; load(); } });

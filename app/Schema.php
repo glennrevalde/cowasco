@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class Schema
 {
-    private const FLAG = 'schema_ok_2027_06_13';
+    private const FLAG = 'schema_ok_2027_06_20';
 
     /**
      * file => one cheap probe.
@@ -240,6 +240,9 @@ final class Schema
             "SELECT COUNT(*) FROM pages p LEFT JOIN modules m ON m.id = p.module_id
               WHERE p.page_key IN ('home.reports', 'home.memorized', 'home.report_layouts')
                 AND (m.code IS NULL OR m.code <> 'coa' OR p.menu_group IS NULL OR p.menu_group <> 'Reporting')", 0],
+        // Members & Others > Batch Member Edit (version 74)
+        'database/migrations/2027_06_20_batch_member_edit.sql' => [
+            "SELECT COUNT(*) FROM pages WHERE page_key = 'coop.member_batch'", 1],
     ];
 
     private static ?array $pending = null;
