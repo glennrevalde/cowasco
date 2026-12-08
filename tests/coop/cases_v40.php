@@ -177,7 +177,7 @@ test('Import Loans: the past due interest of a matured loan, worked out on the p
     DB::update('loan_products', ['addl_interest' => 'auto'], 'id = :id', ['id' => $ids['loan.REG']]);
 });
 
-test('Import Loans: what is refused (product, mode, type, rate, dates, amounts, the same loan twice, a fully paid loan, too much paid, the member, the closing date)', function () {
+test('Import Loans: what is refused (product, mode, type, rate, dates, amounts, the same loan twice, a fully paid loan, too much principal paid, the member, the closing date)', function () {
     Auth::actAs($GLOBALS['adminId']);
     $mid = newMember('Loanimport', 'Dan');
     $no = (string)DB::value('SELECT member_no FROM members WHERE id = :id', ['id' => $mid]);
@@ -199,7 +199,8 @@ test('Import Loans: what is refused (product, mode, type, rate, dates, amounts, 
     check(count($c[0]['_errors']) === 5, 'the product, the mode, the type, the rate, the date: ' . $e(0));
     check(str_contains($e(1), 'more than the principal loan'), 'more principal paid than lent');
     check(str_contains($e(2), 'cover the whole loan'), 'a fully paid loan is not imported');
-    check(str_contains($e(3), 'more than the scheduled interest'), 'more interest paid than the schedule and no past due interest');
+    // (version 71: an overpayment of interest is accepted, said under the row; only the principal may not be overpaid)
+    check($c[3]['_errors'] === [] && str_contains(implode(' ', $c[3]['_notes']), 'Overpayment of interest accepted'), 'more interest paid than the schedule: accepted, with a note');
     check(str_contains($e(4), 'is not the name of member'), 'the name is checked');
     check($c[5]['_errors'] === [] && str_contains($e(6), 'also on line 7'), 'the same loan twice in the file');
     check(str_contains($e(7), 'after the cut-off date'), 'released after the cut-off date');

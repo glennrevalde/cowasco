@@ -77,6 +77,8 @@ final class ConsolidatedImport
         'loan_penalties_paid' => 'penalties_paid', 'loan_cut_off_date' => 'cut_off_date', 'loan_past_due_interest' => 'past_due_interest',
         'loan_overdue_penalties' => 'overdue_penalties', 'loan_first_due' => 'first_due', 'loan_no' => 'loan_no', 'loan_pn_no' => 'pn_no',
         'loan_accrued_interest' => 'accrued_interest', 'loan_balancing_account' => 'balancing_account'];
+    /** The blank cells of a line the review shows filled in, as the import takes them (see mapResult) */
+    private const FILLED = ['td_rate', 'td_term', 'td_maturity_date', 'loan_rate'];
     /** Consolidated field => the column of Import Time Deposit (td_cut_off_date is its posting date, not a column) */
     private const TD_MAP = ['td_principal' => 'amount', 'td_accrued_interest' => 'accrued_interest', 'td_date_deposited' => 'date_opened', 'td_term' => 'td_term',
         'td_rate' => 'rate', 'td_maturity_date' => 'maturity_date', 'td_product' => 'product', 'td_certificate_no' => 'certificate_no',
@@ -162,7 +164,7 @@ final class ConsolidatedImport
             'accrued_interest' => ['Time deposit accrued interest', 'The interest earned and not yet paid at the cut-off date, as the former books have it (credited to the accrued interest payable). Blank: none; the next accrual run books the interest.'],
             'date_opened' => ['Date deposited', 'The date the time deposit was placed.'],
             'td_term' => ['Time deposit term', 'In days (180), months (6 months, 6M) or years (1 year). Blank: from the date deposited to the maturity date.'],
-            'rate' => ['Time deposit interest rate', 'In % a year (4.5). Blank: the rate of the product for the principal and term.'],
+            'rate' => ['Time deposit interest rate', 'In % a year (4.5). Blank: the interest rate set up on the time deposit product (Savings & Deposit Products) for the principal and term, filled in.'],
             'maturity_date' => ['Time deposit maturity date', 'Blank: the date deposited plus the term.'],
             'product' => ['Time deposit product', 'The code or the name of the time deposit product (Savings & Deposit Products). Blank: the time deposit product, when there is only one.'],
             'certificate_no' => ['Time deposit certificate no.', 'The certificate no. of the former system. Blank: the next certificate no.'],
@@ -1038,31 +1040,47 @@ final class ConsolidatedImport
         $all = DB::all('SELECT * FROM coop_import_lines WHERE batch_id = :b AND status = \'pending\' AND member_line_id IN (' . implode(',', array_map('intval', $memberIds)) . ') ORDER BY line_no',
             ['b' => $b['id']]);
         $groups = [];
+        $valsOf = [];
         foreach ($all as $l) {
             $l['v'] = json_decode((string)$l['vals'], true) ?: [];
             $groups[(int)$l['member_line_id']][$l['kind']][] = $l;
+            $valsOf[(int)$l['id']] = $l['v'];
         }
         foreach ($groups as $mid => $g) {
             if (empty($g['member'][0])) {
                 continue;
             }
             foreach (self::checkGroup($b, $g, $o) as $lineId => $res) {
-                self::store($lineId, $res);
+                self::store($lineId, $res, $valsOf[$lineId] ?? null);
             }
         }
     }
 
-    /** Keeps the result of a line's check */
-    private static function store(int $lineId, array $r): void
+    /**
+     * Keeps the result of a line's check. $vals: the line's values, to keep with them the blank cells the import fills
+     * in ('_fill', shown in the review; the values of the file are not changed)
+     */
+    private static function store(int $lineId, array $r, ?array $vals = null): void
     {
         $errs = array_values(array_unique(array_map('strval', (array)$r['errors'])));
-        DB::update('coop_import_lines', [
+        $upd = [
             'errors' => $errs ? json_encode($errs, JSON_UNESCAPED_UNICODE) : null,
             'notes' => $r['notes'] ? json_encode(array_values(array_unique(array_map('strval', (array)$r['notes']))), JSON_UNESCAPED_UNICODE) : null,
             'info' => mb_substr((string)$r['info'], 0, 2000) ?: null,
             'cells' => $r['cells'] ? json_encode(array_values(array_unique((array)$r['cells']))) : null,
             'bad' => $errs ? 1 : 0, 'checked' => 1,
-        ], 'id = :id', ['id' => $lineId]);
+        ];
+        if ($vals !== null) {
+            $fill = (array)($r['fill'] ?? []);
+            if ($fill !== (array)($vals['_fill'] ?? [])) {
+                unset($vals['_fill']);
+                if ($fill) {
+                    $vals['_fill'] = $fill;
+                }
+                $upd['vals'] = json_encode($vals, JSON_UNESCAPED_UNICODE);
+            }
+        }
+        DB::update('coop_import_lines', $upd, 'id = :id', ['id' => $lineId]);
     }
 
     /**
@@ -1244,7 +1262,7 @@ final class ConsolidatedImport
                         $id = (int)$l['id'];
                         [$r['_errors'], $r['_cells']] = self::tdWords($r['_errors']);
                         $r['_notes'] = self::tdWords($r['_notes'])[0];
-                        self::mapResult($res, $id, $r, self::tdCols(), self::TD_MAP, (bool)$res[$mid]['errors'], $line, $code);
+                        self::mapResult($res, $id, $r, self::tdCols(), self::TD_MAP, (bool)$res[$mid]['errors'], $line, $code, $l['v']);
                         self::asOf($res[$id], $postProblem === null ? (string)$post : '');
                         if ($postProblem !== null) {
                             $err($id, $postProblem, ['td_cut_off_date']);
@@ -1293,7 +1311,7 @@ final class ConsolidatedImport
             }
             foreach ($checked as $i => $r) {
                 $l = $loanLines[$i];
-                self::mapResult($res, (int)$l['id'], $r, self::memo('loan_cols', fn() => LoanImport::cols()), self::LOAN_MAP, (bool)$res[$mid]['errors'], $line, $code);
+                self::mapResult($res, (int)$l['id'], $r, self::memo('loan_cols', fn() => LoanImport::cols()), self::LOAN_MAP, (bool)$res[$mid]['errors'], $line, $code, $l['v']);
                 self::asOf($res[(int)$l['id']], (string)$r['cut_off_date']);
                 if ($l['key_no']) {
                     $first = DB::value("SELECT MIN(line_no) FROM coop_import_lines WHERE batch_id = :b AND kind = 'loan' AND status IN ('pending', 'saved') AND key_no = :k AND member_line_id <> :m",
@@ -1557,9 +1575,17 @@ final class ConsolidatedImport
     }
 
     /** The result of an import's check on a line, with its cells named by the columns of this import */
-    private static function mapResult(array &$res, int $id, array $r, array $cols, array $map, bool $memberBad, int $memberLine, string $code): void
+    private static function mapResult(array &$res, int $id, array $r, array $cols, array $map, bool $memberBad, int $memberLine, string $code, array $lineVals = []): void
     {
         $res[$id] ??= ['errors' => [], 'notes' => [], 'info' => '', 'cells' => []];
+        // a blank cell the import fills in (the product's rate, the term or maturity date worked out from the other):
+        // shown in the cell of the review
+        foreach (self::FILLED as $k) {
+            $t = $map[$k] ?? null;
+            if ($t !== null && $lineVals && trim((string)($lineVals[$k] ?? '')) === '' && trim((string)($r[$t] ?? '')) !== '') {
+                $res[$id]['fill'][$k] = trim((string)$r[$t]);
+            }
+        }
         $back = array_flip($map);
         $cells = (array)($r['_cells'] ?? []);
         foreach (array_values($r['_errors']) as $j => $e) {
@@ -2084,8 +2110,12 @@ final class ConsolidatedImport
             }
             $member = ($name !== '' ? $name : 'Member') . (($mv['member_no'] ?? '') !== '' ? ' (' . $mv['member_no'] . ')' : '') . ', line ' . (int)($l['member_line_no'] ?? 0);
         }
+        $vals = json_decode((string)$l['vals'], true) ?: [];
+        // the blank cells the import fills in (the product's rate ...): shown in their cells, apart from the file's values
+        $filled = (array)($vals['_fill'] ?? []);
+        unset($vals['_fill']);
         return ['id' => (int)$l['id'], 'kind' => $l['kind'], 'line' => (int)$l['line_no'], 'row' => (int)$l['file_row'], 'member' => $member,
-            'member_line' => (int)($l['member_line_id'] ?? 0), 'values' => json_decode((string)$l['vals'], true) ?: [],
+            'member_line' => (int)($l['member_line_id'] ?? 0), 'values' => $vals, 'filled' => $filled ?: new stdClass(),
             'errors' => json_decode((string)$l['errors'], true) ?: [], 'notes' => json_decode((string)$l['notes'], true) ?: [], 'info' => (string)$l['info'],
             'cells' => json_decode((string)$l['cells'], true) ?: [], 'checked' => (int)$l['checked'] === 1, 'status' => $l['status'], 'saved_ref' => (string)$l['saved_ref'],
             'on_file' => $l['kind'] === 'member' && !empty($l['on_file']) && $l['status'] === 'pending'];

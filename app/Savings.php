@@ -74,18 +74,77 @@ final class Savings
         // newest effective date first; within a date the tier with the highest matching amount_from wins
         $rows = DB::all('SELECT * FROM sav_product_rates WHERE product_id = :p AND effective_date <= :d ORDER BY effective_date DESC, amount_from DESC, term_from DESC, id DESC', ['p' => $productId, 'd' => $date]);
         foreach ($rows as $r) {
-            if (Dec::cmp($amount, $r['amount_from']) < 0 || Dec::cmp($amount, $r['amount_to']) > 0) {
-                continue;
+            if (self::tierMatches($r, $amount, $termDays)) {
+                return $r;
             }
-            if ((int)$r['term_to'] > 0 && ($termDays < (int)$r['term_from'] || $termDays > (int)$r['term_to'])) {
-                continue;
-            }
-            if ((int)$r['term_to'] === 0 && (int)$r['term_from'] > 0 && $termDays < (int)$r['term_from']) {
-                continue;
-            }
-            return $r;
         }
         return null;
+    }
+
+    /** Whether the product is open to the member's type (its member types on Savings & Deposit Products; none ticked: all) */
+    public static function openTo(array $product, array $member): bool
+    {
+        $types = array_filter(array_map('trim', explode(',', (string)($product['eligible_types'] ?? ''))), fn($t) => $t !== '');
+        return !$types || in_array((string)(int)($member['member_type_id'] ?? 0), $types, true);
+    }
+
+    /**
+     * The interest rate of a time deposit of the former system whose rate is not given: the product's rate (Savings &
+     * Deposit Products) for the principal and term. The tier in effect on the date deposited; else, the product's rates
+     * having been set up after it, the tier in effect today, or the first set up to take effect later; else the product's
+     * one rate when all its tiers carry the same rate. Returns ['rate', 'tier' => the row or null, 'how' => words for the
+     * note ('' for a tier in effect on the date deposited)] or null when the product has no rate for them.
+     */
+    public static function importRate(array $product, string $amount, string $deposited, int $termDays): ?array
+    {
+        $pid = (int)$product['id'];
+        if ($t = self::rateFor($pid, $amount, $deposited, $termDays)) {
+            return ['rate' => Dec::fix((string)$t['rate'], 4), 'tier' => $t, 'how' => ''];
+        }
+        $today = today();
+        if ($deposited < $today && ($t = self::rateFor($pid, $amount, $today, $termDays))) {
+            return ['rate' => Dec::fix((string)$t['rate'], 4), 'tier' => $t, 'how' => 'in effect from ' . fdate((string)$t['effective_date']) . ', after the date deposited'];
+        }
+        // a rate set up to take effect later only: the first one for the principal and term
+        foreach (DB::all('SELECT * FROM sav_product_rates WHERE product_id = :p AND effective_date > :d ORDER BY effective_date, amount_from DESC, term_from DESC, id DESC', ['p' => $pid, 'd' => $today]) as $t) {
+            if (self::tierMatches($t, $amount, $termDays)) {
+                return ['rate' => Dec::fix((string)$t['rate'], 4), 'tier' => $t, 'how' => 'set up to take effect on ' . fdate((string)$t['effective_date'])];
+            }
+        }
+        $rates = array_values(array_unique(array_map(fn($x) => Dec::fix((string)$x, 4), DB::column('SELECT rate FROM sav_product_rates WHERE product_id = :p', ['p' => $pid]))));
+        if (count($rates) === 1) {
+            return ['rate' => $rates[0], 'tier' => null, 'how' => 'its one rate'];
+        }
+        return null;
+    }
+
+    /** Why a time deposit of the former system with no rate given has none: the product's rates as set up */
+    public static function importRateMissing(array $product, string $amount, int $termDays): string
+    {
+        $tiers = DB::all('SELECT * FROM sav_product_rates WHERE product_id = :p ORDER BY effective_date, amount_from, term_from', ['p' => (int)$product['id']]);
+        if (!$tiers) {
+            return $product['name'] . ' has no interest rate on Savings & Deposit Products: set its rate there, or enter the rate.';
+        }
+        $words = [];
+        foreach (array_slice($tiers, 0, 4) as $t) {
+            $range = Dec::cmp($t['amount_to'], '999999999999') >= 0 ? Dec::money($t['amount_from']) . ' and over' : Dec::money($t['amount_from']) . ' to ' . Dec::money($t['amount_to']);
+            $term = (int)$t['term_to'] > 0 ? ', ' . (int)$t['term_from'] . ' to ' . (int)$t['term_to'] . ' days' : ((int)$t['term_from'] > 0 ? ', ' . (int)$t['term_from'] . ' days and over' : '');
+            $words[] = rtrim(rtrim(Dec::fix($t['rate'], 4), '0'), '.') . ' % for ' . $range . $term;
+        }
+        return 'No interest rate of ' . $product['name'] . ' is set up for ' . Dec::money($amount) . ' for ' . $termDays . ' days (its rates: ' . implode('; ', $words) . (count($tiers) > 4 ? '; ...' : '')
+            . '): add the rate on Savings & Deposit Products, or enter the rate.';
+    }
+
+    /** Whether a rate tier holds the amount and the term (days) */
+    private static function tierMatches(array $r, string $amount, int $termDays): bool
+    {
+        if (Dec::cmp($amount, $r['amount_from']) < 0 || Dec::cmp($amount, $r['amount_to']) > 0) {
+            return false;
+        }
+        if ((int)$r['term_to'] > 0 && ($termDays < (int)$r['term_from'] || $termDays > (int)$r['term_to'])) {
+            return false;
+        }
+        return !((int)$r['term_to'] === 0 && (int)$r['term_from'] > 0 && $termDays < (int)$r['term_from']);
     }
 
     public static function liabilityAccount(array $product): int
@@ -129,10 +188,13 @@ final class Savings
         return Dec::sub(Dec::sub($a['balance'], $a['uncleared'], 2), $a['hold_amount'], 2);
     }
 
-    /** Opens an account; it waits for approval unless the user may approve on the Savings Account Center */
-    public static function open(int $memberId, int $productId, ?int $branchId, string $openedOn, ?string $passbookNo, string $pageKey, ?int $passbookTypeId = null): int
+    /**
+     * Opens an account; it waits for approval unless the user may approve on the Savings Account Center. $imported: an
+     * account of the former system brought over by an import, opened whatever member types the product is open to.
+     */
+    public static function open(int $memberId, int $productId, ?int $branchId, string $openedOn, ?string $passbookNo, string $pageKey, ?int $passbookTypeId = null, bool $imported = false): int
     {
-        return DB::tx(function () use ($memberId, $productId, $branchId, $openedOn, $passbookNo, $pageKey, $passbookTypeId) {
+        return DB::tx(function () use ($memberId, $productId, $branchId, $openedOn, $passbookNo, $pageKey, $passbookTypeId, $imported) {
             $m = Coop::member($memberId);
             if (!$m) {
                 fail('Member not found.');
@@ -148,7 +210,7 @@ final class Savings
             if (!$p || (int)$p['is_active'] !== 1) {
                 fail('Choose an active product.');
             }
-            if ($p['eligible_types'] && !in_array((string)(int)$m['member_type_id'], array_map('trim', explode(',', $p['eligible_types'])), true)) {
+            if (!$imported && !self::openTo($p, $m)) {
                 fail('Product ' . $p['name'] . ' is not open to this member type.');
             }
             if (!valid_date($openedOn)) {
@@ -253,7 +315,8 @@ final class Savings
 
     /**
      * Checks a movement before anything is posted. Returns the account (locked). $side credit = into the account.
-     * $opt: allow_pending (opening deposits), skip_available (interest, system), is_system (no member status check)
+     * $opt: allow_pending (opening deposits), skip_available (interest, system), is_system (no member status check),
+     * imported (a balance of the former system: above the product's maximum balance all the same)
      */
     public static function validate(int $accountId, string $side, string $amount, string $date, array $opt = []): array
     {
@@ -301,7 +364,8 @@ final class Savings
             if (empty($opt['is_system']) && empty($opt['skip_min_deposit']) && Dec::isPos($a['min_deposit']) && Dec::cmp($amount, $a['min_deposit']) < 0) {
                 fail('The minimum deposit for ' . $a['product_name'] . ' is ' . Dec::money($a['min_deposit']) . '.');
             }
-            if (Dec::isPos($a['max_balance']) && Dec::cmp(Dec::add($a['balance'], $amount), $a['max_balance']) > 0) {
+            // imported: a balance of the former system brought over as it stands
+            if (empty($opt['imported']) && Dec::isPos($a['max_balance']) && Dec::cmp(Dec::add($a['balance'], $amount), $a['max_balance']) > 0) {
                 fail('The deposit would take the account above the maximum balance of ' . Dec::money($a['max_balance']) . ' for ' . $a['product_name'] . '.');
             }
         } else {

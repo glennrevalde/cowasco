@@ -17,6 +17,9 @@ declare(strict_types=1);
  *  - the past due interest of a loan already matured at the cut-off date: the one given, or worked out on the
  *    principal still unpaid from the maturity date to the cut-off date at the loan's rate (none when the product
  *    charges no additional interest), less the interest paid beyond the schedule.
+ * An overpayment of interest or penalties is accepted (the former system charged and collected them): the interest paid
+ * beyond the schedule and the past due interest is kept as interest paid, the penalties paid beyond those worked out as
+ * penalties paid; neither reduces the principal. Only an overpayment of the principal is refused.
  * One journal voucher per cut-off date and balancing account: each loan's receivable debited with its principal
  * balance, the balancing account chosen credited with the total. The interest and penalties stay in the loan's own
  * ledger, as on a released loan (income when collected or accrued).
@@ -50,9 +53,9 @@ final class LoanImport
             'amort_type' => ['label' => 'Amortization type', 'req' => true, 'type' => 'select', 'options' => self::AMORT, 'size' => 'md', 'hint' => 'Diminishing, equal amortization; Diminishing, equal principal; or Straight (add-on).'],
             'rate' => ['label' => 'Interest rate % a year', 'req' => true, 'size' => 'xs', 'hint' => '18 or 18% a year; 1.5% a month is taken as 18 a year. Blank: the rate of the product.'],
             'release_date' => ['label' => 'Release date', 'req' => true, 'type' => 'date', 'size' => 'sm'],
-            'principal_paid' => ['label' => 'Principal paid', 'req' => true, 'type' => 'money', 'size' => 'sm', 'hint' => 'The principal paid up to the cut-off date, one total.'],
-            'interest_paid' => ['label' => 'Interest paid', 'req' => true, 'type' => 'money', 'size' => 'sm', 'hint' => 'The interest paid up to the cut-off date, one total.'],
-            'penalties_paid' => ['label' => 'Penalties paid', 'req' => true, 'type' => 'money', 'size' => 'sm', 'hint' => 'The penalties paid up to the cut-off date, one total.'],
+            'principal_paid' => ['label' => 'Principal paid', 'req' => true, 'type' => 'money', 'size' => 'sm', 'hint' => 'The principal paid up to the cut-off date, one total. It may not be more than the principal loan.'],
+            'interest_paid' => ['label' => 'Interest paid', 'req' => true, 'type' => 'money', 'size' => 'sm', 'hint' => 'The interest paid up to the cut-off date, one total. More than the scheduled interest is accepted (an overpayment of interest).'],
+            'penalties_paid' => ['label' => 'Penalties paid', 'req' => true, 'type' => 'money', 'size' => 'sm', 'hint' => 'The penalties paid up to the cut-off date, one total. More than the penalties worked out is accepted.'],
             'cut_off_date' => ['label' => 'Cut-off date', 'req' => true, 'filled' => true, 'type' => 'date', 'size' => 'sm', 'hint' => 'The date of the totals paid. Blank: the date chosen on the page.'],
             'past_due_interest' => ['label' => 'Past due interest', 'type' => 'money', 'more' => true, 'hint' => 'Optional: the past due interest still unpaid at the cut-off date, as worked out by hand. Blank: worked out by the program.'],
             'overdue_penalties' => ['label' => 'Overdue penalties', 'type' => 'money', 'more' => true, 'hint' => 'Optional: the penalties still unpaid at the cut-off date, as worked out by hand. Blank: worked out by the program.'],
@@ -182,7 +185,8 @@ final class LoanImport
         }
         $maturity = $sched['due_date'];
         if (Dec::cmp($t['principal_paid'], $t['principal']) > 0) {
-            return ['error' => 'The principal paid (' . Dec::money($t['principal_paid']) . ') is more than the principal loan (' . Dec::money($t['principal']) . ').', 'cells' => ['principal_paid', 'principal']];
+            // the one overpayment refused: of the principal (the interest and penalties paid may be more than due)
+            return ['error' => 'The principal paid (' . Dec::money($t['principal_paid']) . ') is more than the principal loan (' . Dec::money($t['principal']) . '): an overpayment of the principal is not taken. Check the principal paid.', 'cells' => ['principal_paid', 'principal']];
         }
         // the totals paid, taken as paid on the due dates in order
         $leftP = $t['principal_paid'];
@@ -230,9 +234,12 @@ final class LoanImport
             }
             $pdiFrom = $pdiHow !== '' ? 'worked' : 'none';
         }
+        // an overpayment of interest is accepted: the interest paid beyond the schedule (and beyond the past due interest
+        // worked out) was charged and collected by the former system; it is kept as interest paid, the principal is not
+        // reduced by it (only an overpayment of the principal is refused, above)
+        $interestOver = '0';
         if (Dec::isPos($excessInterest) && $t['past_due_interest'] === null && Dec::cmp($excessInterest, $pdiWorked) > 0) {
-            return ['error' => 'The interest paid (' . Dec::money($t['interest_paid']) . ') is more than the scheduled interest (' . Dec::money($sched['total_interest']) . ')'
-                . (Dec::isPos($pdiWorked) ? ' and the past due interest (' . Dec::money($pdiWorked) . ')' : '') . '. Check the interest paid, or enter the past due interest.', 'cells' => ['interest_paid', 'past_due_interest']];
+            $interestOver = Dec::sub($excessInterest, $pdiWorked, 2);
         }
         // the overdue penalties: by the product's terms on the past-due amortizations, less the penalties already paid
         $penLoan = ['penalty_rate' => $p['penalty_rate'], 'penalty_grace_days' => $p['penalty_grace_days'], 'penalty_base' => $p['penalty_base'], 'calendar_days' => $p['calendar_days'], 'principal_balance' => $principalBal];
@@ -252,12 +259,14 @@ final class LoanImport
         if (!Dec::isPos($principalBal) && !Dec::isPos($interestBal) && !Dec::isPos($pen)) {
             return ['error' => 'The principal, interest and penalties paid cover the whole loan: there is nothing left to import.', 'cells' => ['principal_paid', 'interest_paid', 'penalties_paid']];
         }
+        // penalties paid beyond those worked out: accepted as charged and collected by the former system
+        $penaltyOver = $t['overdue_penalties'] === null && Dec::cmp($t['penalties_paid'], $penWorked) > 0 ? Dec::sub($t['penalties_paid'], $penWorked, 2) : '0';
         $out = ['rows' => $rows, 'start' => $start, 'maturity' => $maturity, 'total_interest' => $sched['total_interest'], 'installments' => count($rows),
-            'arrears_principal' => $arrP, 'arrears_interest' => $arrI, 'arrears_count' => $nArr, 'excess_interest' => $excessInterest,
+            'arrears_principal' => $arrP, 'arrears_interest' => $arrI, 'arrears_count' => $nArr, 'excess_interest' => $excessInterest, 'interest_over' => $interestOver,
             'pdi' => $pdi, 'pdi_worked' => $pdiWorked, 'pdi_from' => $pdiFrom, 'pdi_how' => $pdiHow, 'pdi_charged' => $pdiCharged,
-            'penalty' => $pen, 'penalty_worked' => $penWorked, 'penalty_from' => $penFrom,
+            'penalty' => $pen, 'penalty_worked' => $penWorked, 'penalty_from' => $penFrom, 'penalty_over' => $penaltyOver,
             'principal_balance' => $principalBal, 'interest_balance' => $interestBal, 'penalty_balance' => $pen];
-        foreach (['total_interest', 'arrears_principal', 'arrears_interest', 'excess_interest', 'pdi', 'pdi_worked', 'pdi_charged', 'penalty', 'penalty_worked', 'principal_balance', 'interest_balance', 'penalty_balance'] as $k) {
+        foreach (['total_interest', 'arrears_principal', 'arrears_interest', 'excess_interest', 'interest_over', 'pdi', 'pdi_worked', 'pdi_charged', 'penalty', 'penalty_worked', 'penalty_over', 'principal_balance', 'interest_balance', 'penalty_balance'] as $k) {
             $out[$k] = Dec::fix($out[$k]);
         }
         return $out;
@@ -529,13 +538,22 @@ final class LoanImport
                 } elseif ($res['pdi_from'] === 'given' && Dec::isPos($res['pdi_worked']) && Dec::cmp($res['pdi'], $res['pdi_worked']) !== 0) {
                     $notes[] = 'Past due interest as given (' . Dec::money($res['pdi']) . '); worked out it would be ' . Dec::money($res['pdi_worked']) . '.';
                 }
+                if (Dec::isPos($res['interest_over'])) {
+                    $notes[] = 'Overpayment of interest accepted: the interest paid (' . Dec::money($iPaid) . ') is ' . Dec::money($res['interest_over']) . ' more than the scheduled interest (' . Dec::money($res['total_interest']) . ')'
+                        . (Dec::isPos($res['pdi_worked']) ? ' and the past due interest worked out (' . Dec::money($res['pdi_worked']) . ')' : '') . '. It is kept as interest paid in the former system; the principal balance is not reduced by it.';
+                }
+                if (Dec::isPos($res['penalty_over'])) {
+                    $notes[] = Dec::isPos($res['penalty_worked'])
+                        ? 'Overpayment of penalties accepted: the penalties paid (' . Dec::money($penPaid) . ') are ' . Dec::money($res['penalty_over']) . ' more than the penalties worked out (' . Dec::money($res['penalty_worked']) . '); no penalty is left to pay.'
+                        : 'Penalties paid accepted (' . Dec::money($penPaid) . '): charged and collected by the former system (none are worked out at the cut-off date).';
+                }
                 if ($accrued !== null && Dec::cmp($accrued, $res['interest_balance']) > 0) {
                     $err[] = 'The accrued interest (' . Dec::money($accrued) . ') is more than the interest unpaid at the cut-off date (' . Dec::money($res['interest_balance']) . ').';
                     $cells[count($err) - 1] = ['accrued_interest'];
                 } elseif ($accrued !== null && Dec::isPos($accrued)) {
                     $notes[] = 'Accrued interest ' . Dec::money($accrued) . ' entered in Loan Interest Receivable (already income in the former books).';
                 }
-                if ($res['penalty_from'] === 'worked') {
+                if ($res['penalty_from'] === 'worked' && !Dec::isPos($res['penalty_over'])) {
                     $notes[] = 'Overdue penalties worked out: ' . Dec::money($res['penalty_worked']) . ' on the past-due amortizations' . (Dec::isPos($penPaid) ? ', less ' . Dec::money($penPaid) . ' already paid = ' . Dec::money($res['penalty']) : '') . '.';
                 }
                 $r['_res'] = $res;
@@ -744,7 +762,15 @@ final class LoanImport
             }
         }
         if (Dec::isPos($res['pdi_charged'])) {
-            $txn($cutoff, 'pastdue', 'Past due interest to ' . fdate($cutoff) . ($res['pdi_from'] === 'given' ? ' (as given)' : ''), ['interest_dr' => $res['pdi_charged']]);
+            // the past due interest, and the interest the former system collected beyond the schedule (an overpayment of
+            // interest, charged here so that it stands as interest paid)
+            $over = Dec::of($res['interest_over'] ?? '0');
+            $pdiPart = Dec::sub($res['pdi_charged'], $over, 2);
+            $memo = Dec::isPos($pdiPart) ? 'Past due interest to ' . fdate($cutoff) . ($res['pdi_from'] === 'given' ? ' (as given)' : '') : '';
+            if (Dec::isPos($over)) {
+                $memo .= ($memo !== '' ? ', with ' : 'Former system: ') . 'interest paid beyond the schedule ' . Dec::money($over);
+            }
+            $txn($cutoff, 'pastdue', $memo, ['interest_dr' => $res['pdi_charged']]);
         }
         $penCharged = Dec::add($r['penalties_paid'], $res['penalty'], 2);
         if (Dec::isPos($penCharged)) {

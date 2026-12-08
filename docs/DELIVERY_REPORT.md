@@ -775,3 +775,25 @@ institutional member types (`CsvImports::birthOptional`), the member saved with 
 types still need it, and "Associate" alone names the three types it begins. The messages under a line of the review
 stay in view when the lines scroll sideways. No migration. The User's Manual (chapter 13) has the new section on the
 water account no. of the former system with a picture. See `UPGRADE_v70.txt`.
+
+## 47. Version 71: an overpayment of interest and penalties accepted on importation; savings accounts opened for any member type with their balances; a blank time deposit rate filled in from the product (workbook v32)
+
+Asked (ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v32.xlsx; mapped in `docs/ADDITIONAL_MODULE_V32_CHECKLIST.md`): accept the
+overpayment of interest and penalties on importation, only the overpayment of the principal loan not allowed; on the
+Consolidated Import, a savings account with no open account opened automatically and its balance accepted, for all
+types of savings; a time deposit whose interest rate has no value filled in with the interest rate set up on the time
+deposit product.
+
+Built: Import Loans' rebuild of a loan (`LoanImport::rebuild`, used by the Consolidated Import and Imported Records)
+accepts interest paid beyond the schedule and the past due interest, and penalties paid beyond those worked out: the
+line is good with a note, and the loan is saved with no interest or penalty left, the overpayment kept on its ledger as
+paid; the principal balance comes from the principal paid only, and a principal paid above the principal loan is still
+refused. A savings or time deposit line whose product is not open to the member's type, or whose balance is outside the
+product's maximum (or a time deposit's minimum) placement, is good with a note, and the account is opened for any
+member type at saving (`Savings::open` and `TimeDeposits::place` for an import), in every import of balances; the
+Savings Account Center and the counter keep the rules. A blank time deposit rate takes the product's rate for the
+principal and term (`Savings::importRate`): in effect on the date deposited, else in effect today, else the first set up
+to take effect later, else the product's one rate; the Consolidated Import shows it in a blue cell with a legend (also
+the term worked out from the maturity date and a loan's rate from its product), Import Time Deposit fills the cell, and
+Imported Records uses the same rate. No migration. The User's Manual (chapter 13) has a new section on the rates filled
+in, the overpayments and the member types, with a picture. See `UPGRADE_v71.txt`.

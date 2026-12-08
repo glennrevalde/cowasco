@@ -181,7 +181,8 @@ test('Version 67: an imported time deposit: the principal, the accrued interest,
     eq([$t['cut_off'], $t['import_accrued'], $t['source'], $t['lock']], [$post, '300.00', 'Import Time Deposits', null], 'listed with its cut-off date, the accrued interest of the import; it can be corrected');
     refuses(fn() => ImportedRecords::saveTd($id, ['member_id' => $b['id'], 'principal' => '50000', 'accrued_interest' => '300', 'term' => '180', 'rate' => Dec::fix($t['rate'], 4)], 'Nothing to say'), 'Nothing was changed', 'nothing changed');
     refuses(fn() => ImportedRecords::saveTd($id, ['principal' => '50000', 'accrued_interest' => '300', 'term' => 'soon'], 'The term was wrong'), 'not a term', 'a term that is not a term');
-    refuses(fn() => ImportedRecords::saveTd($id, ['principal' => '5000', 'accrued_interest' => '0', 'term' => '180'], 'The amount was wrong'), 'minimum placement', 'under the product\'s minimum');
+    // (version 71: a time deposit of the former system is taken under the product's minimum placement, as the import takes it)
+    eq(Dec::fix(ImportedRecords::tdTerms($t, ['principal' => '5000', 'accrued_interest' => '0', 'term' => '180'])['principal']), '5000.00', 'under the product\'s minimum: taken as the former system has it');
     $out = ImportedRecords::saveTd($id, ['member_id' => $b['id'], 'principal' => '60,000.00', 'accrued_interest' => '350', 'term' => '6 months', 'rate' => ''], 'The amount was wrong');
     $p = DB::row('SELECT * FROM td_placements WHERE id = :id', ['id' => $id]);
     $mat = Coop::addMonths($d1, 6);

@@ -857,17 +857,10 @@ final class ImportedRecords
             if ((int)$m['hold_flag'] === 1) {
                 fail('Member ' . $m['member_no'] . ' is on hold: ' . $m['hold_reason']);
             }
-            if ($p['eligible_types'] && !in_array((string)(int)$m['member_type_id'], array_map('trim', explode(',', $p['eligible_types'])), true)) {
-                fail('Product ' . $p['name'] . ' is not open to the member type of ' . $m['member_no'] . '.');
-            }
+            // (a time deposit of the former system: for any member type, as the import takes it)
         }
+        // the principal as the former system has it (the import takes it under the minimum or above the maximum placement)
         $principal = self::amount($in['principal'] ?? '', 'principal');
-        if (Dec::isPos($p['opening_amount']) && Dec::cmp($principal, $p['opening_amount']) < 0) {
-            fail('The minimum placement for ' . $p['name'] . ' is ' . Dec::money($p['opening_amount']) . '.');
-        }
-        if (Dec::isPos($p['max_balance']) && Dec::cmp($principal, $p['max_balance']) > 0) {
-            fail('The maximum placement for ' . $p['name'] . ' is ' . Dec::money($p['max_balance']) . '.');
-        }
         $termRaw = trim((string)($in['term'] ?? ''));
         $term = CsvImports::term($termRaw);
         if (!$term) {
@@ -886,12 +879,13 @@ final class ImportedRecords
         $rateRaw = trim(str_replace(['%', ',', ' '], '', (string)($in['rate'] ?? '')));
         $rateNote = '';
         if ($rateRaw === '') {
-            $tier = Savings::rateFor((int)$p['id'], $principal, $opened, $days);
-            if (!$tier) {
-                fail('No interest rate is set up for ' . $p['name'] . ' at ' . Dec::money($principal) . ' for ' . $days . ' days: enter the rate.');
+            // the interest rate set up on the product, as the import fills it in
+            $got = Savings::importRate($p, $principal, $opened, $days);
+            if (!$got) {
+                fail(Savings::importRateMissing($p, $principal, $days));
             }
-            $rate = Dec::fix((string)$tier['rate'], 4);
-            $rateNote = 'the product\'s rate';
+            $rate = $got['rate'];
+            $rateNote = 'the product\'s rate' . ($got['how'] !== '' ? ', ' . $got['how'] : '');
         } elseif (!preg_match('/^\d+(\.\d+)?$/', $rateRaw) || Dec::cmp($rateRaw, '100') > 0) {
             fail('The rate "' . trim((string)$in['rate']) . '" is not a rate in % a year.');
         } else {

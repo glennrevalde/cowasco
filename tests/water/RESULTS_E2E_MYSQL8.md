@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-08 12:03:38 (18.8 s)
+- **Run:** 2026-12-08 14:39:00 (22.8 s)
 - **Server:** http://127.0.0.1:8098
-- **Database:** coop_e2e70 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e71 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 8.0.46-0ubuntu0.24.04.5
-- **Result:** 768 passed, 0 failed, 768 checks
+- **Result:** 783 passed, 0 failed, 783 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261208-120320-4379 | COL-20261208-120320-4379 | PASS |
+| payment number = official receipt number | COL-20261208-143839-58B0 | COL-20261208-143839-58B0 | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261208-120320-4379 | COL-20261208-120320-4379 | PASS |
+| retry of the same request returns the same receipt | COL-20261208-143839-58B0 | COL-20261208-143839-58B0 | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok a0e77 B | E2E Purok a0e77 B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok a1a28 B | E2E Purok a1a28 B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -947,12 +947,32 @@
 | Bill balances: the two balances of the accounts to record good | yes | yes | PASS |
 | ...the date of birth entered in the review: no line in red | 0 | 0 | PASS |
 | Save: the three members saved | yes | yes | PASS |
-| ...water accounts E70-02617A and E70-02617B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
+| ...water accounts E70-11939A and E70-11939B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
 | ...their bill balances posted to them | [640,180] | [640,180] | PASS |
 | ...no date of birth for the joint and institutional members, the regular member's as entered | [null,null,"1990-02-14"] | [null,null,"1990-02-14"] | PASS |
 | ...the savings account, time deposit and loan made with the numbers of the file | [1,1,1] | [1,1,1] | PASS |
 | Water Service Accounts lists the account recorded, with No Rate Code | yes | yes | PASS |
 | Import Members: the date of birth may be left blank for a joint or institutional member type | yes | yes | PASS |
+| trial balance: debits = credits | 0.00 | 0.00 | PASS |
+
+## v71 Importation: an overpayment of interest and penalties accepted; a savings account opened for any member type with its balance; a blank time deposit rate filled in from the product
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| the format: savings and time deposits of any product for any member type, the loans' overpayment of interest and penalties, a blank td_rate filled in | yes | yes | PASS |
+| the review: the legend of the cells filled in | yes | yes | PASS |
+| Savings (picture 2): the preferred share capital not open to the member type good, "the account is opened all the same" | yes | yes | PASS |
+| Time deposits (picture 3): no rate given, good; the rate of the product 5.25 and the term 365 filled in (the file's cells blank) | yes | yes | PASS |
+| ...under the product's minimum placement and not open to the member type: taken, said | yes | yes | PASS |
+| Loans (picture 1): the interest paid (1,301.05) above the schedule accepted, "Overpayment of interest accepted" | yes | yes | PASS |
+| no line in red | 0 | 0 | PASS |
+| Save: the member saved | yes | yes | PASS |
+| ...the preferred share capital opened Active with its 550.00 | ["active",550] | ["active",550] | PASS |
+| ...the time deposit placed at the product's rate, 365 days | [100000,5.25,365] | [100000,5.25,365] | PASS |
+| ...the loan: 5,000.00 of principal left, no interest | [5000,0] | [5000,0] | PASS |
+| Import Time Deposit: a blank rate filled in with the rate set up on the product; any member type and principal taken | yes | yes | PASS |
+| Import Savings: opened also when the product is not open to the member's type | yes | yes | PASS |
+| Import Loans: an overpayment of interest or penalties accepted, of the principal not | yes | yes | PASS |
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
 
 ## Ledger integrity at the end

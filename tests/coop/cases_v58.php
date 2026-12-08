@@ -176,7 +176,9 @@ test('Version 58: time deposits in the Consolidated Import (principal, accrued i
     eq($e(3), [['The time deposit was deposited after its cut-off date ' . fdate($d['a']) . '.'], ['td_date_deposited']], 'deposited after its cut-off date');
     eq($e(4)[0], ['Enter the term of the time deposit, or its maturity date.'], 'neither the term nor the maturity date: said once');
     eq($e(5), [['The maturity date is not after the date deposited.'], ['td_date_deposited', 'td_maturity_date']], 'a maturity date before the date deposited (the term not asked for as well)');
-    eq($e(6), [['The minimum placement for Time Deposit is 10,000.00.'], ['td_principal']], 'under the minimum placement of the product');
+    // (version 71: the time deposit of the former system is taken under the minimum placement, with a note)
+    eq($e(6), [[], []], 'under the minimum placement of the product: taken');
+    check(str_contains(implode(' ', $lines[6]['notes']), 'The principal is under the minimum placement of Time Deposit (10,000.00): it is taken as the former system has it.'), '...and said under the line');
     eq($e(7), [['Certificate no. V58-TD-1 is also on line 3 of the file.'], ['td_certificate_no']], 'a certificate no. twice in the file');
     eq([$lines[8]['errors'], $lines[9]['errors']], [[], ['The accrued interest "-5" is not an amount.']], 'the term in months; a negative accrued interest');
     check(str_contains($lines[8]['info'], '4 %'), 'the rate of the product for 6 months (4 %): ' . strip_tags($lines[8]['info']));

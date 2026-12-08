@@ -51,7 +51,8 @@ if ($a === 'import') {
         'fields' => select_field('savings_txn_code', 'Savings transaction code (for the journal entry)', $codes, $o['savings_txn_code'], ['class' => 'col-md-7', 'blank' => $codes ? '' : 'No deposit code with a GL account: add one on Savings Transaction Codes', 'extra' => 'data-no-combo'])
             . input_field('cut_off_date', 'Savings cut-off date', $o['cut_off_date'], ['class' => 'col-md-5', 'type' => 'date'])
             . '<div class="col-12 form-text mt-0">Both fill the cells left blank in the file. The code\'s GL account takes the other side of the journal entry (for a migration, normally Opening Balance Equity).</div>',
-        'intro' => 'The savings and share capital accounts of the former system, one row per account: each account is opened <strong>Active</strong> and its balance is entered on the cut-off date with the savings transaction code chosen. Import the members first.',
+        'intro' => 'The savings and share capital accounts of the former system, one row per account: each account is opened <strong>Active</strong> and its balance is entered on the cut-off date with the savings transaction code chosen, '
+            . 'also when the product is not open to the member\'s type or the balance is above the product\'s maximum (said under the row). Import the members first.',
         'help' => 'Amounts as 12500.00 or 12,500.00. One voucher per cut-off date and code.',
     ];
     $state = CsvReview::handle($cfg);

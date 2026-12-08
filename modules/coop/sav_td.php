@@ -54,8 +54,9 @@ if (g('a') === 'import') {
             . select_field('product', 'Time deposit product', $prodCodes, $o['product'], ['class' => 'col-md-4', 'extra' => 'data-no-combo'])
             . input_field('post_date', 'Posting date (cut-off)', $o['post_date'], ['class' => 'col-md-3', 'type' => 'date'])
             . '<div class="col-12 form-text mt-0">The code and the product fill the cells left blank in the file. Each time deposit keeps its own date opened and maturity date; its principal is entered on the posting date, against the code\'s GL account.</div>',
-        'intro' => 'The time deposits of the former system, one row per placement: each is placed <strong>Active</strong> with its certificate, rate and maturity date, and its principal is entered with the savings transaction code chosen. Import the members first.',
-        'help' => 'The term in days (180), months (6 months) or years (1 year). The rate comes from the product\'s rates for the amount and term, unless the rate column is filled.',
+        'intro' => 'The time deposits of the former system, one row per placement: each is placed <strong>Active</strong> with its certificate, rate and maturity date, and its principal is entered with the savings transaction code chosen, '
+            . 'also when the product is not open to the member\'s type or the principal is outside its minimum or maximum placement (said under the row). Import the members first.',
+        'help' => 'The term in days (180), months (6 months) or years (1 year). A blank rate is filled in with the interest rate set up on the time deposit product for the amount and term (Savings & Deposit Products), even one set up after the date opened.',
     ];
     $state = CsvReview::handle($cfg);
     coop_layout('Import time deposits', ['actions' => (Access::can('coop.consolidated_import', 'create') ? btn_link(url('coop.consolidated_import'), 'Consolidated Import', 'btn-outline-primary', 'files') . ' ' : '') . page_link(ImportedRecords::PAGE, ['kind' => 'td'], 'Imported Records', 'btn-outline-secondary', 'pencil-square') . ' ' . btn_link(url($pageKey), 'Time Deposit Center', 'btn-outline-secondary', 'arrow-left'), 'js' => ['js/csv_review.js']]);

@@ -358,7 +358,8 @@ final class CoopImport
     {
         $existing = DB::value("SELECT a.id FROM sav_accounts a WHERE a.member_id = :m AND a.product_id = :p AND a.status <> 'closed' AND NOT EXISTS (SELECT 1 FROM sav_txns t WHERE t.account_id = a.id) ORDER BY a.id LIMIT 1",
             ['m' => $r['_member'], 'p' => $r['_product']]);
-        $id = $existing ? (int)$existing : Savings::open((int)$r['_member'], (int)$r['_product'], null, $r['_opened'], ($r['passbook_no'] ?? '') ?: null, 'sav.accounts');
+        // an account of the former system: opened whatever member types the product is open to
+        $id = $existing ? (int)$existing : Savings::open((int)$r['_member'], (int)$r['_product'], null, $r['_opened'], ($r['passbook_no'] ?? '') ?: null, 'sav.accounts', null, true);
         $upd = ['status' => 'active', 'approved_by' => Auth::id(), 'approved_at' => date('Y-m-d H:i:s'), 'opened_on' => $r['_opened']];
         if (($r['account_no'] ?? '') !== '') {
             $upd['account_no'] = mb_substr($r['account_no'], 0, 30);

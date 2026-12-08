@@ -133,6 +133,7 @@
   statusPick.value = st.status;
   // the messages under a line wrap to the visible width of the lines and stay in view when they scroll sideways
   const scroller = root.querySelector('[data-ci-scroll]');
+  const fillLegend = root.querySelector('[data-ci-filllegend]');
   const fit = () => { if (scroller && scroller.clientWidth) root.style.setProperty('--csvr-vw', scroller.clientWidth + 'px'); };
   fit();
   window.addEventListener('resize', fit);
@@ -189,10 +190,14 @@
   const cols = () => cfg.columns[st.kind] || [];
   const readOnly = () => !cfg.editable || st.status !== 'pending';
 
-  function input(c, v, bad, ro) {
+  function input(c, v, bad, ro, fill) {
+    v = v === undefined || v === null ? '' : String(v);
+    // a blank cell the import fills in (the product's rate, a term worked out from the maturity date): shown in the cell
+    fill = v === '' && fill !== undefined && fill !== null ? String(fill) : '';
+    const fillTip = fill ? 'Blank in the file: the import takes ' + fill + '. ' : '';
     if (ro) {
       // a line that cannot be changed: its value as text (a list shows the name of the value)
-      v = v === undefined || v === null ? '' : String(v);
+      if (fill) return '<span class="ci-val ci-filled-val' + (c.type === 'money' || c.type === 'num' ? ' is-num' : '') + '" title="' + esc(fillTip) + '" aria-label="' + esc(c.label) + '">' + esc(fill) + '</span>';
       let shown = v;
       if (c.type === 'select' && c.options) {
         const hit = c.options.find(([ov]) => ov.toLowerCase() === v.toLowerCase());
@@ -200,8 +205,8 @@
       }
       return '<span class="ci-val' + (c.type === 'money' || c.type === 'num' ? ' is-num' : '') + (v === '' ? ' is-blank' : '') + '" aria-label="' + esc(c.label) + '">' + (v === '' ? '-' : esc(shown)) + '</span>';
     }
-    const a = ' data-k="' + esc(c.key) + '" aria-label="' + esc(c.label) + '"' + (bad ? ' aria-invalid="true"' : '') + (ro ? ' disabled' : '') + (c.hint ? ' title="' + esc(c.hint) + '"' : '');
-    v = v === undefined || v === null ? '' : String(v);
+    const tip = fillTip + (c.hint || '');
+    const a = ' data-k="' + esc(c.key) + '" aria-label="' + esc(c.label) + (fill ? ', filled in: ' + esc(fill) : '') + '"' + (bad ? ' aria-invalid="true"' : '') + (ro ? ' disabled' : '') + (tip ? ' title="' + esc(tip) + '"' : '');
     if (c.type === 'select' && c.options) {
       let found = v === '';
       let o = '<option value=""></option>';
@@ -213,9 +218,9 @@
       if (!found) o += '<option value="' + esc(v) + '" selected>' + esc(v) + '</option>';
       return '<select class="form-select form-select-sm' + (bad ? ' is-invalid' : '') + '" data-no-combo' + a + '>' + o + '</select>';
     }
-    const cls = 'form-control form-control-sm' + (c.type === 'money' || c.type === 'num' ? ' text-end' : '') + (bad ? ' is-invalid' : '');
+    const cls = 'form-control form-control-sm' + (c.type === 'money' || c.type === 'num' ? ' text-end' : '') + (bad ? ' is-invalid' : '') + (fill ? ' ci-filled' : '');
     return '<input type="text" class="' + cls + '" value="' + esc(v) + '"' + (c.type === 'money' || c.type === 'num' ? ' inputmode="decimal"' : '')
-      + (c.type === 'date' ? ' placeholder="YYYY-MM-DD"' : '') + a + ' autocomplete="off" spellcheck="false">';
+      + (fill ? ' placeholder="' + esc(fill) + '"' : (c.type === 'date' ? ' placeholder="YYYY-MM-DD"' : '')) + a + ' autocomplete="off" spellcheck="false">';
   }
 
   function lineHtml(l) {
@@ -234,7 +239,7 @@
     const own = (c) => l.on_file && c.key !== 'member_no' && !/^(water_|fsc_)/.test(c.key);
     grid.forEach((c) => {
       h += '<td class="csvr-c-' + esc(c.size || 'md') + (own(c) && !l.values[c.key] ? ' ci-onfile' : '') + '" data-label="' + esc(c.label) + '">'
-        + (own(c) && !l.values[c.key] ? '<span class="ci-onfile-text">On file</span>' : input(c, l.values[c.key], bad.has(c.key), ro)) + '</td>';
+        + (own(c) && !l.values[c.key] ? '<span class="ci-onfile-text">On file</span>' : input(c, l.values[c.key], bad.has(c.key), ro, (l.filled || {})[c.key])) + '</td>';
     });
     h += '<td class="csvr-act">';
     if (more.length) h += '<button type="button" class="csvr-btn' + (openMore ? ' is-on' : '') + '" data-ci-more aria-expanded="' + (openMore ? 'true' : 'false') + '" title="The other columns of the line"><i class="bi bi-three-dots"></i></button>';
@@ -246,7 +251,7 @@
     h += '</td></tr>';
     if (more.length) {
       h += '<tr class="csvr-more"' + (openMore ? '' : ' hidden') + '><td></td><td colspan="' + span + '"><div class="csvr-more-grid">';
-      more.filter((c) => !(own(c) && !l.values[c.key])).forEach((c) => { h += '<label><span' + (c.hint ? ' title="' + esc(c.hint) + '"' : '') + '>' + esc(c.label) + (c.req ? ' *' : '') + '</span>' + input(c, l.values[c.key], bad.has(c.key), ro) + '</label>'; });
+      more.filter((c) => !(own(c) && !l.values[c.key])).forEach((c) => { h += '<label><span' + (c.hint ? ' title="' + esc(c.hint) + '"' : '') + '>' + esc(c.label) + (c.req ? ' *' : '') + '</span>' + input(c, l.values[c.key], bad.has(c.key), ro, (l.filled || {})[c.key]) + '</label>'; });
       h += '</div></td></tr>';
     }
     const parts = [];
@@ -278,6 +283,7 @@
         + (st.q || st.bad ? 'No line matches.' : (st.status === 'removed' ? 'No line removed.' : 'No ' + esc(kinds[st.kind].many) + ' in this file.')) + '</td></tr></tbody>';
       table.innerHTML = head() + (j.lines.length ? j.lines.map(lineHtml).join('') : empty);
       fit();
+      legend();
       const from = j.total ? (j.page - 1) * cfg.pageLines + 1 : 0;
       root.querySelector('[data-ci-range]').textContent = j.total ? 'Lines ' + num(from) + ' to ' + num(from + j.lines.length - 1) + ' of ' + num(j.total) : '';
       root.querySelector('[data-ci-page]').textContent = 'Page ' + num(j.page) + ' of ' + num(j.pages);
@@ -286,6 +292,14 @@
       table.removeAttribute('aria-busy');
       paintSummary();
     }).catch((e) => { table.removeAttribute('aria-busy'); say(e.message); });
+  }
+
+  /** The legend of the cells the import fills in, when the page shows one */
+  function legend() {
+    if (!fillLegend) return;
+    fillLegend.hidden = !table.querySelector('.ci-filled, .ci-filled-val');
+    const edit = fillLegend.querySelector('[data-ci-filledit]');
+    if (edit) edit.hidden = readOnly();
   }
 
   /** Lines checked again on the server: those on the page are drawn again */
@@ -299,6 +313,7 @@
       tmp.innerHTML = lineHtml(l);
       old.replaceWith(tmp.querySelector('tbody'));
     });
+    legend();
   }
 
   // ------------------------------------------------------------------ correcting and removing

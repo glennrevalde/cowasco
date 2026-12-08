@@ -30,7 +30,8 @@ if (g('a') === 'import') {
             . input_field('cut_off_date', 'Cut-off date', $o['cut_off_date'], ['class' => 'col-md-5', 'type' => 'date'])
             . '<div class="col-12 form-text mt-0">Both fill the cells left blank in the file. Each loan\'s principal balance is debited to the loan receivable of its product and credited to this account (for a migration, normally Opening Balance Equity).</div>',
         'intro' => 'The loans of the former system, one row per loan, as it was released (loan product, principal, terms, mode of payment, amortization type, rate, release date) with what was paid on it up to the cut-off date. '
-            . 'Each loan is made <strong>Active</strong> with its schedule; the totals paid are taken as paid on the due dates, in order. The past due interest of a matured loan and the overdue penalties are worked out unless the file gives them. Import the members first.',
+            . 'Each loan is made <strong>Active</strong> with its schedule; the totals paid are taken as paid on the due dates, in order. The past due interest of a matured loan and the overdue penalties are worked out unless the file gives them. '
+            . 'More interest or penalties paid than that is accepted (an overpayment, kept as paid); only the principal paid may not be more than the principal loan. Import the members first.',
         'help' => 'Amounts as 50000.00 or 50,000.00. Terms as 12 months or 180 days. The mode of payment and the amortization type as their names. Past due interest and overdue penalties are optional: blank, the program works them out.',
         'extra' => '',
     ];

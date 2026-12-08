@@ -92,10 +92,13 @@ final class TimeDeposits
                 fail('Choose a time deposit product.');
             }
             $principal = Dec::round($principal, 2);
-            if (Dec::isPos($p['opening_amount']) && Dec::cmp($principal, $p['opening_amount']) < 0) {
+            // a time deposit of the former system brought over by an import is taken as it stands: whatever the member
+            // type and the product's minimum and maximum placement
+            $imported = ($source['kind'] ?? 'cash') === 'opening';
+            if (!$imported && Dec::isPos($p['opening_amount']) && Dec::cmp($principal, $p['opening_amount']) < 0) {
                 fail('The minimum placement for ' . $p['name'] . ' is ' . Dec::money($p['opening_amount']) . '.');
             }
-            if (Dec::isPos($p['max_balance']) && Dec::cmp($principal, $p['max_balance']) > 0) {
+            if (!$imported && Dec::isPos($p['max_balance']) && Dec::cmp($principal, $p['max_balance']) > 0) {
                 fail('The maximum placement for ' . $p['name'] . ' is ' . Dec::money($p['max_balance']) . '.');
             }
             if ($termDays <= 0) {
@@ -119,9 +122,9 @@ final class TimeDeposits
                 fail('Member not found.');
             }
             Coop::assertTransactable($m);
-            $accountId = Savings::open($memberId, $productId, $opt['branch_id'] ?? null, $date, $opt['passbook_no'] ?? null, 'sav.accounts');
+            $accountId = Savings::open($memberId, $productId, $opt['branch_id'] ?? null, $date, $opt['passbook_no'] ?? null, 'sav.accounts', null, $imported);
             DB::update('sav_accounts', ['status' => 'active', 'approved_by' => Auth::id(), 'approved_at' => date('Y-m-d H:i:s')], 'id = :id', ['id' => $accountId]);
-            $a = Savings::validate($accountId, 'credit', $principal, $postDate, ['allow_pending' => true, 'is_system' => true]);
+            $a = Savings::validate($accountId, 'credit', $principal, $postDate, ['allow_pending' => true, 'is_system' => true, 'imported' => $imported]);
             $certNo = !empty($opt['certificate_no']) ? mb_substr(trim((string)$opt['certificate_no']), 0, 30) : Seq::next('td_certificate');
             if (DB::value('SELECT id FROM td_placements WHERE certificate_no = :c', ['c' => $certNo])) {
                 fail('Certificate number ' . $certNo . ' is already used.');

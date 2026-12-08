@@ -1,0 +1,86 @@
+G-SMaRT Integrated Cooperative System - version 71 (2026-12-08)
+=================================================================
+
+The requests of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v32.xlsx, on the importation of the former system's balances
+(Members & Others > Consolidated Import, and the imports it shares its checks with):
+  - accept the overpayment of interest and penalties on importation; only the overpayment of the principal loan is not
+    allowed;
+  - a savings account with no open account: open the account automatically and accept the balances, for every type of
+    savings (the line "Product Paid Up Share Capital - Preferred is not open to the member type of 100011.");
+  - a time deposit whose interest rate has no value: fill it in with the interest rate set up on the time deposit
+    product (the line "No interest rate is set up for Time Deposit 365 Days at 100,000.00 for 365 days: enter the
+    rate.").
+
+This package holds only the files changed or added since version 70. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 70 must be in place first.
+
+What to run on the database
+---------------------------
+Nothing. Version 71 has no database update: the tables are as in version 70. Press Ctrl+F5 once in the
+browser.
+
+What changed
+------------
+Loans: an overpayment of interest and penalties is accepted (Consolidated Import, Import Loans, Imported Records)
+- Interest paid beyond the whole scheduled interest (and beyond the past due interest of a matured loan) is no longer
+  refused ("The interest paid (1,301.05) is more than the scheduled interest (600.96). Check the interest paid, or
+  enter the past due interest."). The line is good and says: "Overpayment of interest accepted: the interest paid
+  (1,301.05) is 700.09 more than the scheduled interest (600.96). It is kept as interest paid in the former system; the
+  principal balance is not reduced by it."
+- Saved, every amortization's interest is paid, the loan has no interest left, and the overpayment stays on the loan's
+  ledger as interest paid (an amortization of interest at the cut-off date, paid: "Former system: interest paid beyond
+  the schedule 700.09"). The import voucher still carries only the principal balance.
+- Penalties paid beyond those worked out on the past-due amortizations are accepted the same way (charged and paid on
+  the ledger, no penalty left): "Overpayment of penalties accepted: the penalties paid (...) are ... more than the
+  penalties worked out (...); no penalty is left to pay." Penalties paid on a loan with none worked out are noted too.
+- Only a principal paid above the principal loan is refused: "The principal paid (6,500.00) is more than the principal
+  loan (6,000.00): an overpayment of the principal is not taken. Check the principal paid."
+- Imported Records reads such a loan back and works it out again the same way, so it can still be corrected.
+
+Savings: the account is opened and its balance accepted, for every type of savings
+- A savings, special savings, share capital (common or preferred) or time deposit line whose product is not open to
+  the member's type on Savings & Deposit Products is no longer refused. The account is opened Active with its balance
+  and the line says: "Paid Up Share Capital - Preferred is not open to the member type of 100011 (Regular) on Savings &
+  Deposit Products: the account is opened all the same, as the former system has it."
+- A balance above the product's maximum balance, and a time deposit under its minimum placement or above its maximum,
+  are taken the same way, with a note.
+- This holds for the Consolidated Import, Import Savings, Import Time Deposit, Opening Balances Import (which used to
+  stop at saving) and a time deposit corrected on Imported Records. A new account opened on the Savings Account Center,
+  and a time deposit placed at the counter, still keep to the product's member types and limits.
+
+Time deposits: a blank interest rate takes the interest rate set up on the product
+- A time deposit with no rate takes the rate of its product (Savings & Deposit Products, the rates by balance and by
+  term) for its principal and term: the tier in effect on the date deposited; when the product's rates were set up
+  after that date (a rate takes effect on the day it is entered or later, so this is the usual case for the former
+  system's time deposits), the tier in effect today, else the first one set up to take effect later; else, when all
+  the product's tiers carry one rate, that rate. The line says: "No rate given: the interest rate set up on Time
+  Deposit 365 Days (Savings & Deposit Products), 5.25 % a year, in effect from 12/08/2026, after the date deposited."
+- Only a product with no rate at all ("Time Deposit 365 Days has no interest rate on Savings & Deposit Products: set
+  its rate there, or enter the rate."), or with rates for other principals or terms only (its rates are named), is in
+  red. A rate given in the file is kept.
+- The Consolidated Import shows the rate filled in, in a blue cell, with the term worked out from the maturity date
+  (or the maturity date from the term) and a loan's rate taken from its product; a legend under the lines says what
+  the blue cells are. The cell of the file stays blank: type a rate to use another, clear it to go back to the
+  product's. Import Time Deposit fills the rate cell of the row. The same rate is used when a time deposit is corrected
+  on Imported Records with no rate.
+
+The pages
+- The format card of the Consolidated Import, and the introduction and help of Import Savings, Import Time Deposit and
+  Import Loans, say these rules.
+
+Help
+- The User's Manual, chapter 13: Consolidated Import (a new section "Rates filled in, overpayments and member types"
+  with a picture; what is checked), Import Savings, Import Time Deposit, Import Loans, Opening Balances Import,
+  Imported Records and Savings & Deposit Products.
+
+Files of this package
+---------------------
+app/ConsolidatedImport.php, app/CoopImport.php, app/CsvImports.php, app/ImportedRecords.php, app/LoanImport.php,
+app/Savings.php, app/TimeDeposits.php, assets/css/app.css, assets/js/consolidated_import.js,
+assets/manual/img/coop_consolidated_import__rates.jpg, modules/coop/consolidated_import.php,
+modules/coop/loan_accounts.php, modules/coop/sav_accounts.php, modules/coop/sav_td.php,
+views/manual/chapters/13-cooperative.html, views/manual/search.json, the tests (tests/coop/cases_v71.php and the others
+changed) and the documents (this file, docs/ADDITIONAL_MODULE_V32_CHECKLIST.md and the others changed).

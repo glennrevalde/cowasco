@@ -2793,6 +2793,88 @@ Checks::true('Import Members: the date of birth may be left blank for a joint or
     && str_contains($admin->body, 'The date of birth may be left blank for a joint or institutional member type (') && str_contains($admin->body, 'of any member type'));
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
 
+// ======================================================================================== v71 (workbook v32)
+Checks::section('v71 Importation: an overpayment of interest and penalties accepted; a savings account opened for any member type with its balance; a blank time deposit rate filled in from the product');
+$admin->get($ci);
+Checks::true('the format: savings and time deposits of any product for any member type, the loans\' overpayment of interest and penalties, a blank td_rate filled in', $admin->status === 200 && !$bad64($admin->body)
+    && str_contains($admin->body, 'is opened with its balance even when the product is not open to the member\'s type on Savings &amp; Deposit Products')
+    && str_contains($admin->body, '<strong>Loans:</strong> the interest and penalties paid may be more than the schedule and the penalties worked out')
+    && str_contains($admin->body, 'A blank <code>td_rate</code> takes the interest rate set up on the time deposit product, filled in.'));
+// a preferred share capital open to another member type, and a time deposit product whose rate was set up today (after the deposits were placed)
+$t71 = (int)$q("SELECT id FROM member_types WHERE code <> 'REG' AND is_active = 1 ORDER BY id LIMIT 1");
+$p71 = (int)($q("SELECT id FROM sav_products WHERE code = 'E71P'") ?: DB::insert('sav_products', ['code' => 'E71P', 'name' => 'E2E Preferred Share Capital', 'product_type' => 'share_capital',
+    'is_active' => 1, 'calendar_days' => 365, 'share_class' => 'preferred', 'par_value' => '100', 'eligible_types' => (string)$t71]));
+$td71 = (int)($q("SELECT id FROM sav_products WHERE code = 'E71T'") ?: DB::insert('sav_products', ['code' => 'E71T', 'name' => 'E2E Time Deposit 365 Days', 'product_type' => 'time_deposit',
+    'is_active' => 1, 'calendar_days' => 365, 'maturity_value' => 365, 'maturity_unit' => 'days', 'opening_amount' => '150000', 'eligible_types' => (string)$t71]));
+if (!$q('SELECT id FROM sav_product_rates WHERE product_id = :p', ['p' => $td71])) {
+    DB::insert('sav_product_rates', ['product_id' => $td71, 'amount_from' => '0', 'amount_to' => '999999999999.99', 'term_from' => 0, 'term_to' => 0, 'effective_date' => $today,
+        'rate' => '5.2500', 'posting_method' => 'maturity']);
+}
+Savings::resetProducts();
+$dep71 = date('Y-m-d', strtotime($today . ' -150 days'));
+$mat71 = date('Y-m-d', strtotime($dep71 . ' +365 days'));
+$rel71 = Coop::addMonths($today, -4);
+$lp71 = (string)$q("SELECT code FROM loan_products WHERE is_active = 1 AND interest_method = 'diminishing' ORDER BY sort_order, id LIMIT 1") ?: $lp70;
+$ciCsv71 = "Member No,Last Name,First Name,Middle Name,Birth Date,Member Type,Membership Date,Barangay,City,Province,Savings Code,Savings Balance,"
+    . "td_principal,td_date_deposited,td_term,td_rate,td_maturity_date,td_product,Loan Name,Principal,Term,Mode,Amortization Type,Interest Rate,Release Date,Principal Paid,Interest Paid,Penalties Paid\n"
+    . "E71-001,Alviola,Artemia,-,1975-02-02,REG,2016-01-01,Poblacion,Argao,Cebu,03,7705.56,100000,$dep71,,,$mat71,E71T,$lp71,6000,12 months,Monthly,\"Diminishing, equal amortization\",18,$rel71,1000,1301.05,0\n"
+    . ",,,,,,,,,,E71P,550,,,,,,,,,,,,,,,,\n";
+$ciPost($admin, ['a' => 'create', 'file_name' => 'transition_e2e71.csv', 'bytes' => (string)strlen($ciCsv71)]);
+$c71 = (int)($admin->json['id'] ?? 0);
+$ciPost($admin, ['a' => 'chunk', 'id' => (string)$c71, 'index' => '0'], $ciCsv71);
+$ciPost($admin, ['a' => 'parse', 'id' => (string)$c71]);
+$admin->post($ci . '&id=' . $c71, ['_csrf' => $admin->csrf(), 'action' => 'options', 'id' => (string)$c71, 'cut_off_date' => $today, 'savings_txn_code' => 'INI', 'balancing_account' => '3900',
+    'class_id' => (string)$classId, 'installments' => '1', 'payment_mode' => 'Monthly', 'water_rate_code' => '', 'water_pipe_size' => '']);
+for ($i = 0; $i < 50; $i++) {
+    $ciPost($admin, ['a' => 'check', 'id' => (string)$c71]);
+    if (!empty($admin->json['done']) || $admin->status !== 200) {
+        break;
+    }
+}
+$admin->get($ci . '&id=' . $c71);
+Checks::true('the review: the legend of the cells filled in', $admin->status === 200 && str_contains($admin->body, 'data-ci-filllegend') && str_contains($admin->body, 'A cell in blue is blank in the file: the import fills it in'));
+$lines71 = function (string $kind) use ($admin, $ci, $c71) {
+    $admin->get($ci . '&a=lines&id=' . $c71 . '&kind=' . $kind);
+    return array_values((array)($admin->json['lines'] ?? []));
+};
+$sv71 = $lines71('savings');
+$pref71 = array_values(array_filter($sv71, fn($l) => ($l['values']['savings_code'] ?? '') === 'E71P'))[0] ?? [];
+Checks::true('Savings (picture 2): the preferred share capital not open to the member type good, "the account is opened all the same"', ($pref71['errors'] ?? ['x']) === []
+    && str_contains(implode(' ', $pref71['notes'] ?? []), 'E2E Preferred Share Capital is not open to the member type of E71-001') && str_contains((string)($pref71['info'] ?? ''), 'a new account, Active'), json_encode($pref71));
+$td71l = $lines71('td')[0] ?? [];
+Checks::true('Time deposits (picture 3): no rate given, good; the rate of the product 5.25 and the term 365 filled in (the file\'s cells blank)', ($td71l['errors'] ?? ['x']) === []
+    && ($td71l['filled']['td_rate'] ?? '') === '5.25' && ($td71l['filled']['td_term'] ?? '') === '365' && ($td71l['values']['td_rate'] ?? '') === ''
+    && str_contains(implode(' ', $td71l['notes'] ?? []), 'No rate given: the interest rate set up on E2E Time Deposit 365 Days (Savings & Deposit Products), 5.25 % a year, in effect from') && str_contains((string)($td71l['info'] ?? ''), '365 days at 5.25 %'), json_encode($td71l));
+Checks::true('...under the product\'s minimum placement and not open to the member type: taken, said', str_contains(implode(' ', $td71l['notes'] ?? []), 'The principal is under the minimum placement of E2E Time Deposit 365 Days')
+    && str_contains(implode(' ', $td71l['notes'] ?? []), 'is not open to the member type of E71-001'));
+$ln71 = $lines71('loan')[0] ?? [];
+Checks::true('Loans (picture 1): the interest paid (1,301.05) above the schedule accepted, "Overpayment of interest accepted"', ($ln71['errors'] ?? ['x']) === []
+    && str_contains(implode(' ', $ln71['notes'] ?? []), 'Overpayment of interest accepted: the interest paid (1,301.05)') && str_contains((string)($ln71['info'] ?? ''), 'interest 0.00'), json_encode($ln71));
+Checks::eq('no line in red', 0, (int)($admin->json['summary']['bad'] ?? ConsolidatedImport::summary(ConsolidatedImport::batch($c71))['bad']));
+for ($i = 0; $i < 50; $i++) {
+    $ciPost($admin, ['a' => 'save', 'id' => (string)$c71]);
+    if (!empty($admin->json['done']) || $admin->status !== 200) {
+        break;
+    }
+}
+Checks::true('Save: the member saved', ($admin->json['done'] ?? false) === true && ($admin->json['saved'] ?? 0) === 1, substr($admin->body, 0, 300));
+$m71 = (int)$q("SELECT id FROM members WHERE member_no = 'E71-001'");
+Checks::eq('...the preferred share capital opened Active with its 550.00', ['active', 550.0], [(string)$q('SELECT status FROM sav_accounts WHERE member_id = :m AND product_id = :p', ['m' => $m71, 'p' => $p71]),
+    $money($q('SELECT balance FROM sav_accounts WHERE member_id = :m AND product_id = :p', ['m' => $m71, 'p' => $p71]))]);
+Checks::eq('...the time deposit placed at the product\'s rate, 365 days', [100000.0, 5.25, 365], array_map(fn($v) => is_numeric($v) && str_contains((string)$v, '.') ? (float)$v : (int)$v,
+    array_values((array)DB::row('SELECT p.principal, p.rate, p.term_days FROM td_placements p JOIN sav_accounts a ON a.id = p.account_id WHERE a.member_id = :m', ['m' => $m71]))));
+Checks::eq('...the loan: 5,000.00 of principal left, no interest', [5000.0, 0.0], array_map(fn($v) => $money($v), array_values((array)DB::row('SELECT principal_balance, interest_balance FROM loan_accounts WHERE member_id = :m', ['m' => $m71]))));
+$admin->get('index.php?p=sav.td&a=import');
+Checks::true('Import Time Deposit: a blank rate filled in with the rate set up on the product; any member type and principal taken', $admin->status === 200 && !$bad64($admin->body)
+    && str_contains($admin->body, 'A blank rate is filled in with the interest rate set up on the time deposit product') && str_contains($admin->body, 'the principal is outside its minimum or maximum placement'));
+$admin->get('index.php?p=sav.accounts&a=import');
+Checks::true('Import Savings: opened also when the product is not open to the member\'s type', $admin->status === 200 && !$bad64($admin->body)
+    && (str_contains($admin->body, 'also when the product is not open to the member&#039;s type') || str_contains($admin->body, 'also when the product is not open to the member\'s type')));
+$admin->get('index.php?p=loan.accounts&a=import');
+Checks::true('Import Loans: an overpayment of interest or penalties accepted, of the principal not', $admin->status === 200 && !$bad64($admin->body)
+    && str_contains($admin->body, 'More interest or penalties paid than that is accepted (an overpayment, kept as paid); only the principal paid may not be more than the principal loan.'));
+Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

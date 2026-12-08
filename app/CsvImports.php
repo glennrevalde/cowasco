@@ -77,7 +77,7 @@ final class CsvImports
                 'date_opened' => ['label' => 'Date opened', 'req' => true, 'type' => 'date', 'size' => 'sm'],
                 'maturity_date' => ['label' => 'Maturity date', 'req' => true, 'type' => 'date', 'size' => 'sm'],
                 'product' => ['label' => 'Time deposit product', 'type' => 'select', 'options' => self::savProducts(['time_deposit']), 'more' => true, 'hint' => 'Blank: the product chosen on the page.'],
-                'rate' => ['label' => 'Rate % a year', 'type' => 'num', 'more' => true, 'hint' => 'Blank: the rate of the product for the amount and term.'],
+                'rate' => ['label' => 'Rate % a year', 'type' => 'num', 'more' => true, 'hint' => 'Blank: the interest rate set up on the time deposit product (Savings & Deposit Products) for the amount and term, filled in.'],
                 'certificate_no' => ['label' => 'Certificate no.', 'more' => true, 'hint' => 'The certificate no. of the former system. Blank: the next certificate no.'],
                 'maturity_action' => ['label' => 'At maturity', 'type' => 'select', 'options' => ['payout' => 'Pay out', 'renew_principal' => 'Renew the principal', 'renew_all' => 'Renew with the interest', 'credit_savings' => 'Credit to savings'], 'more' => true],
                 'accrued_interest' => ['label' => 'Accrued interest', 'type' => 'money', 'more' => true, 'hint' => 'The interest already booked as payable at the posting date.'],
@@ -769,8 +769,9 @@ final class CsvImports
                 $r['opened_on'] = $opened;
             }
         }
-        if ($m && $p && $p['eligible_types'] && !in_array((string)(int)$m['member_type_id'], array_map('trim', explode(',', $p['eligible_types'])), true)) {
-            $err[] = 'Product ' . $p['name'] . ' is not open to the member type of ' . $m['member_no'] . '.';
+        if ($m && $p && !Savings::openTo($p, $m)) {
+            // an account of the former system is opened all the same (every type of savings)
+            $notes[] = self::notOpenNote($p, $m);
         }
         $no = trim((string)$r['account_no']);
         if ($no !== '') {
@@ -799,7 +800,8 @@ final class CsvImports
             }
         }
         if ($p && !$err && $r['amount'] !== '' && Dec::isPos($p['max_balance']) && Dec::cmp($r['amount'], $p['max_balance']) > 0) {
-            $err[] = 'The maximum balance of ' . $p['name'] . ' is ' . Dec::money($p['max_balance']) . '.';
+            // the balance of the former system is taken as it stands
+            $notes[] = 'The balance is above the maximum balance of ' . $p['name'] . ' (' . Dec::money($p['max_balance']) . '): it is taken as the former system has it.';
         }
         if ($r['amount'] !== '' && !$err && Dec::isZero($r['amount'])) {
             $notes[] = 'No balance: the account is opened without an entry.';
@@ -808,6 +810,14 @@ final class CsvImports
             return '';
         }
         return h($m['full_name']) . ' (' . h($m['member_no']) . '): ' . h($p['name']) . ', ' . ($empty ? 'account ' . h($empty) . ' (opened, still empty)' : ($no !== '' ? 'account ' . h($no) : 'a new account')) . ', Active';
+    }
+
+    /** A product not open to the member's type: the account of the former system is opened all the same */
+    private static function notOpenNote(array $p, array $m): string
+    {
+        $type = (string)(DB::value('SELECT name FROM member_types WHERE id = :t', ['t' => (int)($m['member_type_id'] ?? 0)]) ?: '');
+        return $p['name'] . ' is not open to the member type of ' . $m['member_no'] . ($type !== '' ? ' (' . $type . ')' : '')
+            . ' on Savings & Deposit Products: the account is opened all the same, as the former system has it.';
     }
 
     private static function checkTd(array &$r, ?array $m, array $products, array $opt, array &$seen, array &$err, array &$notes): string
@@ -875,22 +885,27 @@ final class CsvImports
                 $rate = null;
             }
         } elseif ($p && $days && $opened && ($amt = CsvReview::amount((string)$r['amount'])) !== null && Dec::isPos($amt)) {
-            $tier = Savings::rateFor((int)$p['id'], $amt, $opened, $days);
-            if (!$tier) {
-                $err[] = 'No interest rate is set up for ' . $p['name'] . ' at ' . Dec::money($amt) . ' for ' . $days . ' days: enter the rate.';
+            // no rate given: the interest rate set up on the time deposit product, filled in
+            $got = Savings::importRate($p, $amt, $opened, $days);
+            if (!$got) {
+                $err[] = Savings::importRateMissing($p, $amt, $days);
             } else {
-                $rate = (string)$tier['rate'];
+                $rate = $got['rate'];
+                $r['rate'] = rtrim(rtrim($rate, '0'), '.') ?: '0';
+                $notes[] = 'No rate given: the interest rate set up on ' . $p['name'] . ' (Savings & Deposit Products), ' . $r['rate'] . ' % a year' . ($got['how'] !== '' ? ', ' . $got['how'] : '') . '.';
             }
         }
         if ($p && !$err) {
+            // a time deposit of the former system is taken as it stands: under the minimum or above the maximum
+            // placement, for any member type (noted)
             if (Dec::isPos($p['opening_amount']) && Dec::cmp($r['amount'], $p['opening_amount']) < 0) {
-                $err[] = 'The minimum placement for ' . $p['name'] . ' is ' . Dec::money($p['opening_amount']) . '.';
+                $notes[] = 'The principal is under the minimum placement of ' . $p['name'] . ' (' . Dec::money($p['opening_amount']) . '): it is taken as the former system has it.';
             }
             if (Dec::isPos($p['max_balance']) && Dec::cmp($r['amount'], $p['max_balance']) > 0) {
-                $err[] = 'The maximum placement for ' . $p['name'] . ' is ' . Dec::money($p['max_balance']) . '.';
+                $notes[] = 'The principal is above the maximum placement of ' . $p['name'] . ' (' . Dec::money($p['max_balance']) . '): it is taken as the former system has it.';
             }
-            if ($m && $p['eligible_types'] && !in_array((string)(int)$m['member_type_id'], array_map('trim', explode(',', $p['eligible_types'])), true)) {
-                $err[] = 'Product ' . $p['name'] . ' is not open to the member type of ' . $m['member_no'] . '.';
+            if ($m && !Savings::openTo($p, $m)) {
+                $notes[] = self::notOpenNote($p, $m);
             }
         }
         $cert = trim((string)$r['certificate_no']);
@@ -1174,7 +1189,8 @@ final class CsvImports
                 $id = trim((string)$r['account_no']) === ''
                     ? DB::value("SELECT a.id FROM sav_accounts a WHERE a.member_id = :m AND a.product_id = :p AND a.status <> 'closed' AND NOT EXISTS (SELECT 1 FROM sav_txns t WHERE t.account_id = a.id) ORDER BY a.id LIMIT 1", ['m' => $m['id'], 'p' => $p['id']])
                     : null;
-                $id = $id ? (int)$id : Savings::open((int)$m['id'], (int)$p['id'], null, $opened, trim((string)$r['passbook_no']) ?: null, 'sav.accounts');
+                // an account of the former system: opened whatever member types the product is open to
+                $id = $id ? (int)$id : Savings::open((int)$m['id'], (int)$p['id'], null, $opened, trim((string)$r['passbook_no']) ?: null, 'sav.accounts', null, true);
                 $upd = ['status' => 'active', 'approved_by' => Auth::id(), 'approved_at' => date('Y-m-d H:i:s'), 'opened_on' => $opened];
                 if (trim((string)$r['account_no']) !== '') {
                     $upd['account_no'] = mb_substr(trim((string)$r['account_no']), 0, 30);
