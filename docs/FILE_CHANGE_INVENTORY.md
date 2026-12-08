@@ -7,12 +7,12 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 |---|---:|
 | Cooperative system, unchanged | 650 |
 | Cooperative system, changed | 222 |
-| Water system, unchanged (under water/) | 24 |
-| Water system, adapted (under water/) | 214 |
-| New | 478 |
+| Water system, unchanged (under water/) | 23 |
+| Water system, adapted (under water/) | 215 |
+| New | 482 |
 | Cooperative files not shipped | 1 |
 | Water files not shipped | 61 |
-| **Shipped in total** | **1588** |
+| **Shipped in total** | **1592** |
 
 ## New files
 
@@ -60,6 +60,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `UPGRADE_v69.txt`
 - `UPGRADE_v70.txt`
 - `UPGRADE_v71.txt`
+- `UPGRADE_v72.txt`
 - `app/AccountTypes.php`
 - `app/AssetImport.php`
 - `app/Attachments.php`
@@ -131,6 +132,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `assets/manual/img/coa_account_types__rename.jpg`
 - `assets/manual/img/coa_accounts__import.jpg`
 - `assets/manual/img/coa_reporting__menu.jpg`
+- `assets/manual/img/coop_consolidated_import__bills.jpg`
 - `assets/manual/img/coop_consolidated_import__main.jpg`
 - `assets/manual/img/coop_consolidated_import__rates.jpg`
 - `assets/manual/img/coop_consolidated_import__td.jpg`
@@ -304,6 +306,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `docs/ADDITIONAL_MODULE_V7_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V8_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V9_CHECKLIST.md`
+- `docs/CONSOLIDATED_IMPORT_V72_CHECKLIST.md`
 - `docs/DELIVERY_REPORT.md`
 - `docs/DEPLOYMENT_XAMPP.md`
 - `docs/FILE_CHANGE_INVENTORY.md`
@@ -392,6 +395,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `tests/coop/cases_v69.php`
 - `tests/coop/cases_v70.php`
 - `tests/coop/cases_v71.php`
+- `tests/coop/cases_v72.php`
 - `tests/coop/cases_water.php`
 - `tests/coop/fixtures/v65_biff5.xls`
 - `tests/coop/fixtures/v65_libreoffice.xls`
@@ -727,7 +731,7 @@ former `session_start()`, the integrated title and fonts, and (for the accountin
 bridge `app/WaterPosting.php` instead of the former journal tables. By folder:
 
 - `water/assets/`: 1
-- `water/common/`: 32
+- `water/common/`: 33
 - `water/database/`: 1
 - `water/process/`: 102
 - `water/resources/`: 3
@@ -741,6 +745,7 @@ bridge `app/WaterPosting.php` instead of the former journal tables. By folder:
 - `water/common/billCreationHelpers.php`
 - `water/common/billLifecycleHelpers.php`
 - `water/common/billingHelpers.php`
+- `water/common/billingPeriodHelpers.php`
 - `water/common/business-request.js`
 - `water/common/business-responsive.css`
 - `water/common/business-ui-consistency.js`
@@ -954,7 +959,7 @@ bridge `app/WaterPosting.php` instead of the former journal tables. By folder:
 
 ## Water system files shipped unchanged
 
-- `water/common/`: 8
+- `water/common/`: 7
 - `water/process/`: 12
 - `water/resources/`: 3
 - `water/seeders/`: 1

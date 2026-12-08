@@ -62,6 +62,11 @@ foreach (BBU_TYPES as $k => [$label]) {
     $groups[$k] = $label;
 }
 $uploads = bbu_uploads($pdo, 25);
+// the billing types of the uploads list: the water bills of the former system too, when the Consolidated Import made some
+$listTypes = array_keys(BBU_TYPES);
+if (array_filter($uploads, fn($u) => !empty($u['by_type']['water']))) {
+    $listTypes[] = 'water';
+}
 $shown = isset($_GET['upload']) ? bbu_upload($pdo, (int)$_GET['upload']) : null;
 $success = (string)($_SESSION['success_msg'] ?? '');
 unset($_SESSION['success_msg']);
@@ -319,14 +324,14 @@ table.bu-table tfoot td { font-weight:800; background:var(--surface); border-top
         <?php else: ?>
             <div class="bu-table-wrap">
                 <table class="bu-table">
-                    <thead><tr><th>Upload</th><th>File</th><th class="num">Recurring</th><th class="num">Installment</th><th class="num">One-Time</th><th class="num">Fixed Share Capital</th><th class="num">Total</th></tr></thead>
+                    <thead><tr><th>Upload</th><th>File</th><?php foreach ($listTypes as $t): ?><th class="num"><?= e(bbu_type_label($t)) ?></th><?php endforeach; ?><th class="num">Total</th></tr></thead>
                     <tbody>
                     <?php foreach ($uploads as $u): ?>
                         <tr class="<?= $shown && (int)$shown['upload_id'] === (int)$u['upload_id'] ? 'is-shown' : '' ?>">
                             <td data-label="Upload"><span><a class="bu-no" href="?upload=<?= (int)$u['upload_id'] ?>#upload"><?= e($u['upload_no'] ?: 'BAL-' . $u['upload_id']) ?></a><span class="bu-sub"><?= e($u['created_at'] ? date('m/d/Y g:i A', strtotime($u['created_at'])) : '') ?><?= $who($u) !== '' ? ', ' . e($who($u)) : '' ?></span></span></td>
                             <td data-label="File"><span><?= e($u['file_name'] ?: 'No file name') ?><span class="bu-sub"><?= (int)$u['line_count'] ?> balance<?= (int)$u['line_count'] === 1 ? '' : 's' ?></span></span></td>
-                            <?php foreach (array_keys(BBU_TYPES) as $t): $b = $u['by_type'][$t] ?? [0, 0.0]; ?>
-                                <td class="num" data-label="<?= e(BBU_TYPES[$t][0]) ?>"><span><?= $moneyCell($b[1]) ?><?php if ($b[0]): ?><span class="bu-sub"><?= (int)$b[0] ?> line<?= $b[0] === 1 ? '' : 's' ?></span><?php endif; ?></span></td>
+                            <?php foreach ($listTypes as $t): $b = $u['by_type'][$t] ?? [0, 0.0]; ?>
+                                <td class="num" data-label="<?= e(bbu_type_label($t)) ?>"><span><?= $moneyCell($b[1]) ?><?php if ($b[0]): ?><span class="bu-sub"><?= (int)$b[0] ?> line<?= $b[0] === 1 ? '' : 's' ?></span><?php endif; ?></span></td>
                             <?php endforeach; ?>
                             <td class="num" data-label="Total"><strong>&#8369;<?= number_format((float)$u['total_amount'], 2) ?></strong></td>
                         </tr>
@@ -356,7 +361,7 @@ table.bu-table tfoot td { font-weight:800; background:var(--surface); border-top
                         <tr>
                             <td data-label="Line"><span><?= (int)$l['line_no'] ?><?php if ($l['file_row']): ?><span class="bu-sub">Row <?= (int)$l['file_row'] ?></span><?php endif; ?></span></td>
                             <td data-label="Account"><span><?= e($name ?: 'Account ' . $l['water_account_id']) ?><span class="bu-sub"><?= e($l['account_number'] ?: 'ID ' . $l['water_account_id']) ?></span></span></td>
-                            <td data-label="Billing type"><?= e(BBU_TYPES[$l['billing_type']][0] ?? $l['billing_type']) ?><?php if ($l['installments']): ?><span class="bu-sub"><?= (int)$l['installments'] ?> installment<?= (int)$l['installments'] === 1 ? '' : 's' ?></span><?php endif; ?></td>
+                            <td data-label="Billing type"><?= e(bbu_type_label((string)$l['billing_type'])) ?><?php if ($l['installments']): ?><span class="bu-sub"><?= (int)$l['installments'] ?> installment<?= (int)$l['installments'] === 1 ? '' : 's' ?></span><?php endif; ?></td>
                             <td data-label="Charge category"><?= $l['billing_type'] === 'share_capital' ? 'Account ' . e($l['ref']) : e($l['code'] ?? '') ?></td>
                             <td class="num" data-label="Balance">&#8369;<?= number_format((float)$l['amount'], 2) ?></td>
                             <td data-label="Bill date"><?= e(bbu_date($l['bill_date'])) ?></td>

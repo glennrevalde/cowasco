@@ -226,6 +226,11 @@ if (!function_exists('bp_assert_open')) {
 }
 
 if (!function_exists('bp_assert_no_overlap')) {
+    /**
+     * Refuses a range that overlaps a billing period. The periods FORMER-<yyyymmdd>, which hold the former system's
+     * water bills brought in by the Consolidated Import (one day each, closed), are left out: a period of this program
+     * may cover their date.
+     */
     function bp_assert_no_overlap(PDO $pdo, string $startDate, string $endDate, int $excludePeriodId = 0): void
     {
         bp_validate_range($startDate, $endDate);
@@ -234,6 +239,7 @@ if (!function_exists('bp_assert_no_overlap')) {
             FROM bill_periods
             WHERE start_date <= :new_end
               AND end_date >= :new_start
+              AND bp_code NOT LIKE 'FORMER-%'
         ";
         $params = [':new_start' => $startDate, ':new_end' => $endDate];
         if ($excludePeriodId > 0) {

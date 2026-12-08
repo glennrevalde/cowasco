@@ -209,8 +209,9 @@ if (!function_exists('isoa_open_invoices_of_account')) {
                 'type' => 'water', 'type_label' => 'Water bill', 'id' => $r['reading_id'],
                 'reference' => isoa_reference('WTR', $r['global_ref_number'], $r['reading_id']),
                 'date' => $r['billing_date'], 'due_date' => $r['due_date'],
-                'description' => 'Water consumption, ' . number_format((int)$r['consumption']) . ' m³',
-                'detail' => trim('Billing period ' . $period . ($span !== '' ? ', ' . $span : '')),
+                // a water bill of the former system (the Consolidated Import, billing period FORMER-<date>): a balance, no reading
+                'description' => str_starts_with($period, 'FORMER-') ? 'Water bill of the former system' : 'Water consumption, ' . number_format((int)$r['consumption']) . ' m³',
+                'detail' => str_starts_with($period, 'FORMER-') ? 'Unpaid at the cut-off, billing period ' . $period : trim('Billing period ' . $period . ($span !== '' ? ', ' . $span : '')),
                 'amount' => isoa_cents($r['amount_due']), 'paid' => isoa_cents($r['amount_paid']),
             ]);
         }

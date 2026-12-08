@@ -135,12 +135,15 @@ try {
     // ── Previous reading (strictly older periods only) ────────────────────
     // Using start_date < $currStart ensures we fetch the most recent reading
     // that came BEFORE this period — never the same period or any future one.
+    // A water bill of the former system (its billing period FORMER-<date>, made by the Consolidated Import) has
+    // no reading: it is never the previous reading.
     $stmtPrev = $pdo->prepare("
         SELECT br.pres_reading
         FROM   bill_readings br
         JOIN   bill_periods  bp ON br.period_id = bp.period_id
         WHERE  br.member_id  = ?
           AND  bp.start_date < ?
+          AND  bp.bp_code NOT LIKE 'FORMER-%'
           AND  COALESCE(br.bill_lifecycle_status, 'active') <> 'deleted'
         ORDER  BY bp.start_date DESC, bp.end_date DESC, bp.period_id DESC, br.reading_id DESC
         LIMIT  1

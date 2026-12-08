@@ -118,20 +118,25 @@ final class Savings
         return null;
     }
 
-    /** Why a time deposit of the former system with no rate given has none: the product's rates as set up */
-    public static function importRateMissing(array $product, string $amount, int $termDays): string
+    /**
+     * Why a time deposit of the former system with no rate given has none: the date deposited, and the product's rates
+     * as set up with the dates they take effect
+     */
+    public static function importRateMissing(array $product, string $amount, int $termDays, string $deposited = ''): string
     {
+        $when = valid_date($deposited) ? ', deposited on ' . fdate($deposited) : '';
         $tiers = DB::all('SELECT * FROM sav_product_rates WHERE product_id = :p ORDER BY effective_date, amount_from, term_from', ['p' => (int)$product['id']]);
         if (!$tiers) {
-            return $product['name'] . ' has no interest rate on Savings & Deposit Products: set its rate there, or enter the rate.';
+            return 'No interest rate for the time deposit of ' . Dec::money($amount) . ' for ' . $termDays . ' days' . $when . ': ' . $product['name']
+                . ' has no interest rate on Savings & Deposit Products. Set its rate there, or enter the rate.';
         }
         $words = [];
         foreach (array_slice($tiers, 0, 4) as $t) {
             $range = Dec::cmp($t['amount_to'], '999999999999') >= 0 ? Dec::money($t['amount_from']) . ' and over' : Dec::money($t['amount_from']) . ' to ' . Dec::money($t['amount_to']);
             $term = (int)$t['term_to'] > 0 ? ', ' . (int)$t['term_from'] . ' to ' . (int)$t['term_to'] . ' days' : ((int)$t['term_from'] > 0 ? ', ' . (int)$t['term_from'] . ' days and over' : '');
-            $words[] = rtrim(rtrim(Dec::fix($t['rate'], 4), '0'), '.') . ' % for ' . $range . $term;
+            $words[] = rtrim(rtrim(Dec::fix($t['rate'], 4), '0'), '.') . ' % for ' . $range . $term . ', from ' . fdate((string)$t['effective_date']);
         }
-        return 'No interest rate of ' . $product['name'] . ' is set up for ' . Dec::money($amount) . ' for ' . $termDays . ' days (its rates: ' . implode('; ', $words) . (count($tiers) > 4 ? '; ...' : '')
+        return 'No interest rate of ' . $product['name'] . ' is set up for ' . Dec::money($amount) . ' for ' . $termDays . ' days' . $when . ' (its rates: ' . implode('; ', $words) . (count($tiers) > 4 ? '; ...' : '')
             . '): add the rate on Savings & Deposit Products, or enter the rate.';
     }
 

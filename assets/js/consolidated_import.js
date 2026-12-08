@@ -178,6 +178,11 @@
     } else {
       msg.innerHTML = '<span class="text-muted">No line left to save.</span>';
     }
+    // the bill balances of the file that were blank or zero: no line was made for them
+    if (s.skipped_bills > 0 && !saved) {
+      msg.innerHTML += '<span class="ci-skipped"><i class="bi bi-dash-circle"></i> ' + num(s.skipped_bills) + ' bill balance' + (s.skipped_bills === 1 ? ' was' : 's were')
+        + ' blank or zero in the file: no line was made for ' + (s.skipped_bills === 1 ? 'it' : 'them') + '.</span>';
+    }
     if (saveBtn) {
       saveBtn.disabled = !cfg.canSave || !(s.ready || cfg.status === 'saving');
       const left = s.kinds.member.lines;
@@ -190,17 +195,25 @@
   const cols = () => cfg.columns[st.kind] || [];
   const readOnly = () => !cfg.editable || st.status !== 'pending';
 
+  // a value of a list as matched: any capitals, the spaces at the ends dropped and the runs of spaces inside made one
+  const same = (a, b) => String(a).replace(/\s+/g, ' ').trim().toLowerCase() === String(b).replace(/\s+/g, ' ').trim().toLowerCase();
+
   function input(c, v, bad, ro, fill) {
     v = v === undefined || v === null ? '' : String(v);
-    // a blank cell the import fills in (the product's rate, a term worked out from the maturity date): shown in the cell
+    // a blank cell the import fills in (the product's rate or term, a billing type worked out from the charge
+    // category): shown in the cell, a list's by the name of its value
     fill = v === '' && fill !== undefined && fill !== null ? String(fill) : '';
+    if (fill && c.type === 'select' && c.options) {
+      const hit = c.options.find(([ov]) => same(ov, fill));
+      if (hit) fill = hit[1];
+    }
     const fillTip = fill ? 'Blank in the file: the import takes ' + fill + '. ' : '';
     if (ro) {
       // a line that cannot be changed: its value as text (a list shows the name of the value)
       if (fill) return '<span class="ci-val ci-filled-val' + (c.type === 'money' || c.type === 'num' ? ' is-num' : '') + '" title="' + esc(fillTip) + '" aria-label="' + esc(c.label) + '">' + esc(fill) + '</span>';
       let shown = v;
       if (c.type === 'select' && c.options) {
-        const hit = c.options.find(([ov]) => ov.toLowerCase() === v.toLowerCase());
+        const hit = c.options.find(([ov]) => same(ov, v));
         if (hit) shown = hit[1];
       }
       return '<span class="ci-val' + (c.type === 'money' || c.type === 'num' ? ' is-num' : '') + (v === '' ? ' is-blank' : '') + '" aria-label="' + esc(c.label) + '">' + (v === '' ? '-' : esc(shown)) + '</span>';
@@ -209,14 +222,15 @@
     const a = ' data-k="' + esc(c.key) + '" aria-label="' + esc(c.label) + (fill ? ', filled in: ' + esc(fill) : '') + '"' + (bad ? ' aria-invalid="true"' : '') + (ro ? ' disabled' : '') + (tip ? ' title="' + esc(tip) + '"' : '');
     if (c.type === 'select' && c.options) {
       let found = v === '';
-      let o = '<option value=""></option>';
+      // a blank cell filled in: its blank choice names the value the import takes (choose another to use it)
+      let o = '<option value="">' + (fill ? esc(fill) : '') + '</option>';
       c.options.forEach(([ov, ol]) => {
-        const sel = ov.toLowerCase() === v.toLowerCase();
+        const sel = v !== '' && !found && same(ov, v);
         found = found || sel;
         o += '<option value="' + esc(ov) + '"' + (sel ? ' selected' : '') + '>' + esc(ol) + '</option>';
       });
       if (!found) o += '<option value="' + esc(v) + '" selected>' + esc(v) + '</option>';
-      return '<select class="form-select form-select-sm' + (bad ? ' is-invalid' : '') + '" data-no-combo' + a + '>' + o + '</select>';
+      return '<select class="form-select form-select-sm' + (bad ? ' is-invalid' : '') + (fill ? ' ci-filled' : '') + '" data-no-combo' + a + '>' + o + '</select>';
     }
     const cls = 'form-control form-control-sm' + (c.type === 'money' || c.type === 'num' ? ' text-end' : '') + (bad ? ' is-invalid' : '') + (fill ? ' ci-filled' : '');
     return '<input type="text" class="' + cls + '" value="' + esc(v) + '"' + (c.type === 'money' || c.type === 'num' ? ' inputmode="decimal"' : '')

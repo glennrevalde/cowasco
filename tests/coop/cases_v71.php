@@ -253,8 +253,10 @@ test('Version 71: a time deposit with no interest rate takes the rate set up on 
     eq([$c[3]['_errors'], $c[3]['rate']], [[], '4.75'], 'a product whose rate is set up to take effect later only: that rate');
     check(str_contains(implode(' ', $c[3]['_notes']), '4.75 % a year, set up to take effect on ' . fdate(date('Y-m-d', strtotime(today() . ' +10 days'))) . '.'), '...said');
     eq([$c[4]['_errors'], $c[4]['rate']], [[], '3.9'], 'a product with one rate (not for this principal): its one rate');
-    eq($c[5]['_errors'], ['Time Deposit V71 No Rate has no interest rate on Savings & Deposit Products: set its rate there, or enter the rate.'], 'a product with no rate at all: in red, said why');
-    eq($c[6]['_errors'], ['No interest rate of Time Deposit V71 Short is set up for 100,000.00 for 365 days (its rates: 3 % for 0.00 and over, 30 to 89 days; 3.5 % for 0.00 and over, 90 to 179 days): add the rate on Savings & Deposit Products, or enter the rate.'],
+    // (version 72: the message says the date deposited, and the dates the rates take effect)
+    eq($c[5]['_errors'], ['No interest rate for the time deposit of 100,000.00 for 365 days, deposited on ' . fdate($f['deposited']) . ': Time Deposit V71 No Rate has no interest rate on Savings & Deposit Products. Set its rate there, or enter the rate.'],
+        'a product with no rate at all: in red, said why');
+    eq($c[6]['_errors'], ['No interest rate of Time Deposit V71 Short is set up for 100,000.00 for 365 days, deposited on ' . fdate($f['deposited']) . ' (its rates: 3 % for 0.00 and over, 30 to 89 days, from 01/01/2020; 3.5 % for 0.00 and over, 90 to 179 days, from 01/01/2020): add the rate on Savings & Deposit Products, or enter the rate.'],
         'no rate of the product for the term: in red, its rates named');
     eq([$c[7]['_errors'], $c[7]['rate'], Dec::fix($c[7]['_rate'], 4)], [[], '6.1', '6.1000'], 'a rate given is kept');
     // saved: the rate of the product on the placement
@@ -286,24 +288,25 @@ test('Version 71: the Consolidated Import fills the blank time deposit rate with
     $sum = v56Check($id);
     $tds = array_values(v56Lines($id, 'td'));
     eq([$tds[0]['errors'], $tds[1]['errors']], [[], []], 'both time deposits good (no longer "No interest rate is set up ...")');
-    eq([(array)$tds[0]['filled'], (array)$tds[1]['filled']], [['td_rate' => '5.25', 'td_term' => '365'], ['td_rate' => '5.25', 'td_term' => '365']], 'the blank rate shows the product\'s, 5.25, and the term 365 days, filled in');
+    // (version 72: the blank term is the product's, 365 days, not the days between the dates)
+    eq([(array)$tds[0]['filled'], (array)$tds[1]['filled']], [['td_rate' => '5.25', 'td_term' => '365 days'], ['td_rate' => '5.25', 'td_term' => '365 days']], 'the blank rate shows the product\'s, 5.25, and the term 365 days, filled in');
     eq([$tds[0]['values']['td_rate'] ?? '', $tds[0]['values']['td_term'] ?? ''], ['', ''], '...the values of the file stay blank');
     check(str_contains($tds[0]['info'], '365 days at 5.25 %'), '...365 days at 5.25 %: ' . strip_tags($tds[0]['info']));
     check(str_contains(implode(' ', $tds[0]['notes']), 'No rate given: the interest rate set up on Time Deposit 365 Days V71 (Savings & Deposit Products), 5.25 % a year'), '...said under the line');
     // typed over: the rate of the line; blank again: the product's again
     $r = ConsolidatedImport::edit(ConsolidatedImport::batch($id), $tds[1]['id'], 'td_rate', '6');
     $x = array_values(array_filter($r['lines'], fn($l) => $l['id'] === $tds[1]['id']))[0];
-    eq([(array)$x['filled'], $x['errors']], [['td_term' => '365'], []], 'a rate typed: no longer filled in');
+    eq([(array)$x['filled'], $x['errors']], [['td_term' => '365 days'], []], 'a rate typed: no longer filled in');
     check(str_contains($x['info'], '365 days at 6 %'), '...the rate typed: ' . strip_tags($x['info']));
     $r = ConsolidatedImport::edit(ConsolidatedImport::batch($id), $tds[1]['id'], 'td_rate', '6.5');
     $r = ConsolidatedImport::edit(ConsolidatedImport::batch($id), $tds[1]['id'], 'td_rate', '');
     $x = array_values(array_filter($r['lines'], fn($l) => $l['id'] === $tds[1]['id']))[0];
-    eq((array)$x['filled'], ['td_rate' => '5.25', 'td_term' => '365'], 'cleared: the product\'s rate filled in again');
+    eq((array)$x['filled'], ['td_rate' => '5.25', 'td_term' => '365 days'], 'cleared: the product\'s rate filled in again');
     eq([$sum['bad'], $sum['ready']], [0, true], 'ready');
     v56Save($id);
     $p = DB::all("SELECT p.principal, p.rate, p.term_days, p.certificate_no FROM td_placements p JOIN sav_accounts a ON a.id = p.account_id JOIN members m ON m.id = a.member_id WHERE m.member_no = 'V71-021' ORDER BY p.id");
     eq(array_map(fn($x) => [Dec::fix($x['principal']), Dec::fix($x['rate'], 2), (int)$x['term_days']], $p), [['100000.00', '5.25', 365], ['381223.43', '5.25', 365]], 'saved at the product\'s rate, 365 days');
     eq($p[1]['certificate_no'], 'V71-TD-21', '...with the certificate no. of the file');
     $saved = array_values(v56Lines($id, 'td', 'saved'));
-    eq((array)$saved[0]['filled'], ['td_rate' => '5.25', 'td_term' => '365'], 'a saved line still shows what was filled in');
+    eq((array)$saved[0]['filled'], ['td_rate' => '5.25', 'td_term' => '365 days'], 'a saved line still shows what was filled in');
 });

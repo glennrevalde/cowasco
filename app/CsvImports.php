@@ -71,11 +71,11 @@ final class CsvImports
             'time_deposits' => [
                 'member_code' => ['label' => 'Member code', 'req' => true, 'size' => 'sm', 'hint' => 'The member no. of the member (imported first).'],
                 'member_name' => ['label' => 'Member name', 'req' => true, 'size' => 'lg', 'hint' => 'Checked against the member no.'],
-                'td_term' => ['label' => 'Time deposit term', 'req' => true, 'size' => 'sm', 'hint' => 'In days (180), months (6 months, 6M) or years (1 year, 1Y).'],
+                'td_term' => ['label' => 'Time deposit term', 'req' => true, 'size' => 'sm', 'hint' => 'In days (180), months (6 months, 6M) or years (1 year, 1Y). Blank: the term of the product (Savings & Deposit Products), filled in.'],
                 'amount' => ['label' => 'Amount', 'req' => true, 'type' => 'money', 'size' => 'sm', 'hint' => 'The principal placed.'],
                 'savings_txn_code' => ['label' => 'Savings transaction code', 'req' => true, 'filled' => true, 'type' => 'select', 'options' => self::importCodes(), 'size' => 'sm', 'hint' => 'A deposit code with a GL account. Blank: the code chosen on the page.'],
                 'date_opened' => ['label' => 'Date opened', 'req' => true, 'type' => 'date', 'size' => 'sm'],
-                'maturity_date' => ['label' => 'Maturity date', 'req' => true, 'type' => 'date', 'size' => 'sm'],
+                'maturity_date' => ['label' => 'Maturity date', 'req' => true, 'type' => 'date', 'size' => 'sm', 'hint' => 'Blank: the date opened plus the term.'],
                 'product' => ['label' => 'Time deposit product', 'type' => 'select', 'options' => self::savProducts(['time_deposit']), 'more' => true, 'hint' => 'Blank: the product chosen on the page.'],
                 'rate' => ['label' => 'Rate % a year', 'type' => 'num', 'more' => true, 'hint' => 'Blank: the interest rate set up on the time deposit product (Savings & Deposit Products) for the amount and term, filled in.'],
                 'certificate_no' => ['label' => 'Certificate no.', 'more' => true, 'hint' => 'The certificate no. of the former system. Blank: the next certificate no.'],
@@ -847,6 +847,31 @@ final class CsvImports
         } else {
             $r['date_opened'] = $opened;
         }
+        // a blank term: the term of the product (Savings & Deposit Products), not the days between the dates; a product
+        // with no term set: the days from the date deposited to the maturity date. A blank maturity date: the date
+        // deposited plus the term.
+        $termFrom = '';
+        if (trim((string)$r['td_term']) === '') {
+            $matGiven = CsvReview::date((string)$r['maturity_date']);
+            if ($p && (int)($p['maturity_value'] ?? 0) > 0) {
+                $r['td_term'] = self::termLabel((int)$p['maturity_value'] . ' ' . ($p['maturity_unit'] ?: 'days'));
+                $termFrom = 'product';
+                $notes[] = 'No term given: the term of ' . $p['name'] . ' (Savings & Deposit Products), ' . $r['td_term'] . '.';
+            } elseif ($opened && $matGiven && $matGiven > $opened) {
+                $r['td_term'] = (string)Coop::daysBetween($opened, $matGiven);
+                $termFrom = 'dates';
+                if ($p) {
+                    $notes[] = 'No term given and ' . $p['name'] . ' has no term on Savings & Deposit Products: the days from the date deposited to the maturity date, ' . $r['td_term'] . '.';
+                }
+            }
+        }
+        if (trim((string)$r['maturity_date']) === '' && $opened && ($t = self::term((string)$r['td_term']))) {
+            $r['maturity_date'] = match ($t[1]) {
+                'months' => Coop::addMonths($opened, $t[0]),
+                'years' => Coop::addMonths($opened, 12 * $t[0]),
+                default => Coop::addDays($opened, $t[0]),
+            };
+        }
         $mat = CsvReview::date((string)$r['maturity_date']);
         if ($r['maturity_date'] === '') {
             $err[] = 'Enter the maturity date.';
@@ -858,6 +883,7 @@ final class CsvImports
             $r['maturity_date'] = $mat;
         }
         $term = self::term((string)$r['td_term']);
+        $termDays = 0;   // the days of the term: the rate is the product's for the term
         if (trim((string)$r['td_term']) === '') {
             $err[] = 'Enter the time deposit term.';
         } elseif (!$term) {
@@ -868,8 +894,10 @@ final class CsvImports
                 'years' => Coop::addMonths($opened, 12 * $term[0]),
                 default => Coop::addDays($opened, $term[0]),
             };
+            $termDays = Coop::daysBetween($opened, $expected);
             if ($expected !== $mat) {
-                $notes[] = 'A term of ' . trim($r['td_term']) . ' from ' . fdate($opened) . ' ends on ' . fdate($expected) . '; the maturity date given (' . fdate($mat) . ') is kept: ' . Coop::daysBetween($opened, $mat) . ' days.';
+                $notes[] = 'A term of ' . trim($r['td_term']) . ($termFrom === 'product' ? ' (the product\'s)' : '') . ' from ' . fdate($opened) . ' ends on ' . fdate($expected)
+                    . '; the maturity date given (' . fdate($mat) . ') is kept: ' . Coop::daysBetween($opened, $mat) . ' days.';
             }
         }
         $days = $opened && $mat && $mat > $opened ? Coop::daysBetween($opened, $mat) : 0;
@@ -885,10 +913,11 @@ final class CsvImports
                 $rate = null;
             }
         } elseif ($p && $days && $opened && ($amt = CsvReview::amount((string)$r['amount'])) !== null && Dec::isPos($amt)) {
-            // no rate given: the interest rate set up on the time deposit product, filled in
-            $got = Savings::importRate($p, $amt, $opened, $days);
+            // no rate given: the interest rate set up on the time deposit product for the principal and the term, filled in
+            $rateDays = $termDays ?: $days;
+            $got = Savings::importRate($p, $amt, $opened, $rateDays);
             if (!$got) {
-                $err[] = Savings::importRateMissing($p, $amt, $days);
+                $err[] = Savings::importRateMissing($p, $amt, $rateDays, $opened);
             } else {
                 $rate = $got['rate'];
                 $r['rate'] = rtrim(rtrim($rate, '0'), '.') ?: '0';

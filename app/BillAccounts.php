@@ -465,7 +465,9 @@ final class BillAccounts
         $code = trim((string)$r['code']);
         $charge = self::chargeName($r['code'], $r['code_desc'], false);
         [$desc, $detail] = match ($t) {
-            'water' => ['Water consumption, ' . number_format((int)$r['x1']) . ' m³', trim((string)$r['x2']) !== '' ? 'period ' . trim((string)$r['x2']) : ''],
+            // a water bill of the former system (the Consolidated Import, billing period FORMER-<date>): a balance, no reading
+            'water' => [str_starts_with(trim((string)$r['x2']), 'FORMER-') ? 'Water bill of the former system' : 'Water consumption, ' . number_format((int)$r['x1']) . ' m³',
+                trim((string)$r['x2']) !== '' ? 'period ' . trim((string)$r['x2']) : ''],
             'one_time' => [$charge . (strcasecmp(trim((string)$r['x2']), 'Inventory') === 0 ? ', quantity ' . rtrim(rtrim(number_format((float)$r['x1'], 2), '0'), '.') : ''), $code],
             'installment' => [$charge . (isset($place[(int)$r['id']]) ? ', amortization ' . $place[(int)$r['id']][0] . ' of ' . $place[(int)$r['id']][1] : ''), $code],
             'recurring' => [$charge . self::span((string)$r['x1'], (string)$r['x2']), $code],

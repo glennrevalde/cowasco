@@ -2799,7 +2799,7 @@ $admin->get($ci);
 Checks::true('the format: savings and time deposits of any product for any member type, the loans\' overpayment of interest and penalties, a blank td_rate filled in', $admin->status === 200 && !$bad64($admin->body)
     && str_contains($admin->body, 'is opened with its balance even when the product is not open to the member\'s type on Savings &amp; Deposit Products')
     && str_contains($admin->body, '<strong>Loans:</strong> the interest and penalties paid may be more than the schedule and the penalties worked out')
-    && str_contains($admin->body, 'A blank <code>td_rate</code> takes the interest rate set up on the time deposit product, filled in.'));
+    && str_contains($admin->body, 'a blank <code>td_rate</code> the interest rate set up on the product for the principal and term, each filled in.'));
 // a preferred share capital open to another member type, and a time deposit product whose rate was set up today (after the deposits were placed)
 $t71 = (int)$q("SELECT id FROM member_types WHERE code <> 'REG' AND is_active = 1 ORDER BY id LIMIT 1");
 $p71 = (int)($q("SELECT id FROM sav_products WHERE code = 'E71P'") ?: DB::insert('sav_products', ['code' => 'E71P', 'name' => 'E2E Preferred Share Capital', 'product_type' => 'share_capital',
@@ -2843,7 +2843,7 @@ Checks::true('Savings (picture 2): the preferred share capital not open to the m
     && str_contains(implode(' ', $pref71['notes'] ?? []), 'E2E Preferred Share Capital is not open to the member type of E71-001') && str_contains((string)($pref71['info'] ?? ''), 'a new account, Active'), json_encode($pref71));
 $td71l = $lines71('td')[0] ?? [];
 Checks::true('Time deposits (picture 3): no rate given, good; the rate of the product 5.25 and the term 365 filled in (the file\'s cells blank)', ($td71l['errors'] ?? ['x']) === []
-    && ($td71l['filled']['td_rate'] ?? '') === '5.25' && ($td71l['filled']['td_term'] ?? '') === '365' && ($td71l['values']['td_rate'] ?? '') === ''
+    && ($td71l['filled']['td_rate'] ?? '') === '5.25' && ($td71l['filled']['td_term'] ?? '') === '365 days' && ($td71l['values']['td_rate'] ?? '') === ''
     && str_contains(implode(' ', $td71l['notes'] ?? []), 'No rate given: the interest rate set up on E2E Time Deposit 365 Days (Savings & Deposit Products), 5.25 % a year, in effect from') && str_contains((string)($td71l['info'] ?? ''), '365 days at 5.25 %'), json_encode($td71l));
 Checks::true('...under the product\'s minimum placement and not open to the member type: taken, said', str_contains(implode(' ', $td71l['notes'] ?? []), 'The principal is under the minimum placement of E2E Time Deposit 365 Days')
     && str_contains(implode(' ', $td71l['notes'] ?? []), 'is not open to the member type of E71-001'));
@@ -2873,6 +2873,90 @@ Checks::true('Import Savings: opened also when the product is not open to the me
 $admin->get('index.php?p=loan.accounts&a=import');
 Checks::true('Import Loans: an overpayment of interest or penalties accepted, of the principal not', $admin->status === 200 && !$bad64($admin->body)
     && str_contains($admin->body, 'More interest or penalties paid than that is accepted (an overpayment, kept as paid); only the principal paid may not be more than the principal loan.'));
+Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
+
+// ======================================================================================== v72 (the importer changes)
+Checks::section('v72 Consolidated Import: blank or zero bill balances left out; the billing type from the bill code (the water bill\'s code a water bill of Post Billing, saved and collectible); codes in any capitals and spacing; a blank time deposit term the product\'s; a line dated after the cut-off refused');
+$admin->get($ci);
+Checks::true('the format: blank or zero bill balances make no line, the billing type from the charge category, the product\'s term', $admin->status === 200 && !$bad64($admin->body)
+    && str_contains($admin->body, '<strong>Bill balances:</strong> a blank or zero balance makes no line.') && str_contains($admin->body, 'the water bill\'s code is a <em>Water Bill</em>')
+    && str_contains($admin->body, 'A blank <code>td_term</code> takes the term of the time deposit product') && str_contains($admin->body, 'No date of the file may be after the cut-off date of the page'));
+$wcode72 = (string)$q('SELECT code FROM bill_codes WHERE code_id = :c', ['c' => water_billing_reserved_bill_code_id(DB::pdo())]);
+// a charge code no active recurring plan bills: One-Time
+$one72 = (string)$q("SELECT code FROM bill_codes WHERE code_id <> :r AND type <> 'Inventory' AND ar_account IS NOT NULL AND income_account IS NOT NULL
+                      AND code_id NOT IN (SELECT bill_code_id FROM recurring_plans WHERE status = 'active') ORDER BY code_id LIMIT 1", ['r' => water_billing_reserved_bill_code_id(DB::pdo())]);
+$cut72 = date('Y-m-d', strtotime($today . ' -3 days'));
+$late72 = date('Y-m-d', strtotime($today . ' -1 day'));
+$ciCsv72 = "Member No,Last Name,First Name,Middle Name,Birth Date,Member Type,Membership Date,Barangay,City,Province,water_account_no,Savings Code,Savings Balance,One-Time Balance,One-Time Code,"
+    . "bill_charge_code,bill_balance,bill_date,td_principal,td_date_deposited,td_maturity_date,td_product\n"
+    // the water bill's code in small letters with spaces doubled; a one-time balance of 0; a time deposit of 06/01/2023 to 06/01/2024 (366 days) with no term
+    . "E72-001,Ebdane,Lorna,-,1979-03-03,REG,2015-01-01,Poblacion,Argao,Cebu,E72-W001,03,300,0,$one72,\" " . str_replace(' ', '  ', strtolower($wcode72)) . " \",512.40,,100000,2023-06-01,2024-06-01,E71T\n"
+    . ",,,,,,,,,,,,,,," . strtolower($one72) . ",250,,,,,\n"
+    . ",,,,,,,,,,,,,,,,0.00,,,,,\n"
+    . ",,,,,,,,,,,,,,,$one72,80,$late72,,,,\n";
+$ciPost($admin, ['a' => 'create', 'file_name' => 'transition_e2e72.csv', 'bytes' => (string)strlen($ciCsv72)]);
+$c72 = (int)($admin->json['id'] ?? 0);
+$ciPost($admin, ['a' => 'chunk', 'id' => (string)$c72, 'index' => '0'], $ciCsv72);
+$ciPost($admin, ['a' => 'parse', 'id' => (string)$c72]);
+$admin->post($ci . '&id=' . $c72, ['_csrf' => $admin->csrf(), 'action' => 'options', 'id' => (string)$c72, 'cut_off_date' => $cut72, 'savings_txn_code' => 'INI', 'balancing_account' => '3900',
+    'class_id' => (string)$classId, 'installments' => '1', 'payment_mode' => 'Monthly', 'water_rate_code' => '', 'water_pipe_size' => '']);
+$check72 = function () use ($ciPost, $admin, $c72) {
+    for ($i = 0; $i < 50; $i++) {
+        $ciPost($admin, ['a' => 'check', 'id' => (string)$c72]);
+        if (!empty($admin->json['done']) || $admin->status !== 200) {
+            break;
+        }
+    }
+};
+$check72();
+$lines72 = function (string $kind) use ($admin, $ci, $c72) {
+    $admin->get($ci . '&a=lines&id=' . $c72 . '&kind=' . $kind);
+    return array_values((array)($admin->json['lines'] ?? []));
+};
+$b72 = $lines72('bill');
+Checks::eq('a line for each bill balance that is not blank or zero (the one-time balance of 0 and the 0.00 left out)', 3, count($b72));
+Checks::eq('...the review counts the 2 left out', 2, (int)ConsolidatedImport::summary(ConsolidatedImport::batch($c72))['skipped_bills']);
+$w72 = $b72[0] ?? [];
+Checks::true('the water bill\'s code (in other capitals and spacing): good, its billing type Water Bill filled in, in the billing period of the former system', ($w72['errors'] ?? ['x']) === []
+    && ($w72['filled']['bill_type'] ?? '') === 'Water Bill' && ($w72['values']['bill_type'] ?? '') === ''
+    && str_contains(implode(' ', $w72['notes'] ?? []), 'Billing type Water Bill, worked out from the charge category ' . $wcode72)
+    && str_contains(implode(' ', $w72['notes'] ?? []), 'in the billing period FORMER-' . str_replace('-', '', $cut72)), json_encode($w72));
+Checks::true('a code no recurring plan bills, in small letters: One-Time, filled in', ($b72[1]['errors'] ?? ['x']) === [] && ($b72[1]['filled']['bill_type'] ?? '') === 'One-Time', json_encode($b72[1] ?? []));
+Checks::eq('a bill dated after the cut-off date of the page: in red', ['The bill date ' . fdate($late72) . ' is after the cut-off date of the page (' . fdate($cut72) . '): a balance of the former system is of a bill made by then.'], $b72[2]['errors'] ?? []);
+$td72 = $lines72('td')[0] ?? [];
+Checks::true('the time deposit with no term: the product\'s term (365 days, not the 366 days between the dates) and its rate, filled in', ($td72['errors'] ?? ['x']) === []
+    && ($td72['filled']['td_term'] ?? '') === '365 days' && ($td72['filled']['td_rate'] ?? '') === '5.25', json_encode($td72));
+$admin->get($ci . '&id=' . $c72);
+Checks::true('the review: the legend names the billing type worked out', $admin->status === 200
+    && (str_contains($admin->body, 'a bill&#039;s billing type worked out from its charge category') || str_contains($admin->body, "a bill's billing type worked out from its charge category")));
+$ciPost($admin, ['a' => 'remove', 'id' => (string)$c72, 'line' => (string)($b72[2]['id'] ?? 0)]);
+$check72();
+Checks::eq('the late bill removed: no line in red', 0, (int)ConsolidatedImport::summary(ConsolidatedImport::batch($c72))['bad']);
+for ($i = 0; $i < 50; $i++) {
+    $ciPost($admin, ['a' => 'save', 'id' => (string)$c72]);
+    if (!empty($admin->json['done']) || $admin->status !== 200) {
+        break;
+    }
+}
+Checks::true('Save: the member saved', ($admin->json['done'] ?? false) === true && ($admin->json['saved'] ?? 0) === 1, substr($admin->body, 0, 300));
+$a72 = (int)$q("SELECT pkey FROM water_accounts WHERE account_number = 'E72-W001'");
+$accts[] = $a72;
+$wb72 = DB::row("SELECT br.*, bp.bp_code, bp.status AS pstatus FROM bill_readings br JOIN bill_periods bp ON bp.period_id = br.period_id WHERE br.member_id = :a", ['a' => $a72]);
+Checks::eq('...the water bill of the former system: posted, unpaid, 512.40, in the closed period FORMER-' . str_replace('-', '', $cut72),
+    [1, 0, 512.4, 'FORMER-' . str_replace('-', '', $cut72), 'closed'], [(int)($wb72['is_billed'] ?? 0), (int)($wb72['is_paid'] ?? 1), $money($wb72['amount_due'] ?? 0), $wb72['bp_code'] ?? '', $wb72['pstatus'] ?? '']);
+Checks::true('...its invoice posted (collectible at the cashier)', (int)WaterPosting::billArAccount('water', (int)($wb72['reading_id'] ?? 0)) > 0);
+$admin->get('water/process/getAllReceivables.php?member_id=' . $a72);
+$rcv72 = array_values(array_filter((array)($admin->json ?? []), fn($r) => ($r['db_type'] ?? '') === 'water'));
+Checks::eq('Collections (Cashier): the account\'s receivables list it as a water bill of the former system', ['Water Bill of the former system (FORMER-' . str_replace('-', '', $cut72) . ')', 512.4],
+    [$rcv72[0]['description'] ?? '', (float)($rcv72[0]['balance'] ?? 0)]);
+$admin->get($ba . '&status=all&type=water&q=E72-W001');
+Checks::true('the Bill Accounts Center: "Water bill of the former system", its period', $admin->status === 200 && !$bad64($admin->body) && str_contains($admin->body, 'Water bill of the former system')
+    && str_contains($admin->body, 'FORMER-' . str_replace('-', '', $cut72)));
+$admin->get('index.php?p=sav.td&a=import');
+Checks::true('Import Time Deposit: a blank term is the product\'s term', $admin->status === 200 && !$bad64($admin->body)
+    && (str_contains($admin->body, 'blank, the term of the time deposit product (Savings &amp; Deposit Products)') || str_contains($admin->body, 'blank, the term of the time deposit product (Savings & Deposit Products)')));
+$admin->get('water/views/bill_balance_upload.php');
+Checks::true('Upload Bill Balances: its uploads show the water bills (a Water Bill column)', $admin->status === 200 && !$bad64($admin->body) && str_contains($admin->body, '<th class="num">Water Bill</th>'));
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
 
 // ======================================================================================== final ledger integrity

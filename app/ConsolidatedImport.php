@@ -163,7 +163,7 @@ final class ConsolidatedImport
             'amount' => ['Time deposit principal', 'The principal deposited.'],
             'accrued_interest' => ['Time deposit accrued interest', 'The interest earned and not yet paid at the cut-off date, as the former books have it (credited to the accrued interest payable). Blank: none; the next accrual run books the interest.'],
             'date_opened' => ['Date deposited', 'The date the time deposit was placed.'],
-            'td_term' => ['Time deposit term', 'In days (180), months (6 months, 6M) or years (1 year). Blank: from the date deposited to the maturity date.'],
+            'td_term' => ['Time deposit term', 'In days (180), months (6 months, 6M) or years (1 year). Blank: the term of the time deposit product (Savings & Deposit Products), filled in; a product with no term: the days from the date deposited to the maturity date.'],
             'rate' => ['Time deposit interest rate', 'In % a year (4.5). Blank: the interest rate set up on the time deposit product (Savings & Deposit Products) for the principal and term, filled in.'],
             'maturity_date' => ['Time deposit maturity date', 'Blank: the date deposited plus the term.'],
             'product' => ['Time deposit product', 'The code or the name of the time deposit product (Savings & Deposit Products). Blank: the time deposit product, when there is only one.'],
@@ -204,25 +204,29 @@ final class ConsolidatedImport
         foreach (BBU_TYPES as [$label]) {
             $types[$label] = $label;
         }
+        // a water bill of the former system: posted as a water bill (Post Billing) of the member's water-service account
+        $types[BBU_WATER[0]] = BBU_WATER[0] . ' (' . BBU_WATER[1] . ')';
         $f += [
-            'bill_type' => ['section' => 'bill', 'label' => 'Billing type', 'type' => 'select', 'options' => $types, 'req' => true, 'size' => 'lg', 'hint' => 'Recurring, Installment, One-Time or Fixed Share Capital.'],
-            'bill_charge_code' => ['section' => 'bill', 'label' => 'Charge category', 'type' => 'select', 'options' => $billCodes, 'size' => 'md', 'hint' => 'The CODE NAME of the bill code (a recurring, installment or one-time balance).'],
-            'bill_balance' => ['section' => 'bill', 'label' => 'Bill balance', 'type' => 'money', 'req' => true, 'size' => 'sm', 'hint' => 'The amount still unpaid.'],
-            'bill_date' => ['section' => 'bill', 'label' => 'Bill date', 'type' => 'date', 'size' => 'sm', 'hint' => 'Blank: the cut-off date of the page.'],
+            'bill_type' => ['section' => 'bill', 'label' => 'Billing type', 'type' => 'select', 'options' => $types, 'size' => 'lg',
+                'hint' => 'Recurring, Installment, One-Time, Fixed Share Capital or Water Bill (Post Billing). Blank: worked out from the charge category: the water bill\'s code is a Water Bill; with installments left or a payment mode, Installment; a code an active recurring plan bills, Recurring; any other code, One-Time.'],
+            'bill_charge_code' => ['section' => 'bill', 'label' => 'Charge category', 'type' => 'select', 'options' => $billCodes, 'size' => 'md',
+                'hint' => 'The CODE NAME of the bill code, in any capitals and spacing ("Water  bill" is WATER BILL). A water bill: the water bill\'s code (blank: that code).'],
+            'bill_balance' => ['section' => 'bill', 'label' => 'Bill balance', 'type' => 'money', 'req' => true, 'size' => 'sm', 'hint' => 'The amount still unpaid. Blank or zero: no line is made (nothing unpaid on that bill).'],
+            'bill_date' => ['section' => 'bill', 'label' => 'Bill date', 'type' => 'date', 'size' => 'sm', 'hint' => 'Not after the cut-off date of the page. Blank: the member\'s cut-off date, else the page\'s.'],
             'bill_due_date' => ['section' => 'bill', 'label' => 'Bill due date', 'type' => 'date', 'size' => 'sm', 'hint' => 'An installment balance: the due date of the first installment left. Blank: the bill date.'],
             'bill_installments' => ['section' => 'bill', 'label' => 'Installments left', 'type' => 'num', 'size' => 'xs', 'more' => true, 'hint' => 'An installment balance: in how many installments it is paid. Blank: 1.'],
             'bill_payment_mode' => ['section' => 'bill', 'label' => 'Installment payment mode', 'type' => 'select', 'options' => ['Monthly' => 'Monthly', 'Quarterly' => 'Quarterly', 'Semi-annually' => 'Semi-annually', 'Annually' => 'Annually'], 'size' => 'sm', 'more' => true, 'hint' => 'Blank: Monthly.'],
             'bill_share_capital_account' => ['section' => 'bill', 'label' => 'Share capital account', 'size' => 'sm', 'more' => true, 'hint' => 'A fixed share capital balance of a member with two accounts on fixed billing.'],
             // one row per member, as Upload Bill Balances reads it: each balance column becomes a bill line
-            'recurring_balance' => ['section' => 'bill', 'file' => true, 'label' => 'Recurring balance', 'type' => 'money', 'hint' => 'A recurring bill balance (with recurring_code).'],
+            'recurring_balance' => ['section' => 'bill', 'file' => true, 'label' => 'Recurring balance', 'type' => 'money', 'hint' => 'A recurring bill balance (with recurring_code). Blank or zero: none.'],
             'recurring_code' => ['section' => 'bill', 'file' => true, 'label' => 'Recurring charge category', 'hint' => 'The code name of the bill code of the recurring plan.'],
-            'installment_balance' => ['section' => 'bill', 'file' => true, 'label' => 'Installment balance', 'type' => 'money', 'hint' => 'An installment balance (with installment_code, installments, payment_mode).'],
+            'installment_balance' => ['section' => 'bill', 'file' => true, 'label' => 'Installment balance', 'type' => 'money', 'hint' => 'An installment balance (with installment_code, installments, payment_mode). Blank or zero: none.'],
             'installment_code' => ['section' => 'bill', 'file' => true, 'label' => 'Installment charge category', 'hint' => 'The code name of the bill code of the installment.'],
             'installments' => ['section' => 'bill', 'file' => true, 'label' => 'Installments left (installment balance)', 'type' => 'num'],
             'payment_mode' => ['section' => 'bill', 'file' => true, 'label' => 'Payment mode (installment balance)'],
-            'one_time_balance' => ['section' => 'bill', 'file' => true, 'label' => 'One-time balance', 'type' => 'money', 'hint' => 'A one-time bill balance (with one_time_code).'],
+            'one_time_balance' => ['section' => 'bill', 'file' => true, 'label' => 'One-time balance', 'type' => 'money', 'hint' => 'A one-time bill balance (with one_time_code). Blank or zero: none.'],
             'one_time_code' => ['section' => 'bill', 'file' => true, 'label' => 'One-time charge category', 'hint' => 'The code name of the bill code of the charge.'],
-            'share_capital_balance' => ['section' => 'bill', 'file' => true, 'label' => 'Fixed share capital balance', 'type' => 'money', 'hint' => 'The unpaid fixed share capital billed to the member.'],
+            'share_capital_balance' => ['section' => 'bill', 'file' => true, 'label' => 'Fixed share capital balance', 'type' => 'money', 'hint' => 'The unpaid fixed share capital billed to the member. Blank or zero: none.'],
         ];
         foreach ($f as $k => &$c) {
             $c['type'] ??= 'text';
@@ -795,7 +799,8 @@ final class ConsolidatedImport
             DB::update('coop_import_lines', ['vals' => json_encode($vals, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), 'key_no' => $keyNo, 'key_person' => $keyPerson,
                 'key_water' => $keyWater], 'batch_id = :b AND line_no = :l', ['b' => $id, 'l' => $ln]);
         };
-        DB::tx(function () use ($id, $cols, $fields, &$current, &$members, &$memberVals, $add, $fill, $flush) {
+        $skippedBills = 0;    // bill balances blank or zero: no line made
+        DB::tx(function () use ($id, $cols, $fields, &$current, &$members, &$memberVals, $add, $fill, $flush, &$skippedBills) {
             DB::run('DELETE FROM coop_import_lines WHERE batch_id = :b', ['b' => $id]);
             $last = -1;
             while (true) {
@@ -845,7 +850,7 @@ final class ConsolidatedImport
                             $fill($current, $mv);
                         }
                     }
-                    $accounts = self::accountsOfRow($by);
+                    $accounts = self::accountsOfRow($by, $skippedBills);
                     if ($accounts && $current === null) {
                         // accounts before any member: their member line is in red, so they are not lost
                         $current = $add('member', $row, $rowCut !== '' ? ['cut_off_date' => $rowCut] : [], null);
@@ -867,7 +872,9 @@ final class ConsolidatedImport
             DB::run('UPDATE coop_import_lines l JOIN coop_import_lines m ON m.batch_id = l.batch_id AND m.line_no = l.member_line_no
                         SET l.member_line_id = m.id WHERE l.batch_id = :b', ['b' => $id]);
         });
-        DB::update('coop_import_batches', ['check_cursor' => 0, 'checked_at' => null, 'result_json' => null, 'updated_at' => date('Y-m-d H:i:s')], 'id = :id', ['id' => $id]);
+        // what the lines were made from: the bill balances of the file left out, blank or zero (said on the review)
+        DB::update('coop_import_batches', ['check_cursor' => 0, 'checked_at' => null, 'result_json' => json_encode(['skipped_bills' => $skippedBills]),
+            'updated_at' => date('Y-m-d H:i:s')], 'id = :id', ['id' => $id]);
     }
 
     /** Who a row's member is, by its member no. or its name and date of birth; null when the row names no member */
@@ -885,8 +892,12 @@ final class ConsolidatedImport
         return 'nb:' . $last . '|' . $first . '|' . mb_strtolower(trim((string)($mv['middle_name'] ?? ''))) . '|' . (CsvReview::date((string)($mv['birth_date'] ?? '')) ?? trim((string)($mv['birth_date'] ?? '')));
     }
 
-    /** The savings accounts, loans and bill balances a row holds: [[kind, values], ...] in the order of their columns */
-    private static function accountsOfRow(array $by): array
+    /**
+     * The savings accounts, loans and bill balances a row holds: [[kind, values], ...] in the order of their columns. A
+     * bill balance that is blank or zero makes no line (a member with nothing unpaid on that bill); $skipped counts the
+     * bills of the row left out so (a billing type, a charge category or a zero balance given, the balance blank or zero).
+     */
+    private static function accountsOfRow(array $by, int &$skipped = 0): array
     {
         $out = [];
         foreach ([['savings', ['savings_code', 'savings_balance', 'savings_account_no']], ['td', ['td_principal', 'td_certificate_no', 'td_date_deposited', 'td_maturity_date']],
@@ -895,15 +906,24 @@ final class ConsolidatedImport
             ksort($slots);
             foreach ($slots as $vals) {
                 $vals = array_filter($vals, fn($k) => empty(self::fields()[$k]['file']), ARRAY_FILTER_USE_KEY);
-                if (array_intersect_key($vals, array_flip($needs))) {
-                    $out[] = [$sec, $vals];
+                if (!array_intersect_key($vals, array_flip($needs))) {
+                    continue;
                 }
+                if ($sec === 'bill' && self::noBalance((string)($vals['bill_balance'] ?? ''))) {
+                    $skipped++;
+                    continue;
+                }
+                $out[] = [$sec, $vals];
             }
         }
         // the balance columns of one row per member (Upload Bill Balances): a bill line for each balance
         $w = $by['bill'][1] ?? [];
         foreach (self::WIDE_BILLS as $type => [$balKey, $codeKey]) {
             if (($w[$balKey] ?? '') === '') {
+                continue;
+            }
+            if (self::noBalance((string)$w[$balKey])) {
+                $skipped++;
                 continue;
             }
             $vals = ['bill_type' => BBU_TYPES[$type][0], 'bill_balance' => $w[$balKey]];
@@ -926,6 +946,17 @@ final class ConsolidatedImport
             $out[] = ['bill', $vals];
         }
         return $out;
+    }
+
+    /** A bill balance cell with nothing unpaid: blank, zero (0, 0.00, P 0.00, (0.00)) or a dash, as a spreadsheet shows a zero */
+    private static function noBalance(string $v): bool
+    {
+        $v = trim($v);
+        if ($v === '' || in_array($v, ['-', '--', "\u{2013}", "\u{2014}"], true)) {
+            return true;
+        }
+        $a = CsvReview::amount($v);
+        return $a !== null && Dec::cmp($a, '0') === 0;
     }
 
     /** The keys a line is found by for its duplicates, and its amount: [key_no, key_person, key_water, amount] */
@@ -1196,7 +1227,10 @@ final class ConsolidatedImport
         };
 
         // ---------------------------------------------------- the member's cut-off date
-        // (the date of every line of the member without a date of its own; the page's when the member has none)
+        // (the date of every line of the member without a date of its own; the page's when the member has none). The
+        // cut-off date of the page is the cut-off of the file: no line is dated after it.
+        $pageCut = valid_date((string)($o['cut_off_date'] ?? '')) ? (string)$o['cut_off_date'] : '';
+        $afterCut = fn(string $d) => $pageCut !== '' && $d > $pageCut;
         $cutGiven = trim((string)($mv['cut_off_date'] ?? ''));
         if ($cutGiven !== '') {
             $cd = CsvReview::date($cutGiven);
@@ -1204,6 +1238,8 @@ final class ConsolidatedImport
                 $err($mid, 'The cut-off date "' . $cutGiven . '" is not a date: write it as YYYY-MM-DD or MM/DD/YYYY.', ['cut_off_date']);
             } elseif ($cd > today()) {
                 $err($mid, 'The cut-off date ' . fdate($cd) . ' is after today.', ['cut_off_date']);
+            } elseif ($afterCut($cd)) {
+                $err($mid, 'The cut-off date ' . fdate($cd) . ' is after the cut-off date of the page (' . fdate($pageCut) . '): the balances of the file are as of that date or before. Correct the date, or the cut-off date of the page.', ['cut_off_date']);
             } else {
                 $o['cut_off_date'] = $cd;
             }
@@ -1231,6 +1267,9 @@ final class ConsolidatedImport
             foreach ($checked as $i => $r) {
                 $l = $savLines[$i];
                 self::mapResult($res, (int)$l['id'], $r, self::memo('savings_cols', fn() => CsvImports::cols('savings')), self::SAVINGS_MAP, (bool)$res[$mid]['errors'], $line, $code);
+                if (trim((string)($l['v']['savings_cut_off_date'] ?? '')) !== '' && valid_date((string)$r['cut_off_date']) && $afterCut((string)$r['cut_off_date'])) {
+                    $err((int)$l['id'], 'The cut-off date of the balance (' . fdate((string)$r['cut_off_date']) . ') is after the cut-off date of the page (' . fdate($pageCut) . ').', ['savings_cut_off_date']);
+                }
                 self::asOf($res[(int)$l['id']], (string)$r['cut_off_date']);
                 if (($products[mb_strtoupper((string)$r['savings_code'])] ?? '') === 'share_capital') {
                     $scAccounts[] = [$l, $r];
@@ -1249,7 +1288,7 @@ final class ConsolidatedImport
         // ---------------------------------------------------- time deposits (Import Time Deposit), by the date they are entered on
         $tdByDate = [];
         foreach ($g['td'] ?? [] as $l) {
-            [$r, $post, $postProblem] = self::tdRow($l, $code, $memberName, $o);
+            [$r, $post, $postProblem] = self::tdRow($l, $code, $memberName, $o, $pageCut);
             $tdByDate[$post][] = [$l, $r, $postProblem];
         }
         if ($tdByDate) {
@@ -1312,6 +1351,9 @@ final class ConsolidatedImport
             foreach ($checked as $i => $r) {
                 $l = $loanLines[$i];
                 self::mapResult($res, (int)$l['id'], $r, self::memo('loan_cols', fn() => LoanImport::cols()), self::LOAN_MAP, (bool)$res[$mid]['errors'], $line, $code, $l['v']);
+                if (trim((string)($l['v']['loan_cut_off_date'] ?? '')) !== '' && valid_date((string)$r['cut_off_date']) && $afterCut((string)$r['cut_off_date'])) {
+                    $err((int)$l['id'], 'The cut-off date of the totals paid (' . fdate((string)$r['cut_off_date']) . ') is after the cut-off date of the page (' . fdate($pageCut) . ').', ['loan_cut_off_date']);
+                }
                 self::asOf($res[(int)$l['id']], (string)$r['cut_off_date']);
                 if ($l['key_no']) {
                     $first = DB::value("SELECT MIN(line_no) FROM coop_import_lines WHERE batch_id = :b AND kind = 'loan' AND status IN ('pending', 'saved') AND key_no = :k AND member_line_id <> :m",
@@ -1351,7 +1393,8 @@ final class ConsolidatedImport
                     }
                     $rows[] = $r;
                 }
-                $bopt = ['memo' => true];
+                // a water bill of the former system is a billing type; a blank billing type is worked out from the charge category
+                $bopt = ['memo' => true, 'water' => true, 'infer' => true];
                 if ($water['virtual']) {
                     $bopt['virtual'] = [$accountNo => ['pkey' => 0, 'account_number' => $accountNo, 'lastname' => $member['last_name'], 'firstname' => $member['first_name'],
                         'middlename' => $member['middle_name'] ?? '', 'status' => 'A', 'party_id' => null]];
@@ -1368,6 +1411,19 @@ final class ConsolidatedImport
                     $l = $billLines[$i];
                     $id = (int)$l['id'];
                     $out($id);
+                    // the billing type worked out from the charge category (or the water bill's code of a water bill):
+                    // shown in its blank cell
+                    foreach (['bill_type' => 'billing_type', 'bill_charge_code' => 'charge_code'] as $k => $t) {
+                        if (trim((string)($l['v'][$k] ?? '')) === '' && trim((string)($r[$t] ?? '')) !== '') {
+                            $res[$id]['fill'][$k] = trim((string)$r[$t]);
+                        }
+                    }
+                    // a bill dated after the cut-off date of the page
+                    $bd = trim((string)($l['v']['bill_date'] ?? '')) !== '' ? CsvReview::dateStrict(trim((string)$l['v']['bill_date'])) : null;
+                    if ($bd !== null && $afterCut($bd)) {
+                        $res[$id]['errors'][] = 'The bill date ' . fdate($bd) . ' is after the cut-off date of the page (' . fdate($pageCut) . '): a balance of the former system is of a bill made by then.';
+                        $res[$id]['cells'][] = 'bill_date';
+                    }
                     foreach ($r['_errors'] as $j => $e) {
                         $res[$id]['errors'][] = $e;
                         foreach ((array)($r['_cells'][$j] ?? []) as $c) {
@@ -1462,10 +1518,11 @@ final class ConsolidatedImport
 
     /**
      * A time deposit line as Import Time Deposit reads it, with the date its principal is entered on: [row, date, the
-     * problem of its own cut-off date or null]. The product may be written by its code or its name; the term or the
-     * maturity date left blank is worked out from the other and the date deposited.
+     * problem of its own cut-off date or null]. The product may be written by its code or its name. A blank term is the
+     * product's term, a blank maturity date the date deposited plus the term (CsvImports::checkTd). $pageCut: the
+     * cut-off date of the page, which the time deposit's own cut-off date may not be after.
      */
-    private static function tdRow(array $l, string $code, string $name, array $o): array
+    private static function tdRow(array $l, string $code, string $name, array $o, string $pageCut = ''): array
     {
         $r = ['_line' => (int)$l['line_no'], 'member_code' => $code, 'member_name' => $name];
         foreach (self::TD_MAP as $k => $t) {
@@ -1480,18 +1537,6 @@ final class ConsolidatedImport
                 $r['product'] = (string)$hits[0]['code'];
             }
         }
-        $opened = CsvReview::date($r['date_opened']);
-        $mat = CsvReview::date($r['maturity_date']);
-        if ($r['td_term'] === '' && $opened && $mat && $mat > $opened) {
-            // the days from the date deposited to the maturity date
-            $r['td_term'] = (string)Coop::daysBetween($opened, $mat);
-        } elseif ($r['maturity_date'] === '' && $opened && ($t = CsvImports::term($r['td_term']))) {
-            $r['maturity_date'] = match ($t[1]) {
-                'months' => Coop::addMonths($opened, $t[0]),
-                'years' => Coop::addMonths($opened, 12 * $t[0]),
-                default => Coop::addDays($opened, $t[0]),
-            };
-        }
         $post = (string)$o['cut_off_date'];
         $problem = null;
         $given = trim((string)($l['v']['td_cut_off_date'] ?? ''));
@@ -1501,6 +1546,8 @@ final class ConsolidatedImport
                 $problem = 'The cut-off date "' . $given . '" is not a date: write it as YYYY-MM-DD or MM/DD/YYYY.';
             } elseif ($d > today()) {
                 $problem = 'The cut-off date ' . fdate($d) . ' is after today.';
+            } elseif ($pageCut !== '' && $d > $pageCut) {
+                $problem = 'The cut-off date of the time deposit (' . fdate($d) . ') is after the cut-off date of the page (' . fdate($pageCut) . ').';
             } else {
                 $post = $d;
             }
@@ -2036,7 +2083,9 @@ final class ConsolidatedImport
         $pending = array_sum(array_column($kinds, 'lines'));
         return ['kinds' => $kinds, 'bad' => $bad, 'unchecked' => $unchecked, 'pending' => $pending, 'general' => $general,
             'ready' => $pending > 0 && !$bad && !$unchecked && !$general && $b['status'] !== 'saved', 'status' => $b['status'],
-            'saved_members' => $kinds['member']['saved'], 'members' => $kinds['member']['lines'] + $kinds['member']['saved']];
+            'saved_members' => $kinds['member']['saved'], 'members' => $kinds['member']['lines'] + $kinds['member']['saved'],
+            // the bill balances of the file that were blank or zero: no line was made for them
+            'skipped_bills' => (int)($b['result']['skipped_bills'] ?? 0)];
     }
 
     /** What stops the whole file, said above the lines */
@@ -2150,9 +2199,13 @@ final class ConsolidatedImport
         if (isset($mapped['installments']) || isset($mapped['payment_mode'])) {
             $mapped['bill_installments'] = $mapped['bill_payment_mode'] = true;
         }
-        // a time deposit needs its term or its maturity date: both shown
+        // a time deposit: its term, maturity date and rate, each filled in when blank (shown)
         if ($kind === 'td') {
-            $mapped['td_term'] = $mapped['td_maturity_date'] = true;
+            $mapped['td_term'] = $mapped['td_maturity_date'] = $mapped['td_rate'] = true;
+        }
+        // a bill balance: its billing type and charge category (one worked out from the other is shown filled in)
+        if ($kind === 'bill') {
+            $mapped['bill_type'] = $mapped['bill_charge_code'] = true;
         }
         $out = [];
         foreach ($fields as $k => $c) {
@@ -2601,7 +2654,7 @@ final class ConsolidatedImport
                 }
                 if ($billRows) {
                     try {
-                        $r = DB::withRelaxed(fn() => bbu_post(DB::pdo(), $billRows, self::billCommon($o), $o['class_id'] ?? null, (int)Auth::id(), $file));
+                        $r = DB::withRelaxed(fn() => bbu_post(DB::pdo(), $billRows, self::billCommon($o), $o['class_id'] ?? null, (int)Auth::id(), $file, ['water' => true, 'infer' => true]));
                     } catch (UserError $e) {
                         throw $e;
                     } catch (RuntimeException $e) {

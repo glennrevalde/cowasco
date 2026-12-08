@@ -17,7 +17,7 @@ declare(strict_types=1);
 function v58Dates(): array
 {
     $d = fn(int $days) => date('Y-m-d', strtotime(today() . ' ' . $days . ' days'));
-    return ['page' => $d(-5), 'a' => $d(-20), 'b' => $d(-10), 'c' => $d(-8), 'own' => $d(-3), 'deposited' => $d(-70), 'release' => Coop::addMonths(today(), -6), 'tomorrow' => $d(1)];
+    return ['page' => $d(-5), 'a' => $d(-20), 'b' => $d(-10), 'c' => $d(-8), 'own' => $d(-6), 'deposited' => $d(-70), 'release' => Coop::addMonths(today(), -6), 'tomorrow' => $d(1)];
 }
 
 /** A member's row of the file, in the words of the workbook v23 (its sheet Import) */
@@ -174,7 +174,9 @@ test('Version 58: time deposits in the Consolidated Import (principal, accrued i
     eq($e(1), [['Product 01 is not a time deposit product.'], ['td_product']], 'a savings product as a time deposit: in red, its cell');
     eq($e(2), [['The principal "abc" is not a number.'], ['td_principal']], 'a principal that is not a number');
     eq($e(3), [['The time deposit was deposited after its cut-off date ' . fdate($d['a']) . '.'], ['td_date_deposited']], 'deposited after its cut-off date');
-    eq($e(4)[0], ['Enter the term of the time deposit, or its maturity date.'], 'neither the term nor the maturity date: said once');
+    // (version 72: a blank term is the product's term, 180 days for Time Deposit; the maturity date from it)
+    eq([$e(4)[0], (array)$lines[4]['filled']], [[], ['td_rate' => '4', 'td_term' => '180 days', 'td_maturity_date' => date('Y-m-d', strtotime($dep . ' +180 days'))]],
+        'neither the term nor the maturity date (nor the rate): the product\'s term, the maturity date from it and the product\'s rate for 180 days, filled in');
     eq($e(5), [['The maturity date is not after the date deposited.'], ['td_date_deposited', 'td_maturity_date']], 'a maturity date before the date deposited (the term not asked for as well)');
     // (version 71: the time deposit of the former system is taken under the minimum placement, with a note)
     eq($e(6), [[], []], 'under the minimum placement of the product: taken');
@@ -225,7 +227,8 @@ test('Version 58: the time deposits of the Consolidated Import are saved Active 
     eq((string)DB::value('SELECT txn_date FROM sav_txns WHERE account_id = :a', ['a' => $t['account_id']]), $d['page'], '...on the cut-off date of the page');
     eqm(bcsub(gl($liab), $l0, 2), '-105000.00', 'the time deposits liability credited with the 5 principals');
     eqm(bcsub(gl($payable), $p0, 2), '-230.75', 'the accrued interest payable credited with the accrued interest (150.75 and 80.00)');
-    eq([(int)$tds[4]['term_days'], $tds[4]['term_label'], $tds[4]['maturity_date']], [365, '365 days', date('Y-m-d', strtotime($d['deposited'] . ' +365 days'))], 'the one given by its maturity date: 365 days');
+    // (version 72: a blank term is the product's, 180 days for Time Deposit; the maturity date given is kept, its 365 days)
+    eq([(int)$tds[4]['term_days'], $tds[4]['term_label'], $tds[4]['maturity_date']], [365, '180 days', date('Y-m-d', strtotime($d['deposited'] . ' +365 days'))], 'the one given by its maturity date: the product\'s term, the maturity date kept (365 days)');
     eqm(DB::value('SELECT COALESCE(SUM(debit) - SUM(credit), 0) FROM journal_lines WHERE txn_id > :v', ['v' => $voucher]), '0', 'the vouchers balanced');
     $lines = v56Lines($id, 'td', 'saved');
     check(count($lines) === 5 && !array_filter($lines, fn($x) => !str_starts_with($x['saved_ref'], 'Time deposit ')), 'each line with its certificate: ' . implode(', ', array_column($lines, 'saved_ref')));

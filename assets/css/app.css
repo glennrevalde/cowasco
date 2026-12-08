@@ -4232,6 +4232,12 @@ body.imr-preview-body { background: #e9ecf1; }
 .ci-table .form-control.ci-filled::placeholder { color: var(--blue-deep); opacity: 1; }
 .ci-table .form-control.ci-filled:focus::placeholder { color: var(--muted); }
 .ci-val.ci-filled-val { color: var(--blue-deep); }
+/* a list cell filled in (a billing type worked out from the charge category): its blank choice names the value taken */
+.ci-table .form-select.ci-filled { background-color: var(--blue-tint); border-color: #c6dafc; color: var(--blue-deep); }
+.ci-table .form-select.ci-filled option { color: var(--ink); }
+/* the bill balances of the file left out (blank or zero), under the message of the review */
+.ci-skipped { display: block; margin-top: .2rem; color: var(--muted); font-size: .8rem; }
+.ci-skipped .bi { margin-right: .15rem; }
 .ci-fill-legend { display: flex; align-items: flex-start; gap: .5rem; margin: 0; padding: .55rem .85rem; border-top: 1px solid var(--line-soft); font-size: .76rem; color: var(--ink-soft); }
 @media (max-width: 575.98px) { .ci-fill-legend { padding: .5rem .25rem; } }
 .ci-fill-swatch { flex: none; width: 1.6rem; height: .8rem; margin-top: .18rem; border-radius: 3px; background: var(--blue-tint); border: 1px solid #c6dafc; box-shadow: inset 0 1px 1px rgba(15, 23, 42, .05); }

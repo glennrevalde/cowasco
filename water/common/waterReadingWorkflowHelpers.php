@@ -127,12 +127,14 @@ if (!function_exists('wr_assert_no_future_reading')) {
 if (!function_exists('wr_derive_previous_reading')) {
     function wr_derive_previous_reading(PDO $pdo, int $memberId, array $period): array
     {
+        // a water bill of the former system (billing period FORMER-<date>, the Consolidated Import) has no reading
         $stmt = $pdo->prepare("
             SELECT br.reading_id, br.period_id, br.pres_reading, bp.bp_code, bp.start_date, bp.end_date
             FROM bill_readings br
             JOIN bill_periods bp ON bp.period_id = br.period_id
             WHERE br.member_id = ?
               AND bp.start_date < ?
+              AND bp.bp_code NOT LIKE 'FORMER-%'
               AND COALESCE(br.bill_lifecycle_status, 'active') <> 'deleted'
             ORDER BY bp.start_date DESC, bp.end_date DESC, bp.period_id DESC, br.reading_id DESC
             LIMIT 1

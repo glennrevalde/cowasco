@@ -243,7 +243,9 @@ if (!function_exists('ps_fetch_receivable')) {
                 'due_date' => $row['due_date'] ?: null,
                 'disconnection_date' => $row['disconnection_date'] ?: null,
                 'disconnection_days' => (int)($row['disconnection_days'] ?? 0),
-                'description' => 'Water Bill (' . ($row['bp_code'] ?: 'Period') . ') - ' . (int)$row['consumption'] . 'm³',
+                // a water bill of the former system (the Consolidated Import, period FORMER-<date>): a balance, no reading
+                'description' => str_starts_with((string)$row['bp_code'], 'FORMER-') ? 'Water Bill of the former system (' . $row['bp_code'] . ')'
+                    : 'Water Bill (' . ($row['bp_code'] ?: 'Period') . ') - ' . (int)$row['consumption'] . 'm³',
                 'ar_account_id' => $arAccount,
                 'parent_id' => null,
                 'branch_id' => (int)($row['branch_id'] ?? 0),

@@ -134,9 +134,11 @@ $primaryAddressTypeId = 0;
 
 try {
     $primaryAddressTypeId = member_primary_address_type_id($pdo);
+    // the periods of the readings (not those holding the former system's water bills, FORMER-<date>: no reading)
     $periods = $pdo->query("
         SELECT period_id, bp_code, start_date, end_date, status
         FROM bill_periods
+        WHERE bp_code NOT LIKE 'FORMER-%'
         ORDER BY start_date DESC, period_id DESC
     ")->fetchAll(PDO::FETCH_ASSOC);
 
@@ -262,6 +264,7 @@ try {
                         ON bp_prev.period_id = br_prev.period_id
                     WHERE br_prev.member_id = m.pkey
                       AND bp_prev.start_date < :current_start_1
+                      AND bp_prev.bp_code NOT LIKE 'FORMER-%'
                     ORDER BY bp_prev.start_date DESC, br_prev.reading_id DESC
                     LIMIT 1
                 ) AS previous_reading,
@@ -272,6 +275,7 @@ try {
                         ON bp_prev.period_id = br_prev.period_id
                     WHERE br_prev.member_id = m.pkey
                       AND bp_prev.start_date < :current_start_2
+                      AND bp_prev.bp_code NOT LIKE 'FORMER-%'
                     ORDER BY bp_prev.start_date DESC, br_prev.reading_id DESC
                     LIMIT 1
                 ) AS previous_period

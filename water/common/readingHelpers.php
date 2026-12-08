@@ -131,6 +131,7 @@ function getMemberDiscounts(PDO $pdo, int $memberId): array {
 
 
 function getPreviousReading(PDO $pdo, int $memberId, int $currentPeriodId): ?float {
+    // a water bill of the former system (billing period FORMER-<date>, the Consolidated Import) has no reading
     $stmt = $pdo->prepare(
         "SELECT br.pres_reading
          FROM bill_readings br
@@ -138,6 +139,7 @@ function getPreviousReading(PDO $pdo, int $memberId, int $currentPeriodId): ?flo
          JOIN bill_periods bp_curr ON bp_curr.period_id = ?
          WHERE br.member_id = ?
            AND bp_prev.start_date < bp_curr.start_date
+           AND bp_prev.bp_code NOT LIKE 'FORMER-%'
            AND COALESCE(br.bill_lifecycle_status, 'active') <> 'deleted'
          ORDER BY bp_prev.start_date DESC, bp_prev.end_date DESC, bp_prev.period_id DESC, br.reading_id DESC
          LIMIT 1"

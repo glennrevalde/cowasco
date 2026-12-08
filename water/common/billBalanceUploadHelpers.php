@@ -36,6 +36,17 @@ const BBU_TYPES = [
     'share_capital' => ['Fixed Share Capital', 'Fixed Share Capital Billing'],
 ];
 
+/**
+ * A water bill of the former system (Members & Others > Consolidated Import only, bbu_check with 'water'): [the word
+ * of the file and the review, the page it belongs to]. Its charge category is the water bill's bill code; it is made a
+ * posted water bill (bill_readings) of a closed billing period of its own, FORMER-<yyyymmdd> (bbu_former_period),
+ * collected at Collections (Cashier) as any water bill.
+ */
+const BBU_WATER = ['Water Bill', 'Post Billing'];
+
+/** The code of the billing periods of the former system's water bills: FORMER-20261130 (one a bill date) */
+const BBU_FORMER_PREFIX = 'FORMER-';
+
 /** installment payment mode => [label, months between installments] (installment_bills.payment_mode) */
 const BBU_MODES = [
     'monthly' => ['Monthly', 1],
@@ -144,9 +155,15 @@ function bbu_ready(PDO $pdo): bool
     return $ok;
 }
 
-/** The billing type a cell names ("Recurring", "one time", "OTB", "Fixed Share Capital" ...); null when it names none */
-function bbu_type_key(string $v): ?string
+/**
+ * The billing type a cell names ("Recurring", "one time", "OTB", "Fixed Share Capital" ...); null when it names none.
+ * $water: "Water Bill" (or "Post Billing") names a water bill of the former system (the Consolidated Import).
+ */
+function bbu_type_key(string $v, bool $water = false): ?string
 {
+    if ($water && in_array(preg_replace('/[^a-z]/', '', strtolower($v)), ['water', 'waterbill', 'waterbills', 'postbilling', 'waterbillpostbilling', 'wb', 'w'], true)) {
+        return 'water';
+    }
     static $map = null;
     if ($map === null) {
         $map = [];
@@ -177,7 +194,22 @@ function bbu_mode_key(string $v): ?string
     return $k === '' ? null : ($map[$k] ?? null);
 }
 
-/** The bill codes a balance may use (every one but the water bill's), by their code name in capitals */
+/** The word of the file and the review for a billing type (the water bill's too) */
+function bbu_type_label(string $type): string
+{
+    return BBU_TYPES[$type][0] ?? ($type === 'water' ? BBU_WATER[0] : $type);
+}
+
+/**
+ * A bill code name as it is matched: in capitals, the spaces at the ends dropped and every run of spaces inside (tabs,
+ * non-breaking spaces) made one, so "Water  bill " finds WATER BILL
+ */
+function bbu_code_key(string $v): string
+{
+    return mb_strtoupper(trim((string)preg_replace('/[\s\x{00A0}\x{2000}-\x{200B}\x{202F}\x{205F}\x{3000}]+/u', ' ', $v)));
+}
+
+/** The bill codes a balance may use (every one but the water bill's), by their code name as matched (bbu_code_key) */
 function bbu_codes(PDO $pdo): array
 {
     $out = [];
@@ -185,9 +217,45 @@ function bbu_codes(PDO $pdo): array
         if (is_water_billing_reserved_bill_code($pdo, (int)$c['code_id'])) {
             continue;
         }
-        $out[strtoupper(trim((string)$c['code']))] = $c;
+        $out[bbu_code_key((string)$c['code'])] = $c;
     }
     return $out;
+}
+
+/** The water bill's bill code (Water Billing > Settings) with its accounts; null when none is set */
+function bbu_water_code(PDO $pdo): ?array
+{
+    $id = water_billing_reserved_bill_code_id($pdo);
+    if ($id <= 0) {
+        return null;
+    }
+    $st = $pdo->prepare('SELECT * FROM bill_codes WHERE code_id = ?');
+    $st->execute([$id]);
+    return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+/**
+ * The billing period that holds the former system's water bills of a bill date (FORMER-<yyyymmdd>, the bill date
+ * from 12:00 AM to 11:59 PM, closed), made the first time; its id. The new system's billing periods may cover the
+ * same date (bp_assert_no_overlap leaves these periods out) and a reading never takes such a bill as its previous
+ * reading.
+ */
+function bbu_former_period(PDO $pdo, string $billDate, int $userId): int
+{
+    $code = BBU_FORMER_PREFIX . str_replace('-', '', $billDate);
+    $st = $pdo->prepare('SELECT period_id FROM bill_periods WHERE bp_code = ? FOR UPDATE');
+    $st->execute([$code]);
+    $id = (int)($st->fetchColumn() ?: 0);
+    if ($id) {
+        return $id;
+    }
+    $pdo->prepare("INSERT INTO bill_periods (bp_code, start_date, end_date, status, opened_by, closed_by, created_at, updated_at, closed_at)
+                   VALUES (?, ?, ?, 'closed', ?, ?, NOW(), NOW(), NOW())")
+        ->execute([$code, $billDate . ' 00:00:00', $billDate . ' 23:59:00', $userId, $userId]);
+    $id = (int)$pdo->lastInsertId();
+    logAudit($pdo, $userId, 'CREATE_BILL_PERIOD', 'bill_periods', (string)$id, json_encode(['bp_code' => $code, 'start_date' => $billDate . ' 00:00:00',
+        'end_date' => $billDate . ' 23:59:00', 'status' => 'closed', 'former_system' => true], JSON_UNESCAPED_SLASHES));
+    return $id;
 }
 
 /** What is wrong with the class chosen for the journal entries (null when it can be used); nothing is remembered in the session */
@@ -291,8 +359,8 @@ function bbu_expand(array $fileRows, array $codes): array
         if (($m = bbu_mode_key($l['payment_mode'])) !== null) {
             $l['payment_mode'] = BBU_MODES[$m][0];
         }
-        if ($l['charge_code'] !== '' && isset($codes[strtoupper($l['charge_code'])])) {
-            $l['charge_code'] = (string)$codes[strtoupper($l['charge_code'])]['code'];
+        if ($l['charge_code'] !== '' && isset($codes[bbu_code_key($l['charge_code'])])) {
+            $l['charge_code'] = (string)$codes[bbu_code_key($l['charge_code'])]['code'];
         }
     }
     unset($l);
@@ -329,20 +397,65 @@ function bbu_dates_sql(PDO $pdo, array $dates): string
  *   sc_plans    account no. => the fixed share capital billing the import makes for the member (plan_id 0, account_no,
  *               status), or null when there is none (sc_missing: account no. => what to say)
  *   memo        the bill codes read once a request
+ *   water       a water bill of the former system is a billing type (Water Bill: the water bill's code, made a posted
+ *               water bill of the billing period FORMER-<bill date>)
+ *   infer       a blank billing type is worked out from the charge category: the water bill's code, Water Bill (with
+ *               water); with installments left or a payment mode, Installment; a code an active recurring plan bills,
+ *               Recurring; else One-Time (the line says so)
  */
 function bbu_check(PDO $pdo, array $rows, array $common, array $opt = []): array
 {
-    static $memoCodes = null;
-    $codes = !empty($opt['memo']) ? ($memoCodes ??= bbu_codes($pdo)) : bbu_codes($pdo);
+    static $memoCodes = null, $memoWater = false, $memoPlanCodes = null;
+    $memo = !empty($opt['memo']);
+    $codes = $memo ? ($memoCodes ??= bbu_codes($pdo)) : bbu_codes($pdo);
     $byId = [];
     foreach ($codes as $c) {
         $byId[(int)$c['code_id']] = $c;
     }
     $reserved = water_billing_reserved_bill_code($pdo);
+    $water = !empty($opt['water']);
+    $waterCode = $water ? ($memo ? ($memoWater !== false ? $memoWater : ($memoWater = bbu_water_code($pdo))) : bbu_water_code($pdo)) : null;
     $default = fn(string $k) => trim((string)($common[$k] ?? ''));
     $today = date('Y-m-d');
     $closing = [];
     $arProblem = [];
+    $rows = array_values($rows);
+
+    // ------------------------------------------------------------ a blank billing type, from the charge category
+    $inferred = [];   // index => [type, why, the code as Bill Codes spells it]
+    if (!empty($opt['infer'])) {
+        foreach ($rows as $i => $r) {
+            $codeRaw = trim((string)($r['charge_code'] ?? ''));
+            if (trim((string)($r['billing_type'] ?? '')) !== '' || $codeRaw === '') {
+                continue;
+            }
+            $key = bbu_code_key($codeRaw);
+            if ($waterCode && ($key === bbu_code_key((string)$waterCode['code']) || (ctype_digit($codeRaw) && (int)$codeRaw === (int)$waterCode['code_id']))) {
+                $inferred[$i] = ['water', 'the water bill\'s code, billed by Post Billing', (string)$waterCode['code']];
+            } elseif ($bc = $codes[$key] ?? (ctype_digit($codeRaw) ? ($byId[(int)$codeRaw] ?? null) : null)) {
+                if (trim((string)($r['installments'] ?? '')) !== '' || trim((string)($r['payment_mode'] ?? '')) !== '') {
+                    $inferred[$i] = ['installment', 'installments left or a payment mode is given', (string)$bc['code']];
+                } else {
+                    if ($memoPlanCodes === null || !$memo) {
+                        $memoPlanCodes = [];
+                        try {
+                            foreach ($pdo->query("SELECT DISTINCT bill_code_id FROM recurring_plans WHERE status = 'active'")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+                                $memoPlanCodes[(int)$id] = true;
+                            }
+                        } catch (Throwable $e) {
+                            // Recurring Billing is not installed
+                        }
+                    }
+                    $inferred[$i] = isset($memoPlanCodes[(int)$bc['code_id']])
+                        ? ['recurring', 'a recurring plan bills it', (string)$bc['code']]
+                        : ['one_time', 'no recurring plan bills it', (string)$bc['code']];
+                }
+            } else {
+                continue;
+            }
+            $rows[$i]['billing_type'] = bbu_type_label($inferred[$i][0]);
+        }
+    }
 
     // ------------------------------------------------------------ what the lines name, read once for all of them
     $nos = array_values(array_unique(array_filter(array_map(fn($r) => trim((string)($r['account_no'] ?? '')), $rows), fn($v) => $v !== '')));
@@ -368,7 +481,7 @@ function bbu_check(PDO $pdo, array $rows, array $common, array $opt = []): array
         $accounts['no:' . $vno] = $va;
     }
     $pkeys = array_map(fn($a) => (int)$a['pkey'], $accounts);
-    $types = array_map(fn($r) => bbu_type_key((string)($r['billing_type'] ?? '')), $rows);
+    $types = array_map(fn($r) => bbu_type_key((string)($r['billing_type'] ?? ''), $water), $rows);
     $dateOf = function (array $r, string $k) use ($default) {
         $v = trim((string)($r[$k] ?? '')) !== '' ? trim((string)$r[$k]) : $default($k);
         return $v === '' ? null : CsvReview::dateStrict($v);
@@ -437,22 +550,43 @@ function bbu_check(PDO $pdo, array $rows, array $common, array $opt = []): array
                                       LEFT JOIN recurring_bills rb ON l.billing_type = 'recurring' AND rb.bill_id = l.bill_id
                                       LEFT JOIN one_time_bills ob ON l.billing_type = 'one_time' AND ob.bill_id = l.bill_id
                                       LEFT JOIN installment_bills ib ON l.billing_type = 'installment' AND ib.installment_id = l.bill_id
+                                      LEFT JOIN bill_readings wb ON l.billing_type = 'water' AND wb.reading_id = l.bill_id
                                       $sc
                                      WHERE l.water_account_id IN ({ids})
                                        AND ((l.billing_type = 'recurring' AND rb.status NOT IN ('cancelled', 'deleted') AND COALESCE(rb.bill_lifecycle_status, 'active') <> 'deleted')
                                          OR (l.billing_type = 'one_time' AND ob.status NOT IN ('cancelled', 'deleted') AND COALESCE(ob.bill_lifecycle_status, 'active') <> 'deleted')
                                          OR (l.billing_type = 'installment' AND ib.status NOT IN ('cancelled', 'deleted') AND COALESCE(ib.bill_lifecycle_status, 'active') <> 'deleted')
+                                         OR (l.billing_type = 'water' AND wb.reading_id IS NOT NULL AND COALESCE(wb.bill_lifecycle_status, 'active') <> 'deleted')
                                          $scLive)
                                      ORDER BY l.line_id", $pkeys) as $u) {
             $uploaded[$u['billing_type'] . '|' . $u['water_account_id'] . '|' . (int)$u['bill_code_id'] . '|' . (int)$u['sav_account_id'] . '|' . $u['bill_date']][] = $u;
         }
     }
 
+    // water bills of the former system: those already made for the accounts (by their period, FORMER-<bill date>), and
+    // the unpaid water bills of the accounts on file
+    $formerBills = $unpaidWater = [];
+    if ($water && in_array('water', $types, true) && $pkeys) {
+        foreach (bbu_rows_in($pdo, "SELECT br.reading_id, br.member_id, br.amount_due, br.global_ref_number, br.billing_date, bp.bp_code
+                                      FROM bill_readings br JOIN bill_periods bp ON bp.period_id = br.period_id
+                                     WHERE br.member_id IN ({ids}) AND bp.bp_code LIKE '" . BBU_FORMER_PREFIX . "%'
+                                       AND COALESCE(br.bill_lifecycle_status, 'active') <> 'deleted'", $pkeys) as $w) {
+            $formerBills[(int)$w['member_id'] . '|' . $w['bp_code']] = $w;
+        }
+        foreach (bbu_rows_in($pdo, "SELECT member_id, COUNT(*) AS n, SUM(GREATEST(0, amount_due - COALESCE(amount_paid, 0))) AS amt, MAX(billing_date) AS last_date
+                                      FROM bill_readings
+                                     WHERE member_id IN ({ids}) AND is_billed = 1 AND is_paid = 0 AND COALESCE(bill_lifecycle_status, 'active') <> 'deleted'
+                                     GROUP BY member_id", $pkeys) as $w) {
+            $unpaidWater[(int)$w['member_id']] = $w;
+        }
+    }
+    $typeWords = 'Recurring, Installment, One-Time' . ($water ? ', Fixed Share Capital or Water Bill' : ' or Fixed Share Capital');
+
     // ------------------------------------------------------------ the lines
     $out = [];
     $seen = [];          // the same balance twice in the file
     $unique = [];        // a recurring subscription or a share capital billing takes one bill a date
-    foreach (array_values($rows) as $i => $r) {
+    foreach ($rows as $i => $r) {
         $line = (int)($r['_line'] ?? ($i + 1));
         $errs = [];
         $notes = [];
@@ -488,13 +622,20 @@ function bbu_check(PDO $pdo, array $rows, array $common, array $opt = []): array
         }
         $pkey = $a ? (int)$a['pkey'] : 0;
 
-        // the billing type
+        // the billing type (worked out from the charge category when blank, with infer)
         $typeRaw = trim((string)($r['billing_type'] ?? ''));
-        $type = bbu_type_key($typeRaw);
+        $type = bbu_type_key($typeRaw, $water);
         if ($typeRaw === '') {
-            $err('Choose the billing type: Recurring, Installment, One-Time or Fixed Share Capital.', ['billing_type']);
+            $codeGiven = trim((string)($r['charge_code'] ?? ''));
+            if (!empty($opt['infer']) && $codeGiven !== '') {
+                $err('No charge category ' . $codeGiven . ' in Bill Codes: the billing type cannot be worked out from it. Correct the charge category, or choose the billing type.', ['charge_code', 'billing_type']);
+            } else {
+                $err('Choose the billing type: ' . $typeWords . (!empty($opt['infer']) ? ', or give the charge category to work it out from' : '') . '.', ['billing_type']);
+            }
         } elseif ($type === null) {
-            $err('"' . $typeRaw . '" is not a billing type: Recurring, Installment, One-Time or Fixed Share Capital.', ['billing_type']);
+            $err('"' . $typeRaw . '" is not a billing type: ' . $typeWords . '.', ['billing_type']);
+        } elseif (isset($inferred[$i])) {
+            $notes[] = 'Billing type ' . bbu_type_label($type) . ', worked out from the charge category ' . $inferred[$i][2] . ' (' . $inferred[$i][1] . ').';
         }
 
         // the balance
@@ -552,10 +693,12 @@ function bbu_check(PDO $pdo, array $rows, array $common, array $opt = []): array
             if ($codeRaw === '') {
                 $err('Enter the charge category of the ' . strtolower(BBU_TYPES[$type][0]) . ' balance (the code name of a bill code), or choose one for the blank cells.', ['charge_code']);
             } else {
-                $bc = $codes[strtoupper($codeRaw)] ?? (ctype_digit($codeRaw) ? ($byId[(int)$codeRaw] ?? null) : null);
+                // the code name in any capitals and spacing ("Garbage  fee" is GARBAGE FEE)
+                $bc = $codes[bbu_code_key($codeRaw)] ?? (ctype_digit($codeRaw) ? ($byId[(int)$codeRaw] ?? null) : null);
                 if (!$bc) {
-                    $err($reserved && strcasecmp(trim((string)$reserved['code']), $codeRaw) === 0
+                    $err($reserved && bbu_code_key((string)$reserved['code']) === bbu_code_key($codeRaw)
                         ? 'The bill code ' . $codeRaw . ' is the water bill\'s: its balances are water bills (Post Billing), not ' . strtolower(BBU_TYPES[$type][0]) . ' bills.'
+                            . ($water ? ' Choose the billing type Water Bill.' : '')
                         : 'No charge category ' . $codeRaw . ' in Bill Codes.', ['charge_code']);
                 } elseif (empty($bc['ar_account']) || empty($bc['income_account'])) {
                     $err('Bill code ' . $bc['code'] . ' has no A/R or income account (Water Billing > Bill Codes).', ['charge_code']);
@@ -578,6 +721,35 @@ function bbu_check(PDO $pdo, array $rows, array $common, array $opt = []): array
                 }
                 if ($bc && trim((string)($r['charge_code'] ?? '')) === '') {
                     $notes[] = 'Charge category: ' . $bc['code'] . ' (the value for the blank cells).';
+                }
+            }
+        } elseif ($type === 'water') {
+            // a water bill of the former system: the water bill's code
+            $codeRaw = trim((string)($r['charge_code'] ?? ''));
+            if (!$waterCode) {
+                $err('No bill code is set as the water bill\'s (Water Billing > Settings): a water bill balance cannot be imported.', ['billing_type']);
+            } elseif ($codeRaw !== '' && bbu_code_key($codeRaw) !== bbu_code_key((string)$waterCode['code']) && !(ctype_digit($codeRaw) && (int)$codeRaw === (int)$waterCode['code_id'])) {
+                $err('A water bill\'s charge category is the water bill\'s code, ' . $waterCode['code'] . ', not ' . $codeRaw . '.', ['charge_code']);
+            } elseif (empty($waterCode['ar_account'])) {
+                $err('Bill code ' . $waterCode['code'] . ' (the water bill\'s) has no A/R account (Water Billing > Bill Codes).', ['charge_code']);
+            } else {
+                $id = (int)$waterCode['code_id'];
+                if (!array_key_exists($id, $arProblem)) {
+                    try {
+                        WaterPosting::arAccount((int)$waterCode['ar_account']);
+                        $arProblem[$id] = null;
+                    } catch (UserError $e) {
+                        $arProblem[$id] = $e->getMessage();
+                    }
+                }
+                if ($arProblem[$id] !== null) {
+                    $err($arProblem[$id], ['charge_code']);
+                } else {
+                    $bc = $waterCode;
+                    if ($codeRaw === '') {
+                        $r['charge_code'] = (string)$waterCode['code'];
+                        $notes[] = 'Charge category ' . $waterCode['code'] . ': the water bill\'s code.';
+                    }
                 }
             }
         } elseif ($type === 'share_capital' && trim((string)($r['charge_code'] ?? '')) !== '') {
@@ -678,6 +850,33 @@ function bbu_check(PDO $pdo, array $rows, array $common, array $opt = []): array
                 $notes[] = 'One-time bill of ' . bbu_money($amount) . ', dated ' . bbu_date($billDate) . ', due ' . bbu_date($dueDate) . '.';
             }
             $dupKey = 'one_time|' . $pkey . '|' . (int)$bc['code_id'] . '|0|' . $billDate;
+        } elseif ($type === 'water' && $bc && $a && $billDate !== null) {
+            // one water bill of the former system an account a bill date (its billing period, FORMER-<bill date>)
+            $periodCode = BBU_FORMER_PREFIX . str_replace('-', '', $billDate);
+            $accLabel = (string)($a['account_number'] ?: $a['pkey']);
+            if ($pkey && isset($formerBills[$pkey . '|' . $periodCode])) {
+                $w = $formerBills[$pkey . '|' . $periodCode];
+                $err('Account ' . $accLabel . ' already has a water bill of the former system dated ' . bbu_date($billDate) . ' (WTR-' . ((int)$w['global_ref_number'] ?: (int)$w['reading_id'])
+                    . ', ' . bbu_money($w['amount_due']) . '): one a bill date. Remove this line, or change the bill date.', ['bill_date']);
+            }
+            $uk = 'wtr|' . ($pkey ?: 'no:' . $no) . '|' . $billDate;
+            if (isset($unique[$uk])) {
+                $err('Line ' . $unique[$uk] . ' has a water bill of this account on the same date: one water bill a bill date. Add them up in one line, or change a date.', ['bill_date']);
+            } else {
+                $unique[$uk] = $line;
+            }
+            if ($pkey && isset($unpaidWater[$pkey])) {
+                $u = $unpaidWater[$pkey];
+                $notes[] = 'Account ' . $accLabel . ' has ' . (int)$u['n'] . ' unpaid water bill' . ((int)$u['n'] === 1 ? '' : 's') . ' on file (' . bbu_money($u['amt']) . ', the last dated '
+                    . bbu_date($u['last_date']) . '): make sure this balance is not one of them.';
+            }
+            if (!$errs && $base) {
+                $ok = ['period_code' => $periodCode];
+                $info .= ' <span class="imp-dim">Water Bill, ' . h($bc['code']) . '</span>';
+                $notes[] = 'Water bill of ' . bbu_money($amount) . ', dated ' . bbu_date($billDate) . ', due ' . bbu_date($dueDate) . ', in the billing period ' . $periodCode
+                    . ' (the former system\'s, closed): collected at Collections (Cashier) as any water bill.';
+            }
+            $dupKey = 'water|' . $pkey . '|' . (int)$bc['code_id'] . '|0|' . $billDate;
         } elseif ($type === 'share_capital' && $a) {
             $plan = null;
             if (array_key_exists($no, (array)($opt['sc_plans'] ?? []))) {
@@ -785,7 +984,8 @@ function bbu_check(PDO $pdo, array $rows, array $common, array $opt = []): array
         }
         $out[] = array_filter($r, fn($k) => !is_string($k) || $k === '' || $k[0] !== '_', ARRAY_FILTER_USE_KEY) + [
             '_line' => $line, '_ref' => (string)($r['_ref'] ?? ''), '_errors' => $errs, '_notes' => $notes, '_cells' => $cells, '_info' => $info,
-            '_figure' => $amount !== null ? (float)$amount : 0.0, '_group' => $type ?? '', '_off' => $type !== null ? BBU_UNUSED[$type] : [], '_ok' => $ok,
+            '_figure' => $amount !== null ? (float)$amount : 0.0, '_group' => $type ?? '',
+            '_off' => $type === 'water' ? ['installments', 'payment_mode', 'share_capital_account'] : ($type !== null ? BBU_UNUSED[$type] : []), '_ok' => $ok,
         ];
     }
     return $out;
@@ -829,8 +1029,10 @@ function bbu_global_ref(PDO $pdo): int
  * Records the lines, every one or none: the bills of each billing type with their invoices (an opening balance against
  * the clearing account), the share capital bills, and the upload with its lines. Returns
  * ['upload_id', 'upload_no', 'count', 'total', 'by_type' => [type => [count, total]]].
+ * $opt: water, infer (as bbu_check: the Consolidated Import's water bills of the former system, a billing type worked
+ * out from the charge category)
  */
-function bbu_post(PDO $pdo, array $rows, array $common, $classValue, int $userId, string $fileName): array
+function bbu_post(PDO $pdo, array $rows, array $common, $classValue, int $userId, string $fileName, array $opt = []): array
 {
     if (!bbu_ready($pdo)) {
         fail('Run the database update database/migrations/2027_04_18_bill_balance_upload.sql first.');
@@ -844,7 +1046,7 @@ function bbu_post(PDO $pdo, array $rows, array $common, $classValue, int $userId
     if ($userId <= 0) {
         fail('Your session is missing a valid operator identifier. Sign in again.');
     }
-    $checked = bbu_check($pdo, $rows, $common);
+    $checked = bbu_check($pdo, $rows, $common, array_intersect_key($opt, ['water' => 1, 'infer' => 1]));
     $bad = array_values(array_filter($checked, fn($r) => $r['_errors'] || !$r['_ok']));
     if ($bad) {
         fail(count($bad) === 1 ? 'Line ' . $bad[0]['_line'] . ': ' . ($bad[0]['_errors'][0] ?? 'it has a problem.') : count($bad) . ' lines have a problem (line ' . $bad[0]['_line'] . ': ' . ($bad[0]['_errors'][0] ?? '') . ')');
@@ -871,6 +1073,11 @@ function bbu_post(PDO $pdo, array $rows, array $common, $classValue, int $userId
          division_id, created_at, updated_at)
         VALUES (?, ?, ?, 1.00, 0.00, 0.00, ?, ?, ?, 0.00, NULL, NULL, ?, 'fixed', ?, 'active', 0, 0, 0, NOW(), NOW())");
     $insSchedule = $pdo->prepare("INSERT INTO installment_schedules (installment_id, due_date, amount, status) VALUES (?, ?, ?, 'pending')");
+    // a water bill of the former system: posted (billed), no reading (0 m3), in its billing period FORMER-<bill date>
+    $insWater = $pdo->prepare("INSERT INTO bill_readings
+        (global_ref_number, period_id, member_id, prev_reading, pres_reading, consumption, is_billed, billing_date, due_date, term_days,
+         amount_due, amount_paid, penalty_amount, snapshot_version, is_paid, bill_lifecycle_status, entry_mode, encoded_by, created_at, updated_at)
+        VALUES (?, ?, ?, 0, 0, 0, 1, ?, ?, ?, ?, 0.00, 0.00, 0, 0, 'active', 'INDIVIDUAL', ?, NOW(), NOW())");
     $insLine = $pdo->prepare("INSERT INTO water_balance_upload_lines
         (upload_id, line_no, file_row, billing_type, water_account_id, bill_code_id, sav_account_id, bill_id, amount, bill_date, due_date, installments)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
@@ -906,14 +1113,15 @@ function bbu_post(PDO $pdo, array $rows, array $common, $classValue, int $userId
         $uploadNo = 'BAL-' . str_pad((string)$uploadId, 5, '0', STR_PAD_LEFT);
         DB::update('water_balance_uploads', ['upload_no' => $uploadNo], 'upload_id = :u', ['u' => $uploadId]);
 
-        $byType = array_fill_keys(array_keys(BBU_TYPES), [0, 0.0]);
+        $byType = array_fill_keys(array_keys(BBU_TYPES), [0, 0.0]);   // (and water, when the upload has water bills)
+        $encoder = null;
         $total = 0.0;
         $endedSubs = [];     // member|plan => the ended subscription made by this upload
         $n = 0;
         foreach ($checked as $r) {
             $ok = $r['_ok'];
             $n++;
-            $label = 'Line ' . $r['_line'] . ' (' . $ok['account'] . ', ' . BBU_TYPES[$ok['type']][0] . '): ';
+            $label = 'Line ' . $r['_line'] . ' (' . $ok['account'] . ', ' . bbu_type_label($ok['type']) . '): ';
             $fileRow = preg_match('/(\d+)/', (string)($r['_ref'] ?? ''), $m) ? (int)$m[1] : null;
             $term = max(0, bbu_days($ok['bill_date'], $ok['due_date']));
             $desc = 'Balance uploaded ' . $uploadNo . ', line ' . $r['_line'];
@@ -972,6 +1180,21 @@ function bbu_post(PDO $pdo, array $rows, array $common, $classValue, int $userId
                     logAudit($pdo, $userId, 'UPLOAD_BILL_BALANCE', 'installment_bills', (string)$billId, json_encode(['upload' => $uploadNo, 'line' => $r['_line'],
                         'global_ref_number' => $ref, 'member_id' => $ok['member_id'], 'bill_code_id' => $ok['bill_code_id'], 'amount' => $ok['amount'],
                         'installments' => $ok['installments'], 'payment_mode' => $ok['mode'], 'first_due' => $ok['dates'][0], 'bill_date' => $ok['bill_date']], JSON_THROW_ON_ERROR));
+                } elseif ($ok['type'] === 'water') {
+                    $periodId = bbu_former_period($pdo, $ok['bill_date'], $userId);
+                    if ($encoder === null) {
+                        $who = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+                        $who->execute([$userId]);
+                        $encoder = mb_substr((string)($who->fetchColumn() ?: 'system'), 0, 45);
+                    }
+                    $ref = bbu_global_ref($pdo);
+                    $insWater->execute([$ref, $periodId, $ok['member_id'], $ok['bill_date'], $ok['due_date'], $term, $ok['amount'], $encoder]);
+                    $billId = (int)$pdo->lastInsertId();
+                    $posted = $post('water', $billId, (string)$ref, 'Water bill #' . $billId . ' (' . $ok['code'] . ', former system)');
+                    $pdo->prepare('UPDATE bill_readings SET billing_journal_voucher_id = ? WHERE reading_id = ?')->execute([$posted['journal_head_id'] ?? null, $billId]);
+                    logAudit($pdo, $userId, 'UPLOAD_BILL_BALANCE', 'bill_readings', (string)$billId, json_encode(['upload' => $uploadNo, 'line' => $r['_line'],
+                        'global_ref_number' => $ref, 'period' => $ok['period_code'], 'member_id' => $ok['member_id'], 'bill_code_id' => $ok['bill_code_id'], 'amount' => $ok['amount'],
+                        'bill_date' => $ok['bill_date'], 'due_date' => $ok['due_date']], JSON_THROW_ON_ERROR));
                 } else {
                     $billId = (int)DB::insert('share_capital_bills', ['plan_id' => $ok['plan_id'], 'member_id' => $ok['coop_member_id'], 'sav_account_id' => $ok['sav_account_id'],
                         'bill_date' => $ok['bill_date'], 'due_date' => $ok['due_date'], 'term_days' => $term, 'amount' => $ok['amount'], 'amount_paid' => '0.00',
@@ -991,13 +1214,14 @@ function bbu_post(PDO $pdo, array $rows, array $common, $classValue, int $userId
             } catch (Throwable $e) {
                 throw new UserError($label . $e->getMessage() . ' Nothing was uploaded.');
             }
+            $byType[$ok['type']] ??= [0, 0.0];
             $byType[$ok['type']][0]++;
             $byType[$ok['type']][1] = round($byType[$ok['type']][1] + (float)$ok['amount'], 2);
             $total = round($total + (float)$ok['amount'], 2);
         }
         DB::update('water_balance_uploads', ['line_count' => $n, 'total_amount' => number_format($total, 2, '.', '')], 'upload_id = :u', ['u' => $uploadId]);
         Audit::log('create', 'water', 'bill_balance_upload', $uploadId, $uploadNo . ($fileName !== '' ? ' ' . $fileName : '') . ': ' . $n . ' balance(s), ' . bbu_money($total)
-            . ' (' . implode(', ', array_map(fn($t) => BBU_TYPES[$t][0] . ' ' . $byType[$t][0], array_keys(array_filter($byType, fn($v) => $v[0] > 0)))) . ')',
+            . ' (' . implode(', ', array_map(fn($t) => bbu_type_label($t) . ' ' . $byType[$t][0], array_keys(array_filter($byType, fn($v) => $v[0] > 0)))) . ')',
             ['page_key' => 'water.bill_balance_upload', 'amount' => $total]);
         if ($own) {
             $pdo->commit();
@@ -1052,6 +1276,7 @@ function bbu_upload(PDO $pdo, int $uploadId): ?array
                                   WHEN 'recurring' THEN (SELECT CONCAT(rb.status, '|', GREATEST(0, rb.total_amount - COALESCE(rb.amount_paid, 0)), '|', COALESCE(rb.global_ref_number, '')) FROM recurring_bills rb WHERE rb.bill_id = l.bill_id)
                                   WHEN 'one_time' THEN (SELECT CONCAT(ob.status, '|', GREATEST(0, ob.total_amount - COALESCE(ob.amount_paid, 0)), '|', COALESCE(ob.global_ref_number, '')) FROM one_time_bills ob WHERE ob.bill_id = l.bill_id)
                                   WHEN 'installment' THEN (SELECT CONCAT(ib.status, '|', (SELECT COALESCE(SUM(GREATEST(0, s.amount - COALESCE(s.amount_paid, 0))), 0) FROM installment_schedules s WHERE s.installment_id = ib.installment_id), '|', COALESCE(ib.global_ref_number, '')) FROM installment_bills ib WHERE ib.installment_id = l.bill_id)
+                                  WHEN 'water' THEN (SELECT CONCAT(CASE WHEN COALESCE(wb.bill_lifecycle_status, 'active') = 'deleted' THEN 'deleted' ELSE 'unpaid' END, '|', GREATEST(0, wb.amount_due - COALESCE(wb.amount_paid, 0)), '|', COALESCE(wb.global_ref_number, '')) FROM bill_readings wb WHERE wb.reading_id = l.bill_id)
                                   " . ($sc ? "WHEN 'share_capital' THEN (SELECT CONCAT(sb.status, '|', GREATEST(0, sb.amount - sb.amount_paid), '|', a.account_no) FROM share_capital_bills sb JOIN sav_accounts a ON a.id = sb.sav_account_id WHERE sb.bill_id = l.bill_id)" : '') . "
                                 END AS bill_state
                            FROM water_balance_upload_lines l

@@ -1,0 +1,103 @@
+G-SMaRT Integrated Cooperative System - version 72 (2026-12-08)
+=================================================================
+
+Changes to Members & Others > Consolidated Import (the importation file of the transition from the former system):
+  - skip bill cells that are blank or zero;
+  - work out the billing type from the bill code when the file doesn't give one (the water bill's code means Post
+    Billing): such a balance is imported as an unpaid water bill of the former system;
+  - match bill code names without regard to capital letters or extra spaces;
+  - add the deposit date to the time deposit "no interest rate" message, so the cause is obvious;
+  - when the time deposit term is blank, use the product's term instead of counting the days between the dates;
+  - reject lines dated after the cut-off.
+
+This package holds only the files changed or added since version 71. Copy the folder over your
+installation, keeping the folder structure. config/config.php is not included and is never
+changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 71 must be in place first (it is the version that accepts the overpayment of interest and penalties of the
+loans: "The interest paid (...) is more than the scheduled interest (...) and the past due interest (...)" no longer
+appears with it).
+
+What to run on the database
+---------------------------
+Nothing. Version 72 has no database update: the tables are as in version 71. Press Ctrl+F5 once in the
+browser.
+
+What changed
+------------
+Bill balances that are blank or zero
+- A bill balance cell that is blank, 0, 0.00, P 0.00 or a dash makes no line, in either layout of the file (a balance
+  column for each billing type, or a bill code and balance on the rows under the member). A negative balance is still
+  a line, in red.
+- The review says how many were left out, under the message above Save: "3 bill balances were blank or zero in the
+  file: no line was made for them."
+
+The billing type from the bill code; water bills of the former system
+- A bill line with no billing type takes it from its charge category (bill code), shown in a blue cell with a note:
+  the water bill's code (Water Billing > Settings, WATER BILL) is a Water Bill (Post Billing); with installments left
+  or a payment mode, Installment; a code an active recurring plan bills, Recurring; any other code, One-Time.
+  "Billing type Water Bill, worked out from the charge category WATER BILL (the water bill's code, billed by Post
+  Billing)." Choose another billing type in the cell to use it; choose the blank one to go back.
+- A charge category that is not a bill code is in red ("No charge category ... in Bill Codes: the billing type cannot
+  be worked out from it."), and so is a line with neither a billing type nor a charge category.
+- A Water Bill is an unpaid water bill of the former system. Saved, it is a posted water bill of the member's
+  water-service account (no reading, 0 m3) in a closed billing period of its own, FORMER-20261130 (its bill date),
+  with its invoice: the A/R of the water bill's code debited, 39999 Legacy Water Balances Clearing credited (an
+  opening balance: no income again).
+  - It is collected at Collections (Cashier) as any water bill ("Water Bill of the former system (FORMER-...)"),
+    listed on the Bill Accounts Center and the Statement of Account as "Water bill of the former system", on the
+    uploads of Upload Bill Balances (a Water Bill column) and on Imported Records (a Water bill, corrected or deleted
+    there as the other bill balances).
+  - One water bill of the former system an account a bill date: two on one date are in red ("add them up in one
+    line"). The same bill brought again is in red. When the account already has unpaid water bills on file, the line
+    says so.
+  - A FORMER period is never taken as the previous reading (Reading Entry, batch reading entry, the Meter Reading List,
+    the receipt): the first reading of the new system takes its previous reading as before. A billing period of this
+    program may cover its date (Bill Period Management does not count it as an overlap), and the Meter Reading List
+    leaves it out.
+- Upload Bill Balances itself is as before (a billing type is needed; the water bill's code is still refused there).
+
+Bill codes in any capitals and spacing
+- The charge category is matched to Bill Codes in capitals, with the spaces at the ends dropped and the spaces inside
+  made one: "water  bill", "Water Bill" and "WATER BILL" are the same code; "Connection  Fee" is CONNECTION FEE. The
+  same in Upload Bill Balances and in the lists of the review.
+
+Time deposits: the date deposited in the "no interest rate" message; the product's term
+- The message names the date deposited and the date each rate of the product takes effect: "No interest rate of Time
+  Deposit 365 Days is set up for 100,000.00 for 365 days, deposited on 06/01/2023 (its rates: 3 % for 0.00 and over, 30
+  to 89 days, from 01/01/2020; ...): add the rate on Savings & Deposit Products, or enter the rate." Also on Import
+  Time Deposit and Imported Records.
+- A blank term is the product's term on Savings & Deposit Products (Time Deposit 365 Days: 365 days), shown in a blue
+  cell with a note, not the days between the date deposited and the maturity date; the rate is looked up for that
+  term. A time deposit of 06/01/2023 maturing 06/01/2024 (366 days, with February 29) takes the rate for 365 days; the
+  maturity date given is kept, with a note, and its 366 days of interest. A blank maturity date is the date deposited
+  plus the term. A product with no term set: the days between the dates, as before. The same on Import Time Deposit.
+- The review always shows a time deposit's term, maturity date and rate.
+
+Lines dated after the cut-off
+- The Cut-off date of the page is the cut-off of the file: a member's cut-off date, a savings balance's, a loan's
+  totals paid, a time deposit's own cut-off date and a bill date after it are in red, their cell marked ("The bill date
+  12/07/2026 is after the cut-off date of the page (12/03/2026): a balance of the former system is of a bill made by
+  then."). Correct the date, or move the cut-off date of the page.
+- As before, a savings account opened, a time deposit deposited or a loan released after its own cut-off date is in
+  red too.
+
+The pages
+- The format card of the Consolidated Import (bill balances, time deposits, the cut-off date), the legend of the blue
+  cells, the hints of the columns (the Excel template's Columns sheet) and the help of Import Time Deposit.
+
+Help
+- The User's Manual, chapter 13: Consolidated Import (a new section "Water bills, billing types and blank balances"
+  with a picture; the format, the cut-off date, what is checked), Import Time Deposit and Imported Records.
+
+Files of this package
+---------------------
+app/BillAccounts.php, app/ConsolidatedImport.php, app/CsvImports.php, app/ImportedRecords.php, app/Savings.php,
+assets/css/app.css, assets/js/consolidated_import.js, assets/manual/img/coop_consolidated_import__bills.jpg,
+modules/coop/consolidated_import.php, modules/coop/sav_td.php, views/manual/chapters/13-cooperative.html,
+views/manual/search.json, water/common/billBalanceUploadHelpers.php, water/common/billingPeriodHelpers.php,
+water/common/collectionReceiptHelpers.php, water/common/individualSoaHelpers.php, water/common/paymentService.php,
+water/common/readingHelpers.php, water/common/waterReadingWorkflowHelpers.php, water/process/getAllReceivables.php,
+water/process/getBatchMembers.php, water/process/getMemberReadingData.php, water/views/bill_balance_upload.php,
+water/views/meter_reading_list_print.php, the tests (tests/coop/cases_v72.php and the others changed) and the documents
+(this file, docs/CONSOLIDATED_IMPORT_V72_CHECKLIST.md and the others changed).

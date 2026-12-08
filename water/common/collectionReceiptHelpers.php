@@ -323,6 +323,7 @@ if (!function_exists('cr_fetch_water_receipt_context')) {
                         JOIN bill_periods bp2 ON bp2.period_id = previous_br.period_id
                         WHERE previous_br.member_id = br.member_id
                           AND bp2.end_date < bp.end_date
+                          AND bp2.bp_code NOT LIKE 'FORMER-%'
                           AND (previous_br.deleted_at IS NULL)
                         ORDER BY bp2.end_date DESC, previous_br.reading_id DESC
                         LIMIT 1

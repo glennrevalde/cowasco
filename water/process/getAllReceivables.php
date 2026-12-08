@@ -20,7 +20,8 @@ try {
         $stmt=$pdo->prepare($sql); $stmt->execute([$memberId]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $label = (string)$row['description'];
-            if ($type==='water') $label='Water Bill ('.$label.') - '.number_format((int)$row['consumption']).'m³';
+            // a water bill of the former system (the Consolidated Import, period FORMER-<date>): a balance, no reading
+            if ($type==='water') $label = str_starts_with($label, 'FORMER-') ? 'Water Bill of the former system ('.$label.')' : 'Water Bill ('.$label.') - '.number_format((int)$row['consumption']).'m³';
             else $label .= ' (' . ucfirst($type==='onetime'?'One-Time':$type) . ')';
             $results[]=[
                 // group_id (version 66): the contract of an installment, so a new contract's schedules are found

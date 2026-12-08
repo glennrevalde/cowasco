@@ -80,6 +80,7 @@ try {
                 JOIN   bill_periods  bp_prev ON br_prev.period_id = bp_prev.period_id
                 WHERE  br_prev.member_id = m.pkey
                   AND  bp_prev.start_date < ?
+                  AND  bp_prev.bp_code NOT LIKE 'FORMER-%'
                   AND  COALESCE(br_prev.bill_lifecycle_status, 'active') <> 'deleted'
                 ORDER  BY bp_prev.start_date DESC, bp_prev.end_date DESC, bp_prev.period_id DESC, br_prev.reading_id DESC
                 LIMIT  1

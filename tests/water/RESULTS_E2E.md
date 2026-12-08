@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-08 14:40:39 (13.7 s)
+- **Run:** 2026-12-08 17:05:33 (14.9 s)
 - **Server:** http://127.0.0.1:8097
-- **Database:** coop_e2e71 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e72 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 10.11.14-MariaDB-0ubuntu0.24.04.1
-- **Result:** 783 passed, 0 failed, 783 checks
+- **Result:** 800 passed, 0 failed, 800 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261208-144026-4B24 | COL-20261208-144026-4B24 | PASS |
+| payment number = official receipt number | COL-20261208-170519-F94F | COL-20261208-170519-F94F | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261208-144026-4B24 | COL-20261208-144026-4B24 | PASS |
+| retry of the same request returns the same receipt | COL-20261208-170519-F94F | COL-20261208-170519-F94F | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok bb3b0 B | E2E Purok bb3b0 B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok ceb47 B | E2E Purok ceb47 B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -947,7 +947,7 @@
 | Bill balances: the two balances of the accounts to record good | yes | yes | PASS |
 | ...the date of birth entered in the review: no line in red | 0 | 0 | PASS |
 | Save: the three members saved | yes | yes | PASS |
-| ...water accounts E70-12038A and E70-12038B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
+| ...water accounts E70-20732A and E70-20732B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
 | ...their bill balances posted to them | [640,180] | [640,180] | PASS |
 | ...no date of birth for the joint and institutional members, the regular member's as entered | [null,null,"1990-02-14"] | [null,null,"1990-02-14"] | PASS |
 | ...the savings account, time deposit and loan made with the numbers of the file | [1,1,1] | [1,1,1] | PASS |
@@ -975,6 +975,28 @@
 | Import Loans: an overpayment of interest or penalties accepted, of the principal not | yes | yes | PASS |
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
 
+## v72 Consolidated Import: blank or zero bill balances left out; the billing type from the bill code (the water bill's code a water bill of Post Billing, saved and collectible); codes in any capitals and spacing; a blank time deposit term the product's; a line dated after the cut-off refused
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| the format: blank or zero bill balances make no line, the billing type from the charge category, the product's term | yes | yes | PASS |
+| a line for each bill balance that is not blank or zero (the one-time balance of 0 and the 0.00 left out) | 3 | 3 | PASS |
+| ...the review counts the 2 left out | 2 | 2 | PASS |
+| the water bill's code (in other capitals and spacing): good, its billing type Water Bill filled in, in the billing period of the former system | yes | yes | PASS |
+| a code no recurring plan bills, in small letters: One-Time, filled in | yes | yes | PASS |
+| a bill dated after the cut-off date of the page: in red | ["The bill date 12/07/2026 is after the cut-off date of the page (12/05/2026): a balance of the former system is of a bi | ["The bill date 12/07/2026 is after the cut-off date of the page (12/05/2026): a balance of the former system is of a bill made by then."] | PASS |
+| the time deposit with no term: the product's term (365 days, not the 366 days between the dates) and its rate, filled in | yes | yes | PASS |
+| the review: the legend names the billing type worked out | yes | yes | PASS |
+| the late bill removed: no line in red | 0 | 0 | PASS |
+| Save: the member saved | yes | yes | PASS |
+| ...the water bill of the former system: posted, unpaid, 512.40, in the closed period FORMER-20261205 | [1,0,512.4,"FORMER-20261205","closed"] | [1,0,512.4,"FORMER-20261205","closed"] | PASS |
+| ...its invoice posted (collectible at the cashier) | yes | yes | PASS |
+| Collections (Cashier): the account's receivables list it as a water bill of the former system | ["Water Bill of the former system (FORMER-20261205)",512.4] | ["Water Bill of the former system (FORMER-20261205)",512.4] | PASS |
+| the Bill Accounts Center: "Water bill of the former system", its period | yes | yes | PASS |
+| Import Time Deposit: a blank term is the product's term | yes | yes | PASS |
+| Upload Bill Balances: its uploads show the water bills (a Water Bill column) | yes | yes | PASS |
+| trial balance: debits = credits | 0.00 | 0.00 | PASS |
+
 ## Ledger integrity at the end
 
 | Check | Expected | Actual | Result |
@@ -982,5 +1004,5 @@
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
 | every document balances | 0 | 0 | PASS |
 | no ledger document belongs to two water events | 0 | 0 | PASS |
-| A/R control account = open water invoices (subledger) | 12,908.45 | 12,908.45 | PASS |
-| water records open balance = A/R subledger for the accounts used | 12,908.45 | 12,908.45 | PASS |
+| A/R control account = open water invoices (subledger) | 13,670.85 | 13,670.85 | PASS |
+| water records open balance = A/R subledger for the accounts used | 13,670.85 | 13,670.85 | PASS |

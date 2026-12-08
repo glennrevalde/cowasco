@@ -797,3 +797,27 @@ to take effect later, else the product's one rate; the Consolidated Import shows
 the term worked out from the maturity date and a loan's rate from its product), Import Time Deposit fills the cell, and
 Imported Records uses the same rate. No migration. The User's Manual (chapter 13) has a new section on the rates filled
 in, the overpayments and the member types, with a picture. See `UPGRADE_v71.txt`.
+
+## 48. Version 72: the Consolidated Import leaves out blank or zero bill balances, works out the billing type from the bill code (a water bill of the former system imported as an unpaid water bill), matches bill codes in any capitals and spacing, takes a blank time deposit term from the product, names the date deposited when there is no rate, and refuses lines dated after the cut-off
+
+Asked (in the conversation of 8 December 2026; mapped in `docs/CONSOLIDATED_IMPORT_V72_CHECKLIST.md`): skip bill cells
+that are blank or zero; work out the billing type from the bill code when the file doesn't give one (the water bill's
+code means Post Billing); match bill code names without regard to capital letters or extra spaces; add the deposit date
+to the time deposit "no interest rate" message; when the term is blank, use the product's term instead of counting the
+days between the dates; reject lines dated after the cut-off. Asked of the user: what to do with a balance of the water
+bill's code, which no import could make before; answered "Import as unpaid water bill". Asked in the conversation too:
+allow interest paid above the computed and past due interest on the Consolidated Import; that is version 71, which the
+server of the screenshot did not have yet.
+
+Built: the bill balances of a row that are blank or zero make no line, counted on the review. A blank billing type is
+worked out from the charge category (the water bill's code a Water Bill; with installments, Installment; a code an
+active recurring plan bills, Recurring; else One-Time) and shown in a blue list cell with a note; the codes are matched
+in any capitals and spacing (also in Upload Bill Balances). A Water Bill is saved as a posted water bill of the member's
+water-service account, no reading, in a closed billing period of its own (FORMER-<bill date>), with its invoice against
+the Legacy Water Balances Clearing account: collected at the cashier, listed on the Bill Accounts Center, the Statement
+of Account, Upload Bill Balances' uploads and Imported Records (corrected, deleted); a FORMER period is never a previous
+reading and never an overlap of a billing period. A blank time deposit term is the product's term, the rate looked up
+for it, the maturity date given kept (a blank one from the term), in the Consolidated Import and Import Time Deposit;
+the "no interest rate" message names the date deposited and the dates the rates take effect. A member's or a line's
+cut-off date, or a bill date, after the cut-off date of the page is in red. No migration. The User's Manual (chapter 13)
+has a new section on water bills, billing types and blank balances, with a picture. See `UPGRADE_v72.txt`.

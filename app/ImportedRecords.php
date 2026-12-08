@@ -584,6 +584,7 @@ final class ImportedRecords
                 }
                 $sc = self::scReady();
                 $state = "CASE l.billing_type
+                            WHEN 'water' THEN (CASE WHEN wb.reading_id IS NULL OR COALESCE(wb.bill_lifecycle_status, 'active') = 'deleted' THEN 'deleted' ELSE 'open' END)
                             WHEN 'one_time' THEN (CASE WHEN ob.status IN ('cancelled','deleted') OR COALESCE(ob.bill_lifecycle_status, 'active') = 'deleted' THEN 'deleted' ELSE 'open' END)
                             WHEN 'recurring' THEN (CASE WHEN rb.status IN ('cancelled','deleted') OR COALESCE(rb.bill_lifecycle_status, 'active') = 'deleted' THEN 'deleted' ELSE 'open' END)
                             WHEN 'installment' THEN (CASE WHEN ib.status IN ('cancelled','deleted') OR COALESCE(ib.bill_lifecycle_status, 'active') = 'deleted' THEN 'deleted' ELSE 'open' END)
@@ -596,6 +597,7 @@ final class ImportedRecords
                           LEFT JOIN one_time_bills ob ON l.billing_type = 'one_time' AND ob.bill_id = l.bill_id
                           LEFT JOIN recurring_bills rb ON l.billing_type = 'recurring' AND rb.bill_id = l.bill_id
                           LEFT JOIN installment_bills ib ON l.billing_type = 'installment' AND ib.installment_id = l.bill_id
+                          LEFT JOIN bill_readings wb ON l.billing_type = 'water' AND wb.reading_id = l.bill_id
                           " . ($sc ? "LEFT JOIN share_capital_bills sb ON l.billing_type = 'share_capital' AND sb.bill_id = l.bill_id" : '') . "
                          WHERE ($state) = " . ($deleted ? "'deleted'" : "'open'");
                 // an upload of the Consolidated Import carries its batch no. before the file's name (CI-00001 ...)
@@ -882,7 +884,7 @@ final class ImportedRecords
             // the interest rate set up on the product, as the import fills it in
             $got = Savings::importRate($p, $principal, $opened, $days);
             if (!$got) {
-                fail(Savings::importRateMissing($p, $principal, $days));
+                fail(Savings::importRateMissing($p, $principal, $days, $opened));
             }
             $rate = $got['rate'];
             $rateNote = 'the product\'s rate' . ($got['how'] !== '' ? ', ' . $got['how'] : '');
@@ -1599,9 +1601,11 @@ final class ImportedRecords
     /** The source of a bill type in WaterPosting, the table and its key */
     private const BILL_TABLES = [
         'one_time' => ['one_time_bills', 'bill_id'], 'recurring' => ['recurring_bills', 'bill_id'], 'installment' => ['installment_bills', 'installment_id'], 'share_capital' => ['share_capital_bills', 'bill_id'],
+        // a water bill of the former system (the Consolidated Import): a posted water bill of the period FORMER-<date>
+        'water' => ['bill_readings', 'reading_id'],
     ];
 
-    public const BILL_TYPES = ['recurring' => 'Recurring', 'installment' => 'Installment', 'one_time' => 'One-Time', 'share_capital' => 'Fixed Share Capital'];
+    public const BILL_TYPES = ['recurring' => 'Recurring', 'installment' => 'Installment', 'one_time' => 'One-Time', 'share_capital' => 'Fixed Share Capital', 'water' => 'Water'];
 
     /** An uploaded bill balance: the line of the upload, the bill it made as it is now, its account */
     public static function bill(int $lineId, bool $lock = false): ?array
@@ -1637,6 +1641,10 @@ final class ImportedRecords
                 $amount = Dec::fix($b['amount']);
                 $paid = Dec::fix($b['amount_paid']);
                 $deleted = $b['status'] === 'cancelled';
+            } elseif ($type === 'water') {
+                $amount = Dec::fix($b['amount_due']);
+                $paid = Dec::fix($b['amount_paid'] ?? '0');
+                $deleted = ($b['bill_lifecycle_status'] ?? 'active') === 'deleted';
             } elseif ($type === 'installment') {
                 $amount = Dec::fix($b['total_amount']);
                 $paid = Dec::fix(DB::value('SELECT COALESCE(SUM(amount_paid),0) FROM installment_schedules WHERE installment_id = :i', ['i' => $b['installment_id']]));
@@ -1671,7 +1679,7 @@ final class ImportedRecords
             return 'Collected: ' . Dec::money($l['paid']) . ' is paid on it.';
         }
         $type = (string)$l['billing_type'];
-        if ($type === 'recurring' && $l['bill']['status'] === 'paid') {
+        if (($type === 'recurring' && $l['bill']['status'] === 'paid') || ($type === 'water' && (int)$l['bill']['is_paid'] === 1)) {
             return 'It is paid.';
         }
         if ($type !== 'share_capital') {
@@ -1689,7 +1697,7 @@ final class ImportedRecords
     private static function billDate(array $l): string
     {
         $b = $l['bill'] ?? [];
-        return (string)(($l['billing_type'] === 'installment' ? ($b['start_date'] ?? '') : ($b['bill_date'] ?? '')) ?: $l['bill_date']);
+        return (string)(($l['billing_type'] === 'installment' ? ($b['start_date'] ?? '') : ($l['billing_type'] === 'water' ? ($b['billing_date'] ?? '') : ($b['bill_date'] ?? ''))) ?: $l['bill_date']);
     }
 
     /** The water-service accounts that match a search (the account to move a bill to) */
@@ -1739,11 +1747,12 @@ final class ImportedRecords
             $ok = null;
             if ($moving) {
                 // the new account checked as Upload Bill Balances checks a line (active, its subscription or fixed billing ...)
-                $due = $type === 'installment' ? (string)($l['schedule'][0]['due_date'] ?? $b['start_date']) : (string)($b['due_date'] ?? $l['due_date'] ?? $b['bill_date']);
+                $due = $type === 'installment' ? (string)($l['schedule'][0]['due_date'] ?? $b['start_date']) : (string)($b['due_date'] ?? $l['due_date'] ?? self::billDate($l));
                 $row = ['_line' => 1, '_ref' => '', 'account_no' => $accountNo, 'member_name' => '', 'billing_type' => self::BILL_TYPES[$type], 'charge_code' => (string)($l['bill_code_id'] ?? ''),
                     'balance' => $new, 'bill_date' => self::billDate($l), 'due_date' => $due, 'installments' => $type === 'installment' ? (string)count($l['schedule'] ?? []) : '',
                     'payment_mode' => $type === 'installment' ? (BBU_MODES[(string)$b['payment_mode']][0] ?? 'Monthly') : '', 'share_capital_account' => trim($scAccount)];
-                $checked = bbu_check($pdo, [$row], []);
+                // (a water bill of the former system: to the account's billing period of the former system, one a date)
+                $checked = bbu_check($pdo, [$row], [], ['water' => $type === 'water']);
                 $c = $checked[0];
                 if ($c['_errors'] || !$c['_ok']) {
                     fail('Account ' . $accountNo . ': ' . ($c['_errors'][0] ?? 'it cannot take this bill.'));
@@ -1777,6 +1786,9 @@ final class ImportedRecords
                 if ($type === 'one_time') {
                     DB::update('one_time_bills', ['total_amount' => $new, 'gross_amount' => $new, 'member_id' => $toAccount, 'bill_edit_count' => (int)($b['bill_edit_count'] ?? 0) + 1,
                         'last_bill_edited_at' => $now, 'last_bill_edited_by' => $userId, 'updated_at' => $now], 'bill_id = :b', ['b' => $l['bill_id']]);
+                } elseif ($type === 'water') {
+                    DB::update('bill_readings', ['amount_due' => $new, 'member_id' => $toAccount, 'bill_edit_count' => (int)($b['bill_edit_count'] ?? 0) + 1,
+                        'last_bill_edited_at' => $now, 'last_bill_edited_by' => $userId, 'updated_at' => $now], 'reading_id = :b', ['b' => $l['bill_id']]);
                 } elseif ($type === 'installment') {
                     DB::update('installment_bills', ['total_amount' => $new, 'gross_amount' => $new, 'member_id' => $toAccount, 'bill_edit_count' => (int)($b['bill_edit_count'] ?? 0) + 1,
                         'last_bill_edited_at' => $now, 'last_bill_edited_by' => $userId, 'updated_at' => $now], 'installment_id = :b', ['b' => $l['bill_id']]);
@@ -1800,9 +1812,15 @@ final class ImportedRecords
                     DB::update('recurring_bills', $upd, 'bill_id = :b', ['b' => $l['bill_id']]);
                 }
                 $fresh = DB::row('SELECT * FROM `' . self::BILL_TABLES[$type][0] . '` WHERE `' . self::BILL_TABLES[$type][1] . '` = :id', ['id' => $l['bill_id']]);
+                if ($type === 'water') {
+                    // a water bill carries no bill code or bill date of its own: those of its line, its billing date
+                    $fresh += ['bill_code_id' => $l['bill_code_id'], 'bill_date' => $fresh['billing_date']];
+                }
                 $posted = self::postBillAgain($type, (int)$l['bill_id'], $fresh, $new, $l, $why . ' - ' . $reason);
                 if ($type === 'recurring') {
                     DB::update('recurring_bills', ['journal_voucher_id' => $posted['journal_head_id'] ?? null], 'bill_id = :b', ['b' => $l['bill_id']]);
+                } elseif ($type === 'water') {
+                    DB::update('bill_readings', ['billing_journal_voucher_id' => $posted['journal_head_id'] ?? null], 'reading_id = :b', ['b' => $l['bill_id']]);
                 }
                 $docs = implode(', ', array_map(fn($v) => (string)$v['jv_entry_id'], array_slice($voided, 0, 1))) . ' voided, ' . ($posted['txn_no'] ?? '') . ' posted';
             }
@@ -1863,7 +1881,8 @@ final class ImportedRecords
                 $why = 'Uploaded bill balance deleted (' . $l['upload_no'] . ', line ' . $l['line_no'] . ') - ' . $reason;
                 $voided = WaterPosting::voidBill($type, (int)$l['bill_id'], mb_substr($why, 0, 255), 'voided');
                 [$table, $key] = self::BILL_TABLES[$type];
-                DB::update($table, ['status' => 'deleted', 'bill_lifecycle_status' => 'deleted', 'deleted_at' => $now, 'deleted_by' => $userId, 'delete_reason' => $why,
+                // (a water bill has no status of its own: its lifecycle says it is deleted)
+                DB::update($table, ($type === 'water' ? [] : ['status' => 'deleted']) + ['bill_lifecycle_status' => 'deleted', 'deleted_at' => $now, 'deleted_by' => $userId, 'delete_reason' => $why,
                     'bill_edit_count' => (int)($l['bill']['bill_edit_count'] ?? 0) + 1, 'last_bill_edited_at' => $now, 'last_bill_edited_by' => $userId, 'updated_at' => $now], "`$key` = :b", ['b' => $l['bill_id']]);
                 $docs = implode(', ', array_map(fn($v) => (string)$v['jv_entry_id'], $voided)) . ' voided';
             }
