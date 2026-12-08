@@ -821,3 +821,29 @@ for it, the maturity date given kept (a blank one from the term), in the Consoli
 the "no interest rate" message names the date deposited and the dates the rates take effect. A member's or a line's
 cut-off date, or a bill date, after the cut-off date of the page is in red. No migration. The User's Manual (chapter 13)
 has a new section on water bills, billing types and blank balances, with a picture. See `UPGRADE_v72.txt`.
+
+## 49. Version 73: the Consolidated Import takes the former system's file as it is (file 10); Platform > Company copies the products and classes of another company
+
+Asked (in the conversation of 8 December 2026, with `consolidated_import_rows_under_the_member_10.xlsx` and a screenshot
+of the review on the company ByteMe, 12,820 lines in red; mapped in `docs/CONSOLIDATED_IMPORT_V73_CHECKLIST.md`): "What is
+wrong with this?? Never ever change the excel, if u have something to change, its in the system to successfully import
+this consolidated import rows". Asked of the user: where ByteMe's products come from, since a company the platform sets
+up has none; answered "Copy from TEST 2".
+
+Found: the file checked on a new company made as ByteMe is gives the same 12,820 lines in red: 8,417 for the products
+ByteMe lacks, 3,752 for the member type "Associate", 568 for the bills of the second to fourteenth water accounts of 351
+members (only the first account was read), 83 institutions with no first name, 8 lines dated after the page's cut-off,
+8 second lines of one savings product, 1 member under two numbers; above the lines, no class (the file's Class column
+was not read); and at saving, a member with no number could take the number of a member saved later.
+
+Built: Platform > Company > Products and classes copies the classes, savings, share capital and time deposit products
+(with their rates), loan charges and loan products (with their rates and charges) a company lacks from another company,
+matching GL accounts and member types by code. The Consolidated Import says the products not set up once above the lines;
+takes "Associate" as the individual type for a person and the institutional one for an institution; takes an institution
+with no first name; imports two members of one name with two member nos. (a note); draws a member no. the file does not
+use; reads the Class column (each line's journal entry under its row's class; a class not on Class List added on saving);
+records each water account of a member and posts each bill to its own; makes a second water bill of an account on one
+date another bill (FORMER-<date>-2); takes a line's own later cut-off date with a note; makes a second line of one savings
+product a second account. With the products copied from a model of TEST 2, the whole file checks good and saves: 5,752
+members, 7,752 savings accounts, 33 time deposits, 632 loans, 8,118 water bills on 3,535 water accounts, the trial
+balance even. No migration. See `UPGRADE_v73.txt`.

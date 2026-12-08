@@ -10,7 +10,8 @@ declare(strict_types=1);
  *  - the bill code names are matched in any capitals and spacing;
  *  - the "no interest rate" message of a time deposit names the date deposited (and the dates the rates take effect);
  *  - a blank time deposit term is the product's term, not the days between the dates;
- *  - a line dated after the cut-off date of the page is refused.
+ *  - a line dated after the cut-off date of the page is refused (version 73: a line's own later cut-off date is
+ *    taken with a note; a bill dated after the cut-off is refused).
  * The page is checked over HTTP (tests/water/e2e_http.php, section v72).
  */
 require_once APP_ROOT . '/water/common/importReviewHelpers.php';
@@ -120,13 +121,17 @@ test('Version 72: a blank billing type is worked out from the bill code (the wat
     eq($errs[5], ['Choose the billing type: Recurring, Installment, One-Time, Fixed Share Capital or Water Bill, or give the charge category to work it out from.'], 'no type and no code: in red');
     eq($errs[6], ['A water bill\'s charge category is the water bill\'s code, ' . $f['water_code'] . ', not V55 NO PLAN.'], 'a water bill of another code: in red');
     eq($errs[7], ['The bill code Water Bill is the water bill\'s: its balances are water bills (Post Billing), not one-time bills. Choose the billing type Water Bill.'], 'the water bill\'s code as a one-time bill: in red, the way said');
-    eq($errs[9], ['Line ' . $l[0]['line'] . ' has a water bill of this account on the same date: one water bill a bill date. Add them up in one line, or change a date.'], 'two water bills of one account on one date: in red');
+    // version 73: a second water bill of the account on one date is another bill of that day (the file as it is)
+    $cut8 = str_replace('-', '', $f['cut']);
+    eq($errs[9], [], 'two water bills of one account on one date: good (version 73)');
+    check(in_array('Line ' . $l[0]['line'] . ' has a water bill of this account dated ' . bbu_date($f['cut']) . ' too: this one is another bill of that day, in the billing period FORMER-' . $cut8 . '-2.', $l[9]['notes'], true),
+        '...another bill of that day, in its own billing period FORMER-<date>-2: ' . implode(' | ', $l[9]['notes']));
     $cols = array_column(ConsolidatedImport::columns(ConsolidatedImport::batch($id), 'bill'), 'options', 'key');
     check(in_array(['Water Bill', 'Water Bill (Post Billing)'], $cols['bill_type'], true), 'the billing types of the review: Water Bill (Post Billing) among them');
     eq(ConsolidatedImport::fields()['bill_type']['req'], false, 'the billing type is no longer needed (worked out from the charge category)');
 
     // the lines in red removed: saved
-    foreach ([4, 5, 6, 7, 9] as $i) {
+    foreach ([4, 5, 6, 7] as $i) {
         ConsolidatedImport::remove(ConsolidatedImport::batch($id), $l[$i]['id']);
     }
     $sum = v56Check($id);
@@ -135,33 +140,37 @@ test('Version 72: a blank billing type is worked out from the bill code (the wat
     $acct = (int)DB::value("SELECT pkey FROM water_accounts WHERE account_number = 'V72-W011'");
     $wb = DB::all('SELECT br.*, bp.bp_code, bp.status AS pstatus, bp.start_date, bp.end_date FROM bill_readings br JOIN bill_periods bp ON bp.period_id = br.period_id WHERE br.member_id = :a ORDER BY br.amount_due DESC', ['a' => $acct]);
     eq(array_map(fn($x) => [Dec::fix($x['amount_due']), $x['billing_date'], (int)$x['is_billed'], (int)$x['is_paid'], (int)$x['consumption'], $x['bp_code'], $x['pstatus']], $wb),
-        [['845.50', $f['cut'], 1, 0, 0, 'FORMER-' . str_replace('-', '', $f['cut']), 'closed'], ['210.25', $d1, 1, 0, 0, 'FORMER-' . str_replace('-', '', $d1), 'closed']],
-        'saved: two posted water bills of the account, unpaid, no reading, each in the closed billing period of the former system of its date');
+        [['845.50', $f['cut'], 1, 0, 0, 'FORMER-' . str_replace('-', '', $f['cut']), 'closed'], ['210.25', $d1, 1, 0, 0, 'FORMER-' . str_replace('-', '', $d1), 'closed'],
+         ['5.00', $f['cut'], 1, 0, 0, 'FORMER-' . $cut8 . '-2', 'closed']],
+        'saved: three posted water bills of the account, unpaid, no reading, each in a closed billing period of the former system of its date (the second of a day in FORMER-<date>-2)');
     eq([$wb[0]['start_date'], $wb[0]['end_date']], [$f['cut'] . ' 00:00:00', $f['cut'] . ' 23:59:00'], '...the period is the bill date');
     $post = WaterPosting::byEvent(WaterPosting::eventKey('water', (int)$wb[0]['reading_id']));
     eq([(int)WaterPosting::billArAccount('water', (int)$wb[0]['reading_id']), Dec::fix($post['amount'] ?? '0'), (string)$wb[0]['billing_journal_voucher_id']],
         [$GLOBALS['wt']['ar'], '845.50', (string)$post['txn_id']], '...its invoice: the A/R of the water bill\'s code, 845.50');
     $clearing = WaterPosting::legacyClearingAccount();
     eqm(DB::value('SELECT SUM(credit) FROM journal_lines WHERE txn_id = :t AND account_id = :a', ['t' => $post['txn_id'], 'a' => $clearing]), '845.50', '...credited to the legacy water balances clearing account (an opening balance, not income)');
-    eq(DB::column("SELECT billing_type FROM water_balance_upload_lines WHERE water_account_id = :a ORDER BY line_no", ['a' => $acct]), ['water', 'recurring', 'installment', 'one_time', 'water'],
+    eq(DB::column("SELECT billing_type FROM water_balance_upload_lines WHERE water_account_id = :a ORDER BY line_no", ['a' => $acct]), ['water', 'recurring', 'installment', 'one_time', 'water', 'water'],
         'the upload of the balances lists them with their billing types');
     // the Statement of Account lists them as water bills of the former system
     $soa = array_values(array_map(fn($i) => [$i['type'], $i['description'], $i['detail'], $i['balance']], array_filter(isoa_open_invoices(DB::pdo(), [$acct], today()), fn($i) => $i['type'] === 'water')));
     sort($soa);
     eq($soa,
         [['water', 'Water bill of the former system', 'Unpaid at the cut-off, billing period FORMER-' . str_replace('-', '', $d1), '210.25'],
-         ['water', 'Water bill of the former system', 'Unpaid at the cut-off, billing period FORMER-' . str_replace('-', '', $f['cut']), '845.50']],
-        'the Statement of Account lists the two water bills of the former system');
+         ['water', 'Water bill of the former system', 'Unpaid at the cut-off, billing period FORMER-' . $cut8, '845.50'],
+         ['water', 'Water bill of the former system', 'Unpaid at the cut-off, billing period FORMER-' . $cut8 . '-2', '5.00']],
+        'the Statement of Account lists the three water bills of the former system');
     // collected at the cashier as any water bill
     $c = wt_collect($acct, [['type' => 'water', 'id' => (int)$wb[0]['reading_id'], 'payment_amount' => '845.50']], today());
     check(!empty($c['receipt_no']), 'collected at Collections (Cashier): receipt ' . ($c['receipt_no'] ?? ''));
     eq([(int)DB::value('SELECT is_paid FROM bill_readings WHERE reading_id = :r', ['r' => $wb[0]['reading_id']]), Dec::fix(DB::value('SELECT amount_paid FROM bill_readings WHERE reading_id = :r', ['r' => $wb[0]['reading_id']]))],
         [1, '845.50'], '...the water bill paid');
     // the Bill Accounts Center lists it as a water bill of its period
-    $ba = BillAccounts::rows(BillAccounts::filters(['status' => 'all', 'type' => 'water', 'q' => 'V72-W011']));
-    eq(array_map(fn($r) => [$r['description'], $r['detail'], Dec::fix($r['balance']), $r['state']], $ba),
-        [['Water bill of the former system', 'period FORMER-' . str_replace('-', '', $d1), '210.25', 'overdue'], ['Water bill of the former system', 'period FORMER-' . str_replace('-', '', $f['cut']), '0.00', 'paid']],
-        'the Bill Accounts Center lists the water bills of the former system, one paid');
+    $ba = array_map(fn($r) => [$r['description'], $r['detail'], Dec::fix($r['balance']), $r['state']], BillAccounts::rows(BillAccounts::filters(['status' => 'all', 'type' => 'water', 'q' => 'V72-W011'])));
+    sort($ba);
+    $want = [['Water bill of the former system', 'period FORMER-' . str_replace('-', '', $d1), '210.25', 'overdue'], ['Water bill of the former system', 'period FORMER-' . $cut8, '0.00', 'paid'],
+        ['Water bill of the former system', 'period FORMER-' . $cut8 . '-2', '5.00', DB::value("SELECT CASE WHEN due_date < CURDATE() THEN 'overdue' ELSE 'unpaid' END FROM bill_readings WHERE member_id = :a AND amount_due = 5", ['a' => $acct])]];
+    sort($want);
+    eq($ba, $want, 'the Bill Accounts Center lists the water bills of the former system, one paid');
 });
 
 test('Version 72: a water bill of the former system is never a previous reading; a billing period of this program may cover its date; the same water bill is not imported twice; an account\'s unpaid water bills on file are noted', function () {
@@ -185,7 +194,7 @@ test('Version 72: a water bill of the former system is never a previous reading;
     $former = (int)DB::value("SELECT reading_id FROM bill_readings br JOIN bill_periods bp ON bp.period_id = br.period_id WHERE br.member_id = :a AND bp.bp_code LIKE 'FORMER-%'", ['a' => $acct]);
     check($former > 0, 'the water bill of the former system made');
     $again = bbu_check($pdo, [$line], $common, ['water' => true, 'infer' => true]);
-    check(in_array('Account W972001 already has a water bill of the former system dated ' . bbu_date($f['cut']) . ' (WTR-' . DB::value('SELECT global_ref_number FROM bill_readings WHERE reading_id = :r', ['r' => $former]) . ', 400.00): one a bill date. Remove this line, or change the bill date.', $again[0]['_errors'], true),
+    check(in_array('Account W972001 already has a water bill of the former system dated ' . bbu_date($f['cut']) . ' (WTR-' . DB::value('SELECT global_ref_number FROM bill_readings WHERE reading_id = :r', ['r' => $former]) . ', 400.00, billing period FORMER-' . str_replace('-', '', $f['cut']) . '): this file was saved before. Remove this line, or change the bill date.', $again[0]['_errors'], true),
         'the same water bill again: refused (' . implode(' | ', $again[0]['_errors']) . ')');
     $u = bbu_upload($pdo, (int)$up['upload_id']);
     eq([$u['lines'][0]['billing_type'], $u['lines'][0]['bill_status'], $u['lines'][0]['open']], ['water', 'unpaid', 400.0], 'Upload Bill Balances shows the upload\'s water bill, unpaid');
@@ -262,7 +271,7 @@ test('Version 72: a blank time deposit term is the product\'s term (not the days
         'for 400 days, deposited on 06/01/2023 (its rates:', 'Imported Records: the message names the date deposited');
 });
 
-test('Version 72: a line dated after the cut-off date of the page is refused (the member\'s cut-off date, a balance\'s, a loan\'s, a time deposit\'s, a bill date); the page\'s date moved, they are good', function () {
+test('Version 72 (version 73): a line with a cut-off date of its own later than the page\'s is taken, with a note (the member\'s, a balance\'s, a loan\'s, a time deposit\'s); a bill dated after the cut-off is refused', function () {
     $f = v72Fixture();
     $late = date('Y-m-d', strtotime(today() . ' -1 day'));
     $loan = ['loan_name' => 'Regular Loan', 'loan_principal' => '12000.00', 'loan_term' => '12 months', 'loan_mode' => 'Monthly', 'loan_amort_type' => 'Diminishing, equal amortization',
@@ -279,18 +288,21 @@ test('Version 72: a line dated after the cut-off date of the page is refused (th
     [$id, $sum] = v72File($rows, 'v72_late.csv', $f['cut']);
     $m = v70By($id);
     $page = fdate($f['cut']);
-    eq([$m['V72-031']['errors'], $m['V72-031']['cells']], [['The cut-off date ' . fdate($late) . ' is after the cut-off date of the page (' . $page . '): the balances of the file are as of that date or before. Correct the date, or the cut-off date of the page.'], ['cut_off_date']],
-        'the member\'s cut-off date after the page\'s: in red');
+    $taken = fn(string $what) => $what . ' ' . fdate($late) . ' is after the cut-off date of the page (' . $page . '): taken as the file has it.';
+    eq($m['V72-031']['errors'], [], 'the member\'s cut-off date after the page\'s: taken');
+    check(in_array($taken('The member\'s cut-off date'), $m['V72-031']['notes'], true), '...with a note: ' . implode(' | ', $m['V72-031']['notes']));
     $of = fn(string $kind) => array_values(array_filter(v56Lines($id, $kind), fn($l) => $l['member_line'] === $m['V72-032']['id']));
     $sv = $of('savings');
-    eq([$sv[0]['errors'], $sv[0]['cells'], $sv[1]['errors']], [['The cut-off date of the balance (' . fdate($late) . ') is after the cut-off date of the page (' . $page . ').'], ['savings_cut_off_date'], []],
-        'a savings balance dated after it: in red, its cell (the one as of the cut-off date good)');
-    eq($of('loan')[0]['errors'], ['The cut-off date of the totals paid (' . fdate($late) . ') is after the cut-off date of the page (' . $page . ').'], 'a loan\'s totals paid dated after it: in red');
-    eq($of('td')[0]['errors'], ['The cut-off date of the time deposit (' . fdate($late) . ') is after the cut-off date of the page (' . $page . ').'], 'a time deposit dated after it: in red');
-    eq([$of('bill')[0]['errors'], $of('bill')[0]['cells']], [['The bill date ' . fdate($late) . ' is after the cut-off date of the page (' . $page . '): a balance of the former system is of a bill made by then.'], ['bill_date']],
-        'a bill dated after it: in red, its cell');
-    eq($sum['bad'], 5, 'five lines in red');
-    // the cut-off date of the page moved to the latest date of the file: every line good
+    eq([$sv[0]['errors'], $sv[1]['errors']], [[], []], 'a savings balance with its own later cut-off date: taken (the one as of the cut-off date good)');
+    check(in_array($taken('The cut-off date of the balance'), $sv[0]['notes'], true), '...with a note');
+    eq($of('loan')[0]['errors'], [], 'a loan\'s totals paid with their own later date: taken');
+    check(in_array($taken('The cut-off date of the totals paid'), $of('loan')[0]['notes'], true), '...with a note');
+    eq($of('td')[0]['errors'], [], 'a time deposit with its own later cut-off date: taken');
+    check(in_array($taken('The cut-off date of the time deposit'), $of('td')[0]['notes'], true), '...with a note');
+    eq([$of('bill')[0]['errors'], $of('bill')[0]['cells']], [['The bill date ' . fdate($late) . ' is after the cut-off date (' . $page . '): a balance of the former system is of a bill made by then.'], ['bill_date']],
+        'a bill dated after the cut-off (the member\'s, the page\'s): in red, its cell');
+    eq($sum['bad'], 1, 'one line in red');
+    // the cut-off date of the page moved to the latest date of the file: every line good, no note
     ConsolidatedImport::setOptions(ConsolidatedImport::batch($id), ['cut_off_date' => $late]);
     $sum = v56Check($id);
     eq([$sum['bad'], $sum['general']], [0, []], 'the page\'s cut-off date moved: every line good');

@@ -273,6 +273,10 @@
 <td>The current owner with e-mail and last log-in (or "This company has no Company Owner yet."), and the form to set a new owner.</td>
 </tr>
 <tr>
+<td><strong>Products and classes</strong></td>
+<td>How many savings &amp; deposit products, loan products and classes the company has, and <strong>Copy from</strong> another company with <strong>Show what is copied</strong> (see <a href="#s-products-and-classes">Products and classes</a>).</td>
+</tr>
+<tr>
 <td><strong>Users</strong></td>
 <td>Every user of the company with <strong>Name</strong>, <strong>Username</strong>, <strong>Roles</strong>, <strong>Status</strong>, <strong>Account made</strong> and <strong>Last log-in</strong>, and the <strong>Sync user list</strong> button.</td>
 </tr>
@@ -391,6 +395,15 @@
 <li>Click <strong>Put the protection back</strong> in the <strong>Database</strong> box.</li>
 <li>The message is "The audit trail protection is in place.", or "The triggers could not be created:" with the reason given by the database server.</li>
 </ol>
+<h4 id="s-products-and-classes">Products and classes<a class="man-hash" href="#s-products-and-classes" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>A company the platform sets up gets the set-up lists of its template (the chart of accounts, member types, bill codes ...), but not its products or classes. Before the company imports the balances of its former system (Members &amp; Others &gt; Consolidated Import), copy them from a company that has them:</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/platform_company__copy.jpg" title="Click to enlarge"><img src="assets/manual/img/platform_company__copy.jpg" alt="The Products and classes card of a new company: Copy from COWASCO MULTI-PURPOSE COOPERATIVE - TEST 2, and what is copied: 3 classes, 5 savings and deposit products, 22 loan products and 2 loan charges, with the Copy into ByteMe button" width="604" height="693" loading="lazy" decoding="async"></a><figcaption>What a copy brings into a new company, before it is made</figcaption></figure>
+<ol>
+<li>Under <strong>Products and classes</strong>, choose the company in <strong>Copy from</strong> and click <strong>Show what is copied</strong>.</li>
+<li>The card lists what this company does not have yet: the classes (by name), the savings, share capital and time deposit products with their interest rates, the loan products with their interest rates and charges, the loan charges (each by code), and any GL account the products use that this company lacks. What it already has is left as it is, and counted ("Left as they are here, being on file already ...").</li>
+<li>Click <strong>Copy into</strong> <em>the company</em> and confirm. The message says what was copied ("Copied from COWASCO MULTI-PURPOSE COOPERATIVE - TEST 2: 3 classes, 5 savings &amp; deposit products, 22 loan products, 2 loan charges, 26 interest rates, 44 product charges. Nothing ByteMe had was changed."). It is recorded in the company's audit trail and in the platform audit log.</li>
+</ol>
+<p>The products keep their codes, names, rates and settings. Their GL accounts are those of the company with the same codes (an account it lacks is copied first, under the account above it), the member types they are open to are those of the same codes, and their passbook types those of the same names. Copying again brings only what was added since ("... already has every class and product of ...: nothing to copy.").</p>
 <h4 id="s-a-company-whose-set-up-did-not-finish">A company whose set-up did not finish<a class="man-hash" href="#s-a-company-whose-set-up-did-not-finish" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <p>A company that is <strong>Set-up failed</strong> (or still <strong>Being set up</strong> after 15 minutes) shows a red box at the top: "The set-up did not finish" (or "has not finished"), with the step and the reason, and "The company is not active, nobody can log in to it or join it, and any database this attempt created was removed again."</p>
 <p>To set it up again, once the cause is fixed (for example the database rights):</p>

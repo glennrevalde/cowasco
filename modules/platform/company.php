@@ -28,7 +28,7 @@ $saName = $sa['username'];
 if (is_post()) {
     $a = (string)p('a');
     try {
-        $companyDbNeeded = in_array($a, ['info', 'status', 'join_rules', 'owner', 'triggers', 'sync'], true);
+        $companyDbNeeded = in_array($a, ['info', 'status', 'join_rules', 'owner', 'triggers', 'sync', 'copy_setup'], true);
         if ($companyDbNeeded && $a !== 'info' && !$db) {
             fail('The company database cannot be reached' . ($dbError ? ': ' . $dbError : '.'));
         }
@@ -132,6 +132,16 @@ if (is_post()) {
             Master::log('company_users_synced', $id, $r['users'] . ' user(s)' . ($r['conflicts'] ? '; username clashes: ' . implode(', ', $r['conflicts']) : ''));
             flash($r['conflicts'] ? 'warning' : 'success', $r['users'] . ' user(s) listed on the platform.'
                 . ($r['conflicts'] ? ' These usernames belong to another company and cannot log in until they are renamed: ' . implode(', ', $r['conflicts']) . '.' : ''));
+        } elseif ($a === 'copy_setup') {
+            // the products and classes of another company that this one does not have yet
+            $fromId = pint('from');
+            $src = isset(SetupCopy::sources($id)[$fromId]) ? Master::company($fromId, true) : null;
+            if (!$src) {
+                fail('Choose the company to copy the products and classes from.');
+            }
+            $r = SetupCopy::run(Sql::to((string)$src['db_name']), $db, $src, $c);
+            flash('success', 'Copied from ' . $src['name'] . ': ' . $r['text'] . '. Nothing ' . $c['name'] . ' had was changed.');
+            redirect(purl('company', ['id' => $id]) . '#copy');
         } elseif ($a === 'retry') {
             $owner = null;
             if (trim((string)p('owner_username')) !== '') {
@@ -185,6 +195,23 @@ foreach ($users as $u) {
     // a user of another company working here (CompanyAccess) cannot be made this company's owner
     if ($u['status'] === 'active' && $u['approval_status'] === 'approved' && $u['created_via'] !== 'link') {
         $ownerChoices[(int)$u['id']] = $u['full_name'] . ' (' . $u['username'] . ')';
+    }
+}
+// Products and classes: what a copy from another company would bring (chosen first, then copied)
+$copySources = $db ? SetupCopy::sources($id) : [];
+$copyFrom = gint('copy_from');
+$copyPlan = null;
+$copyError = '';
+$here = ['savings' => 0, 'loans' => 0, 'classes' => 0];
+if ($db) {
+    $here = ['savings' => (int)$db->value('SELECT COUNT(*) FROM sav_products'), 'loans' => (int)$db->value('SELECT COUNT(*) FROM loan_products'),
+        'classes' => (int)$db->value('SELECT COUNT(*) FROM classes')];
+    if ($copyFrom && isset($copySources[$copyFrom])) {
+        try {
+            $copyPlan = SetupCopy::plan(Sql::to((string)Master::company($copyFrom)['db_name']), $db);
+        } catch (Throwable $e) {
+            $copyError = 'The database of ' . $copySources[$copyFrom] . ' cannot be read: ' . $e->getMessage();
+        }
     }
 }
 $viaText = ['registration' => 'Joined with the code', 'provisioning' => 'Created with the company', 'setup' => 'Company set-up', 'platform' => 'Super Admin', 'admin' => 'Administrator', 'link' => 'User of another company'];
@@ -269,6 +296,47 @@ platform_start($c['name'], ['actions' => $actions]);
       </form>
       <?php endif; ?>
     </div></div>
+
+    <?php if ($db): ?>
+    <div class="card mb-3" id="copy"><div class="card-header fw-semibold">Products and classes</div><div class="card-body">
+      <p class="small mb-2">This company has <?= $here['savings'] ?> savings &amp; deposit product<?= $here['savings'] === 1 ? '' : 's' ?>, <?= $here['loans'] ?> loan product<?= $here['loans'] === 1 ? '' : 's' ?> and <?= $here['classes'] ?> class<?= $here['classes'] === 1 ? '' : 'es' ?>.
+        <span class="text-muted">A company the platform sets up gets the set-up lists of its template, but not its products or classes: copy them here from a company that has them, before importing balances.</span></p>
+      <?php if (!$copySources): ?>
+        <p class="small text-muted mb-0">There is no other company to copy from.</p>
+      <?php else: ?>
+      <form method="get" class="row g-2 align-items-end copy-pick" action="<?= h(base_url() . '/platform.php') ?>#copy">
+        <input type="hidden" name="p" value="company"><input type="hidden" name="id" value="<?= (int)$id ?>">
+        <div class="col-sm-8"><label class="form-label" for="copyFrom">Copy from</label>
+          <select class="form-select form-select-sm" id="copyFrom" name="copy_from"><?= options($copySources, $copyFrom, 'Choose a company') ?></select></div>
+        <div class="col-sm-4"><button class="btn btn-sm btn-outline-primary w-100">Show what is copied</button></div>
+      </form>
+      <?php endif; ?>
+      <?php if ($copyError): ?><div class="alert alert-danger small py-2 mt-3 mb-0"><?= h($copyError) ?></div><?php endif; ?>
+      <?php if ($copyPlan !== null):
+          $groups = ['classes' => 'Classes (Financial > Class List)', 'savings' => 'Savings & deposit products, with their interest rates', 'loans' => 'Loan products, with their interest rates and charges',
+              'charges' => 'Loan charges', 'accounts' => 'GL accounts the products need that this company lacks'];
+          $any = $copyPlan['classes'] || $copyPlan['savings'] || $copyPlan['loans'] || $copyPlan['charges']; ?>
+        <div class="copy-plan mt-3">
+          <?php if (!$any): ?>
+            <p class="small mb-0"><i class="bi bi-check2-circle text-success"></i> This company already has every class and product of <?= h($copySources[$copyFrom]) ?>: there is nothing to copy.</p>
+          <?php else: ?>
+            <p class="small fw-semibold mb-2">From <?= h($copySources[$copyFrom]) ?>, these are copied:</p>
+            <?php foreach ($groups as $k => $title): if (!$copyPlan[$k]) { continue; } ?>
+              <div class="copy-group"><div class="copy-group-title"><?= h($title) ?> <span class="text-muted">(<?= count($copyPlan[$k]) ?>)</span></div>
+                <div class="copy-group-items"><?= h(implode(', ', $copyPlan[$k])) ?></div></div>
+            <?php endforeach; ?>
+            <?php $kept = array_sum($copyPlan['have']); if ($kept): ?>
+              <p class="small text-muted mb-2">Left as they are here, being on file already (by code; classes by name): <?= h(SetupCopy::summary(['classes' => $copyPlan['have']['classes'], 'savings' => $copyPlan['have']['savings'], 'loans' => $copyPlan['have']['loans'], 'charges' => $copyPlan['have']['charges']])) ?>.</p>
+            <?php endif; ?>
+            <form method="post" class="d-flex flex-wrap gap-2 align-items-center"><?= csrf_field() ?><input type="hidden" name="a" value="copy_setup"><input type="hidden" name="from" value="<?= (int)$copyFrom ?>">
+              <button class="btn btn-sm btn-primary" data-confirm="Copy these into <?= h($c['name']) ?>?"><i class="bi bi-files"></i> Copy into <?= h($c['name']) ?></button>
+              <span class="small text-muted">Their GL accounts, member types and passbook types are matched here by code (passbook types by name).</span>
+            </form>
+          <?php endif; ?>
+        </div>
+      <?php endif; ?>
+    </div></div>
+    <?php endif; ?>
 
     <div class="card mb-3"><div class="card-header d-flex align-items-center justify-content-between"><span class="fw-semibold">Users (<?= count($users) ?>)</span>
       <?php if ($db): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="sync"><button class="btn btn-sm btn-outline-secondary" title="Rebuild the platform's list of this company's usernames from its database"><i class="bi bi-arrow-repeat"></i> Sync user list</button></form><?php endif; ?></div>

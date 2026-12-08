@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-08 17:05:33 (14.9 s)
+- **Run:** 2026-12-08 22:15:02 (15.4 s)
 - **Server:** http://127.0.0.1:8097
-- **Database:** coop_e2e72 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e73 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 10.11.14-MariaDB-0ubuntu0.24.04.1
-- **Result:** 800 passed, 0 failed, 800 checks
+- **Result:** 812 passed, 0 failed, 812 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261208-170519-F94F | COL-20261208-170519-F94F | PASS |
+| payment number = official receipt number | COL-20261208-221447-2882 | COL-20261208-221447-2882 | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261208-170519-F94F | COL-20261208-170519-F94F | PASS |
+| retry of the same request returns the same receipt | COL-20261208-221447-2882 | COL-20261208-221447-2882 | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok ceb47 B | E2E Purok ceb47 B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok 37b7f B | E2E Purok 37b7f B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -947,7 +947,7 @@
 | Bill balances: the two balances of the accounts to record good | yes | yes | PASS |
 | ...the date of birth entered in the review: no line in red | 0 | 0 | PASS |
 | Save: the three members saved | yes | yes | PASS |
-| ...water accounts E70-20732A and E70-20732B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
+| ...water accounts E70-39301A and E70-39301B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
 | ...their bill balances posted to them | [640,180] | [640,180] | PASS |
 | ...no date of birth for the joint and institutional members, the regular member's as entered | [null,null,"1990-02-14"] | [null,null,"1990-02-14"] | PASS |
 | ...the savings account, time deposit and loan made with the numbers of the file | [1,1,1] | [1,1,1] | PASS |
@@ -984,7 +984,7 @@
 | ...the review counts the 2 left out | 2 | 2 | PASS |
 | the water bill's code (in other capitals and spacing): good, its billing type Water Bill filled in, in the billing period of the former system | yes | yes | PASS |
 | a code no recurring plan bills, in small letters: One-Time, filled in | yes | yes | PASS |
-| a bill dated after the cut-off date of the page: in red | ["The bill date 12/07/2026 is after the cut-off date of the page (12/05/2026): a balance of the former system is of a bi | ["The bill date 12/07/2026 is after the cut-off date of the page (12/05/2026): a balance of the former system is of a bill made by then."] | PASS |
+| a bill dated after the cut-off date: in red | ["The bill date 12/07/2026 is after the cut-off date (12/05/2026): a balance of the former system is of a bill made by t | ["The bill date 12/07/2026 is after the cut-off date (12/05/2026): a balance of the former system is of a bill made by then."] | PASS |
 | the time deposit with no term: the product's term (365 days, not the 366 days between the dates) and its rate, filled in | yes | yes | PASS |
 | the review: the legend names the billing type worked out | yes | yes | PASS |
 | the late bill removed: no line in red | 0 | 0 | PASS |
@@ -997,6 +997,23 @@
 | Upload Bill Balances: its uploads show the water bills (a Water Bill column) | yes | yes | PASS |
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
 
+## v73 Consolidated Import: the file as the former system has it ("Associate", an institution with no first name, the Class column, a member with several water accounts, two water bills of one day)
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| every line good with no class chosen on the page (the Class column gives them) | [0,[],true] | [0,[],true] | PASS |
+| the classes to add said once above Save | ["Classes MAIN73 and CREDIT73 (the Class column of the file) are not on Class List: they are added to it when the file i | ["Classes MAIN73 and CREDIT73 (the Class column of the file) are not on Class List: they are added to it when the file is saved, and the journal entries of the  | PASS |
+| "Associate" taken as Associate - Individual for the person; the institution with no first name good | yes | yes | PASS |
+| each bill on its row's water account | ["E73-W011","E73-W012","E73-W012"] | ["E73-W011","E73-W012","E73-W012"] | PASS |
+| the second bill of one account and day: another bill, in its own period FORMER-<date>-2 | yes | yes | PASS |
+| the review page shows (no PHP error) | yes | yes | PASS |
+| Save: the two members saved | yes | yes | PASS |
+| ...the classes added to Class List | 2 | 2 | PASS |
+| ...the person an Associate - Individual, the institution an institutional member | ["Associate - Individual","Associate - Institutional","institutional"] | ["Associate - Individual","Associate - Institutional","institutional"] | PASS |
+| ...the member's two water accounts, each with its bills | [["E73-W011",1,441.7],["E73-W012",2,265.5]] | [["E73-W011",1,441.7],["E73-W012",2,265.5]] | PASS |
+| ...the savings balances posted under their rows' classes | ["CREDIT73","MAIN73"] | ["CREDIT73","MAIN73"] | PASS |
+| trial balance: debits = credits | 0.00 | 0.00 | PASS |
+
 ## Ledger integrity at the end
 
 | Check | Expected | Actual | Result |
@@ -1004,5 +1021,5 @@
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
 | every document balances | 0 | 0 | PASS |
 | no ledger document belongs to two water events | 0 | 0 | PASS |
-| A/R control account = open water invoices (subledger) | 13,670.85 | 13,670.85 | PASS |
-| water records open balance = A/R subledger for the accounts used | 13,670.85 | 13,670.85 | PASS |
+| A/R control account = open water invoices (subledger) | 14,378.05 | 14,378.05 | PASS |
+| water records open balance = A/R subledger for the accounts used | 14,378.05 | 14,378.05 | PASS |

@@ -234,15 +234,21 @@ function bbu_water_code(PDO $pdo): ?array
     return $st->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
+/** The code of the billing period of a former system's water bill: FORMER-<yyyymmdd>; the account's second bill of that day -2, ... */
+function bbu_former_code(string $billDate, int $seq = 1): string
+{
+    return BBU_FORMER_PREFIX . str_replace('-', '', $billDate) . ($seq > 1 ? '-' . $seq : '');
+}
+
 /**
  * The billing period that holds the former system's water bills of a bill date (FORMER-<yyyymmdd>, the bill date
  * from 12:00 AM to 11:59 PM, closed), made the first time; its id. The new system's billing periods may cover the
  * same date (bp_assert_no_overlap leaves these periods out) and a reading never takes such a bill as its previous
  * reading.
  */
-function bbu_former_period(PDO $pdo, string $billDate, int $userId): int
+function bbu_former_period(PDO $pdo, string $billDate, int $userId, int $seq = 1): int
 {
-    $code = BBU_FORMER_PREFIX . str_replace('-', '', $billDate);
+    $code = bbu_former_code($billDate, $seq);
     $st = $pdo->prepare('SELECT period_id FROM bill_periods WHERE bp_code = ? FOR UPDATE');
     $st->execute([$code]);
     $id = (int)($st->fetchColumn() ?: 0);
@@ -851,27 +857,29 @@ function bbu_check(PDO $pdo, array $rows, array $common, array $opt = []): array
             }
             $dupKey = 'one_time|' . $pkey . '|' . (int)$bc['code_id'] . '|0|' . $billDate;
         } elseif ($type === 'water' && $bc && $a && $billDate !== null) {
-            // one water bill of the former system an account a bill date (its billing period, FORMER-<bill date>)
-            $periodCode = BBU_FORMER_PREFIX . str_replace('-', '', $billDate);
+            // a water bill of the former system in a billing period of its own: FORMER-<bill date>; a second bill of the
+            // account dated the same day (the former system billed it twice that day) FORMER-<bill date>-2, and so on
+            $uk = 'wtr|' . ($pkey ?: 'no:' . $no) . '|' . $billDate;
+            $sameDay = $unique[$uk] ?? [];
+            $periodCode = bbu_former_code($billDate, count($sameDay) + 1);
             $accLabel = (string)($a['account_number'] ?: $a['pkey']);
             if ($pkey && isset($formerBills[$pkey . '|' . $periodCode])) {
                 $w = $formerBills[$pkey . '|' . $periodCode];
                 $err('Account ' . $accLabel . ' already has a water bill of the former system dated ' . bbu_date($billDate) . ' (WTR-' . ((int)$w['global_ref_number'] ?: (int)$w['reading_id'])
-                    . ', ' . bbu_money($w['amount_due']) . '): one a bill date. Remove this line, or change the bill date.', ['bill_date']);
+                    . ', ' . bbu_money($w['amount_due']) . ', billing period ' . $periodCode . '): this file was saved before. Remove this line, or change the bill date.', ['bill_date']);
             }
-            $uk = 'wtr|' . ($pkey ?: 'no:' . $no) . '|' . $billDate;
-            if (isset($unique[$uk])) {
-                $err('Line ' . $unique[$uk] . ' has a water bill of this account on the same date: one water bill a bill date. Add them up in one line, or change a date.', ['bill_date']);
-            } else {
-                $unique[$uk] = $line;
+            if ($sameDay) {
+                $notes[] = 'Line ' . implode(', ', $sameDay) . ' has a water bill of this account dated ' . bbu_date($billDate) . ' too: this one is another bill of that day, in the billing period '
+                    . $periodCode . '.';
             }
+            $unique[$uk][] = $line;
             if ($pkey && isset($unpaidWater[$pkey])) {
                 $u = $unpaidWater[$pkey];
                 $notes[] = 'Account ' . $accLabel . ' has ' . (int)$u['n'] . ' unpaid water bill' . ((int)$u['n'] === 1 ? '' : 's') . ' on file (' . bbu_money($u['amt']) . ', the last dated '
                     . bbu_date($u['last_date']) . '): make sure this balance is not one of them.';
             }
             if (!$errs && $base) {
-                $ok = ['period_code' => $periodCode];
+                $ok = ['period_code' => $periodCode, 'period_seq' => count($sameDay) + 1];
                 $info .= ' <span class="imp-dim">Water Bill, ' . h($bc['code']) . '</span>';
                 $notes[] = 'Water bill of ' . bbu_money($amount) . ', dated ' . bbu_date($billDate) . ', due ' . bbu_date($dueDate) . ', in the billing period ' . $periodCode
                     . ' (the former system\'s, closed): collected at Collections (Cashier) as any water bill.';
@@ -1052,7 +1060,16 @@ function bbu_post(PDO $pdo, array $rows, array $common, $classValue, int $userId
         fail(count($bad) === 1 ? 'Line ' . $bad[0]['_line'] . ': ' . ($bad[0]['_errors'][0] ?? 'it has a problem.') : count($bad) . ' lines have a problem (line ' . $bad[0]['_line'] . ': ' . ($bad[0]['_errors'][0] ?? '') . ')');
     }
     $journals = array_filter($checked, fn($r) => $r['_ok']['type'] !== 'share_capital');
-    $classId = $journals ? water_required_class($classValue, 'the balances') : null;
+    // a line may carry its own class (_class_id, the Consolidated Import's class column): the class chosen is then
+    // needed only for the lines without one
+    $ownClass = [];
+    foreach ($rows as $i => $r) {
+        if (!empty($r['_class_id']) && ($cid = Classes::valid((int)$r['_class_id']))) {
+            $ownClass[$i] = $cid;
+        }
+    }
+    $classId = $journals && (count(array_diff_key($journals, $ownClass)) || ($classValue !== null && $classValue !== '' && (int)$classValue > 0))
+        ? water_required_class($classValue, 'the balances') : null;
 
     $insOneTime = $pdo->prepare("INSERT INTO one_time_bills
         (global_ref_number, member_id, bill_code_id, quantity, inventory_unit_cost, inventory_total_cost, bill_date, due_date, term_days,
@@ -1118,17 +1135,18 @@ function bbu_post(PDO $pdo, array $rows, array $common, $classValue, int $userId
         $total = 0.0;
         $endedSubs = [];     // member|plan => the ended subscription made by this upload
         $n = 0;
-        foreach ($checked as $r) {
+        foreach ($checked as $ri => $r) {
             $ok = $r['_ok'];
             $n++;
+            $lineClass = $ownClass[$ri] ?? $classId;
             $label = 'Line ' . $r['_line'] . ' (' . $ok['account'] . ', ' . bbu_type_label($ok['type']) . '): ';
             $fileRow = preg_match('/(\d+)/', (string)($r['_ref'] ?? ''), $m) ? (int)$m[1] : null;
             $term = max(0, bbu_days($ok['bill_date'], $ok['due_date']));
             $desc = 'Balance uploaded ' . $uploadNo . ', line ' . $r['_line'];
             try {
                 $billId = 0;
-                $post = function (string $source, int $id, string $docNo, string $what) use ($ok, $clearing, $classId, $uploadNo, $desc) {
-                    return WaterPosting::withClass($classId, fn() => WaterPosting::postBill($source, $id, [
+                $post = function (string $source, int $id, string $docNo, string $what) use ($ok, $clearing, $lineClass, $uploadNo, $desc) {
+                    return WaterPosting::withClass($lineClass, fn() => WaterPosting::postBill($source, $id, [
                         'water_account_id' => $ok['member_id'], 'txn_date' => $ok['bill_date'], 'due_date' => $ok['due_date'], 'doc_no' => $docNo,
                         'ar_account_id' => $ok['ar_account'],
                         'lines' => [['account_id' => $clearing, 'amount' => (float)$ok['amount'], 'description' => mb_substr($desc . ': ' . $what, 0, 255)]], 'opening' => true,
@@ -1181,7 +1199,7 @@ function bbu_post(PDO $pdo, array $rows, array $common, $classValue, int $userId
                         'global_ref_number' => $ref, 'member_id' => $ok['member_id'], 'bill_code_id' => $ok['bill_code_id'], 'amount' => $ok['amount'],
                         'installments' => $ok['installments'], 'payment_mode' => $ok['mode'], 'first_due' => $ok['dates'][0], 'bill_date' => $ok['bill_date']], JSON_THROW_ON_ERROR));
                 } elseif ($ok['type'] === 'water') {
-                    $periodId = bbu_former_period($pdo, $ok['bill_date'], $userId);
+                    $periodId = bbu_former_period($pdo, $ok['bill_date'], $userId, (int)($ok['period_seq'] ?? 1));
                     if ($encoder === null) {
                         $who = $pdo->prepare('SELECT username FROM users WHERE id = ?');
                         $who->execute([$userId]);

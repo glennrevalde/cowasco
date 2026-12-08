@@ -124,6 +124,73 @@ $f = Master::company($failedId, true);
 check($f['status'] === 'active', 'set up again: active (' . $f['status'] . ')');
 check(Schema::pendingOn(Sql::to((string)$f['db_name'])) === [], 'its database matches the program');
 
+echo "Products and classes copied from another company (version 73)\n";
+// the template's products (a company the platform sets up gets none): a class, a savings product open to two member
+// types with its rate, a time deposit product, a loan charge crediting the savings product, a loan product with its rate
+// and charge, one product on a GL account the new company lacks
+$acc = fn(string $code) => (int)$tpl->value('SELECT id FROM accounts WHERE code = :c', ['c' => $code]);
+$tpl->insert('classes', ['name' => 'MAIN', 'description' => 'Main office', 'is_active' => 1, 'sort_order' => 1]);
+$tpl->insert('classes', ['name' => 'CREDIT', 'description' => 'Credit department', 'is_active' => 1, 'sort_order' => 2]);
+$special = $tpl->insert('accounts', ['code' => '2397', 'name' => 'Savings Deposits - Christmas Savings', 'account_type' => 'Other Current Liability', 'category' => 'Liability',
+    'normal_balance' => 'Credit', 'parent_id' => $acc('2300'), 'is_active' => 1, 'is_system' => 0]);
+$types = $tpl->pairs("SELECT code, id FROM member_types WHERE code IN ('REG', 'ASI')");
+$s3 = $tpl->insert('sav_products', ['code' => '3', 'name' => 'Regular Savings', 'product_type' => 'ordinary', 'liability_account_id' => $acc('2300'), 'is_active' => 1, 'calendar_days' => 365,
+    'eligible_types' => $types['REG'] . ',' . $types['ASI']]);
+$s4 = $tpl->insert('sav_products', ['code' => '4', 'name' => 'Christmas Savings', 'product_type' => 'special', 'liability_account_id' => $special, 'is_active' => 1, 'calendar_days' => 365]);
+$s6 = $tpl->insert('sav_products', ['code' => '6', 'name' => 'Paid Up Share Capital', 'product_type' => 'share_capital', 'liability_account_id' => $acc('3010'), 'is_active' => 1, 'calendar_days' => 365, 'par_value' => '100']);
+$tpl->insert('sav_products', ['code' => '19', 'name' => 'Time Deposit 365 Days', 'product_type' => 'time_deposit', 'liability_account_id' => $acc('2310'), 'accrued_account_id' => $acc('2320'),
+    'maturity_value' => 365, 'maturity_unit' => 'days', 'is_active' => 1, 'calendar_days' => 365]);
+$tpl->insert('sav_product_rates', ['product_id' => $s3, 'amount_from' => '0', 'amount_to' => '999999999999.99', 'term_from' => 0, 'term_to' => 0, 'effective_date' => '2020-01-01', 'rate' => '1.0000', 'posting_method' => 'quarterly']);
+$cbu = $tpl->insert('loan_charges', ['code' => 'CBU', 'name' => 'Share Capital Build-up', 'charge_type' => 'savings', 'sav_product_id' => $s6, 'charge_by' => 'fixed_rate', 'value' => '2', 'effective_date' => '2020-01-01', 'is_active' => 1]);
+$ins = $tpl->insert('loan_charges', ['code' => 'INS', 'name' => 'Loan Protection', 'charge_type' => 'non_financial', 'account_id' => $acc('4410'), 'charge_by' => 'rate_by_term', 'value' => '0', 'effective_date' => '2020-01-01', 'is_active' => 1]);
+$tpl->insert('loan_charge_ranges', ['charge_id' => $ins, 'range_from' => '1', 'range_to' => '12', 'value' => '1.0000']);
+$l23 = $tpl->insert('loan_products', ['code' => '23', 'name' => 'Regular Loan', 'loan_type' => 'Provident', 'receivable_account_id' => $acc('1210'), 'interest_account_id' => $acc('4400'),
+    'penalty_account_id' => $acc('4430'), 'calendar_days' => 365, 'is_active' => 1, 'mode_of_payment' => 'monthly', 'term_unit' => 'months', 'interest_method' => 'diminishing',
+    'amort_type' => 'equal_amortization', 'rate_default' => '18.0000']);
+$tpl->insert('loan_product_rates', ['product_id' => $l23, 'term_from' => '1', 'term_to' => '36', 'amount_from' => '0', 'amount_to' => '0', 'effective_date' => '2020-01-01', 'rate' => '18.0000']);
+$tpl->insert('loan_product_charges', ['product_id' => $l23, 'charge_id' => $cbu, 'sort_order' => 1]);
+$tpl->insert('loan_product_charges', ['product_id' => $l23, 'charge_id' => $ins, 'sort_order' => 2]);
+// the new company has a product of one of these codes already (its own, left as it is)
+$new->insert('sav_products', ['code' => '4', 'name' => 'Its Own Christmas Savings', 'product_type' => 'special', 'liability_account_id' => (int)$new->value("SELECT id FROM accounts WHERE code = '2305'"), 'is_active' => 1, 'calendar_days' => 365]);
+$c = Master::company($id, true);
+$tplCompany = Master::company((int)$p['company_id'], true);
+check(isset(SetupCopy::sources($id)[(int)$p['company_id']]) && !isset(SetupCopy::sources($id)[$id]), 'the companies it may copy from: the others, not itself');
+$plan = SetupCopy::plan($tpl, $new);
+check($plan['classes'] === ['MAIN', 'CREDIT'] && $plan['savings'] === ['3 Regular Savings', '6 Paid Up Share Capital', '19 Time Deposit 365 Days'] && $plan['loans'] === ['23 Regular Loan']
+    && $plan['charges'] === ['CBU Share Capital Build-up', 'INS Loan Protection'] && $plan['accounts'] === [] && $plan['have']['savings'] === 1,
+    'what is copied: 2 classes, 3 savings & deposit products (4 is there already), 1 loan product, 2 loan charges (' . json_encode($plan) . ')');
+$r = SetupCopy::run($tpl, $new, $tplCompany, $c);
+check($r['text'] === '2 classes, 3 savings & deposit products, 1 loan product, 2 loan charges, 2 interest rates, 2 product charges', 'copied: ' . $r['text']);
+$np = $new->row("SELECT p.*, a.code AS acode FROM sav_products p JOIN accounts a ON a.id = p.liability_account_id WHERE p.code = '3'");
+$newTypes = $new->pairs("SELECT id, code FROM member_types");
+check($np && $np['acode'] === '2300' && implode(',', array_map(fn($i) => $newTypes[(int)$i] ?? '?', explode(',', (string)$np['eligible_types']))) === 'REG,ASI'
+    && (int)$new->value('SELECT COUNT(*) FROM sav_product_rates WHERE product_id = :p', ['p' => $np['id']]) === 1, 'Regular Savings: its GL account and member types by code, its rate');
+check($new->value("SELECT name FROM sav_products WHERE code = '4'") === 'Its Own Christmas Savings', 'the company\'s own product 4 left as it is');
+$nl = $new->row("SELECT * FROM loan_products WHERE code = '23'");
+check($nl && (int)$new->value('SELECT COUNT(*) FROM loan_product_rates WHERE product_id = :p', ['p' => $nl['id']]) === 1
+    && $new->column('SELECT c.code FROM loan_product_charges pc JOIN loan_charges c ON c.id = pc.charge_id WHERE pc.product_id = :p ORDER BY pc.sort_order', ['p' => $nl['id']]) === ['CBU', 'INS'],
+    'Regular Loan: its rate and its two charges');
+check($new->value("SELECT p.code FROM loan_charges c JOIN sav_products p ON p.id = c.sav_product_id WHERE c.code = 'CBU'") === '6'
+    && (int)$new->value("SELECT COUNT(*) FROM loan_charge_ranges r JOIN loan_charges c ON c.id = r.charge_id WHERE c.code = 'INS'") === 1, 'the charges: crediting the copied share capital product, with their ranges');
+check($new->column('SELECT name FROM classes ORDER BY sort_order') === ['MAIN', 'CREDIT'], 'the classes');
+check((int)$new->value("SELECT COUNT(*) FROM audit_trail WHERE action = 'setup_copied'") === 1 && (int)$m->value("SELECT COUNT(*) FROM platform_audit WHERE action = 'company_setup_copied' AND company_id = :c", ['c' => $id]) === 1,
+    'in the company\'s audit trail and the platform\'s activity');
+// a product on a GL account the company lacks: the account is copied with it (under its parent, by code)
+$tpl->insert('sav_products', ['code' => '41', 'name' => 'Christmas Savings 2', 'product_type' => 'special', 'liability_account_id' => $special, 'is_active' => 1, 'calendar_days' => 365]);
+$plan = SetupCopy::plan($tpl, $new);
+check($plan['savings'] === ['41 Christmas Savings 2'] && $plan['accounts'] === ['2397 Savings Deposits - Christmas Savings'], 'a product on an account the company lacks: the account named with it');
+SetupCopy::run($tpl, $new, $tplCompany, $c);
+check($new->value("SELECT a.code FROM sav_products p JOIN accounts a ON a.id = p.liability_account_id WHERE p.code = '41'") === '2397'
+    && $new->value("SELECT p.code FROM accounts a JOIN accounts p ON p.id = a.parent_id WHERE a.code = '2397'") === '2300', '...copied, under its parent 2300');
+$again = '';
+try {
+    SetupCopy::run($tpl, $new, $tplCompany, $c);
+} catch (Throwable $e) {
+    $again = $e->getMessage();
+}
+check($again === 'TEST COMPANY already has every class and product of TEMPLATE COOPERATIVE: nothing to copy.', 'copied again: nothing to copy (' . $again . ')');
+check(Schema::pendingOn($new) === [], 'the company\'s database still matches the program');
+
 echo "A template that needs a program update\n";
 $tpl->exec('DROP VIEW operator');
 $refused = '';

@@ -52,6 +52,9 @@ final class ConsolidatedImport
     /** The sections whose columns repeat on a row (savings2_code ...), and the line kind they make */
     public const REPEAT = ['savings' => 'savings', 'td' => 'td', 'loan' => 'loan', 'bill' => 'bill'];
 
+    /** The columns of a water-service account (a member's row, or a row under it naming another account) */
+    private const WATER_KEYS = ['water_account_no', 'water_rate_code', 'water_pipe_size', 'water_zone', 'water_sequence', 'water_connection_date'];
+
     /** The column of each kind of line that dates it (the cut-off date of the member or of the page when blank) */
     public const LINE_DATE = ['savings' => 'savings_cut_off_date', 'td' => 'td_cut_off_date', 'loan' => 'loan_cut_off_date', 'bill' => 'bill_date'];
 
@@ -112,6 +115,9 @@ final class ConsolidatedImport
         }
         // a file with the whole name in one column: split into the last, first and middle name
         $f['member_name'] = ['section' => 'member', 'file' => true, 'label' => 'Member name (whole name)', 'hint' => '"Dela Cruz, Juan S." or "Juan S. Dela Cruz": split into the last, first and middle name when those columns are not in the file.'];
+        // the class of a row: the class of the journal entries of the lines the row makes (each line keeps it, see the
+        // class of each kind below); on the member's own row, also of the member's lines on rows without a class
+        $f['class'] = ['section' => 'member', 'file' => true, 'label' => 'Class', 'hint' => 'The class (Financial > Class List) of the journal entries of what the row brings: its savings balances, time deposits, loans and bill balances. A class not on Class List is added to it when the file is saved. Blank: the class on the member\'s row, else the class chosen on the page.'];
         // the cut-off date of a row: on the member's own row, the member's (every line of the member without a date of its own)
         $f['cut_off_date'] = ['section' => 'member', 'label' => 'Cut-off date', 'type' => 'date', 'size' => 'sm', 'hint' => 'The date of what the row brings: the savings balances, the totals paid on the loans, the time deposits and the bill balances. On the member\'s row it dates every line of the member that has no date of its own. Blank: the cut-off date of the page.'];
         $rateCodes = [];
@@ -217,6 +223,8 @@ final class ConsolidatedImport
             'bill_installments' => ['section' => 'bill', 'label' => 'Installments left', 'type' => 'num', 'size' => 'xs', 'more' => true, 'hint' => 'An installment balance: in how many installments it is paid. Blank: 1.'],
             'bill_payment_mode' => ['section' => 'bill', 'label' => 'Installment payment mode', 'type' => 'select', 'options' => ['Monthly' => 'Monthly', 'Quarterly' => 'Quarterly', 'Semi-annually' => 'Semi-annually', 'Annually' => 'Annually'], 'size' => 'sm', 'more' => true, 'hint' => 'Blank: Monthly.'],
             'bill_share_capital_account' => ['section' => 'bill', 'label' => 'Share capital account', 'size' => 'sm', 'more' => true, 'hint' => 'A fixed share capital balance of a member with two accounts on fixed billing.'],
+            // the water account a bill is of: the water account no. on the bill's row (a member with several accounts)
+            'bill_account_no' => ['section' => 'bill', 'label' => 'Water account no.', 'size' => 'sm', 'hint' => 'The water-service account the bill is of: the water account no. on the bill\'s row (a member may have several). Blank: the member\'s water account.'],
             // one row per member, as Upload Bill Balances reads it: each balance column becomes a bill line
             'recurring_balance' => ['section' => 'bill', 'file' => true, 'label' => 'Recurring balance', 'type' => 'money', 'hint' => 'A recurring bill balance (with recurring_code). Blank or zero: none.'],
             'recurring_code' => ['section' => 'bill', 'file' => true, 'label' => 'Recurring charge category', 'hint' => 'The code name of the bill code of the recurring plan.'],
@@ -228,6 +236,11 @@ final class ConsolidatedImport
             'one_time_code' => ['section' => 'bill', 'file' => true, 'label' => 'One-time charge category', 'hint' => 'The code name of the bill code of the charge.'],
             'share_capital_balance' => ['section' => 'bill', 'file' => true, 'label' => 'Fixed share capital balance', 'type' => 'money', 'hint' => 'The unpaid fixed share capital billed to the member. Blank or zero: none.'],
         ];
+        // the class of each line (from the class of its row): the class of its journal entry
+        foreach (['savings' => 'savings balance', 'td' => 'time deposit', 'loan' => 'loan', 'bill' => 'bill balance'] as $sec => $what) {
+            $f[$sec . '_class'] = ['section' => $sec, 'label' => 'Class', 'size' => 'sm', 'more' => true,
+                'hint' => 'The class (Financial > Class List) of the journal entry of the ' . $what . '. A class not on Class List is added to it when the file is saved. Blank: the class chosen on the page' . ($sec === 'bill' ? '.' : ', else the class of the member\'s branch.')];
+        }
         foreach ($f as $k => &$c) {
             $c['type'] ??= 'text';
             $c['size'] ??= 'md';
@@ -353,6 +366,9 @@ final class ConsolidatedImport
             'installment_charge_category' => 'installment_code', 'one_time' => 'one_time_balance', 'onetime' => 'one_time_balance', 'one_time_billing' => 'one_time_balance',
             'one_time_amount' => 'one_time_balance', 'one_time_charge_category' => 'one_time_code', 'onetime_code' => 'one_time_code', 'fixed_share_capital' => 'share_capital_balance',
             'fixed_share_capital_balance' => 'share_capital_balance', 'fixed_share_capital_billing' => 'share_capital_balance',
+            // the class of a row
+            'class_name' => 'class', 'line_class' => 'class', 'gl_class' => 'class', 'accounting_class' => 'class', 'class_code' => 'class',
+            'bill_water_account_no' => 'bill_account_no', 'bill_account' => 'bill_account_no', 'bill_water_account' => 'bill_account_no',
             // the cut-off date of a row (of the member, on the member's row)
             'cutoff' => 'cut_off_date', 'as_of_date' => 'cut_off_date', 'date_as_of' => 'cut_off_date', 'balance_date' => 'cut_off_date', 'balances_as_of' => 'cut_off_date',
             'date_of_balance' => 'cut_off_date', 'transaction_date' => 'cut_off_date', 'date_of_transaction' => 'cut_off_date', 'transactions_date' => 'cut_off_date',
@@ -799,8 +815,35 @@ final class ConsolidatedImport
             DB::update('coop_import_lines', ['vals' => json_encode($vals, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), 'key_no' => $keyNo, 'key_person' => $keyPerson,
                 'key_water' => $keyWater], 'batch_id = :b AND line_no = :l', ['b' => $id, 'l' => $ln]);
         };
+        // another water account of the member (on a row under the member's): kept on the member's line (_more_water), its
+        // own details merged as later rows give them
+        $moreWater = function (int $ln, array $wv) use (&$buffer, &$memberVals, $id) {
+            $no = mb_strtolower(trim((string)$wv['water_account_no']));
+            $list = $memberVals[$ln]['_more_water'] ?? [];
+            $at = null;
+            foreach ($list as $i => $x) {
+                if (mb_strtolower(trim((string)$x['water_account_no'])) === $no) {
+                    $at = $i;
+                }
+            }
+            $wv = array_filter($wv, fn($v) => $v !== '');
+            if ($at === null) {
+                $list[] = $wv;
+            } else {
+                $list[$at] += $wv;
+            }
+            $memberVals[$ln]['_more_water'] = $list;
+            if (isset($buffer[$ln])) {
+                $buffer[$ln][2] = $memberVals[$ln];
+                return;
+            }
+            $vals = array_filter($memberVals[$ln], fn($v) => $v !== '');
+            DB::update('coop_import_lines', ['vals' => json_encode($vals, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)], 'batch_id = :b AND line_no = :l', ['b' => $id, 'l' => $ln]);
+        };
+        $memberClass = [];    // member line no. => the class of the member's own row
+        $classes = [];        // the classes the file names
         $skippedBills = 0;    // bill balances blank or zero: no line made
-        DB::tx(function () use ($id, $cols, $fields, &$current, &$members, &$memberVals, $add, $fill, $flush, &$skippedBills) {
+        DB::tx(function () use ($id, $cols, $fields, &$current, &$members, &$memberVals, $add, $fill, $moreWater, &$memberClass, &$classes, $flush, &$skippedBills) {
             DB::run('DELETE FROM coop_import_lines WHERE batch_id = :b', ['b' => $id]);
             $last = -1;
             while (true) {
@@ -822,12 +865,24 @@ final class ConsolidatedImport
                     // the cut-off date of the row: the member's on the member's own row, else the date of this row's lines
                     $rowCut = (string)($by['member'][1]['cut_off_date'] ?? '');
                     unset($by['member'][1]['cut_off_date']);
+                    // the class of the row: of the lines it makes
+                    $rowClass = trim((string)($by['member'][1]['class'] ?? ''));
+                    unset($by['member'][1]['class']);
                     $own = false;   // the row is the member's own row (its line made here)
-                    [$mv, $split] = self::splitName(($by['member'][1] ?? []) + ($by['water'][1] ?? []) + ($by['fsc'][1] ?? []));
+                    $rowWater = $by['water'][1] ?? [];
+                    $rowWaterNo = trim((string)($rowWater['water_account_no'] ?? ''));
+                    [$mv, $split] = self::splitName(($by['member'][1] ?? []) + $rowWater + ($by['fsc'][1] ?? []));
                     if ($split) {
                         $mv['_split'] = '1';
                     }
                     $ident = self::identity($mv);
+                    // a row of a member found above naming another water account than the member's: an account of its own
+                    $of = $ident !== null ? ($members[$ident] ?? null) : ($mv ? $current : ($rowWaterNo !== '' ? $current : null));
+                    $firstWater = $of !== null ? trim((string)($memberVals[$of]['water_account_no'] ?? '')) : '';
+                    if ($of !== null && $rowWaterNo !== '' && $firstWater !== '' && mb_strtolower($firstWater) !== mb_strtolower($rowWaterNo)) {
+                        $mv = array_diff_key($mv, $rowWater);
+                        $moreWater($of, $rowWater);
+                    }
                     if ($ident !== null) {
                         if (isset($members[$ident])) {
                             // the same member on another row (its member no., or its name and date of birth)
@@ -857,11 +912,26 @@ final class ConsolidatedImport
                         $memberVals[$current] = $rowCut !== '' ? ['cut_off_date' => $rowCut] : [];
                         $own = true;
                     }
+                    if ($own) {
+                        $memberClass[$current] = $rowClass;
+                    }
                     foreach ($accounts as [$kind, $vals]) {
                         // a row under the member's row: its cut-off date dates its own lines (their own date column first)
                         $dk = self::LINE_DATE[$kind];
                         if (!$own && $rowCut !== '' && ($vals[$dk] ?? '') === '') {
                             $vals[$dk] = $rowCut;
+                        }
+                        // the class of the row (else of the member's row) is the line's, unless the line has its own
+                        $cls = $rowClass !== '' ? $rowClass : (string)($memberClass[$current] ?? '');
+                        if ($cls !== '' && trim((string)($vals[$kind . '_class'] ?? '')) === '') {
+                            $vals[$kind . '_class'] = $cls;
+                        }
+                        if (trim((string)($vals[$kind . '_class'] ?? '')) !== '') {
+                            $classes[self::classKey((string)$vals[$kind . '_class'])] ??= trim((string)preg_replace('/[\s\x{00A0}]+/u', ' ', (string)$vals[$kind . '_class']));
+                        }
+                        // a bill of the row's water account (a member with several water accounts)
+                        if ($kind === 'bill' && $rowWaterNo !== '' && trim((string)($vals['bill_account_no'] ?? '')) === '') {
+                            $vals['bill_account_no'] = $rowWaterNo;
                         }
                         $add($kind, $row, $vals, $current);
                     }
@@ -873,7 +943,7 @@ final class ConsolidatedImport
                         SET l.member_line_id = m.id WHERE l.batch_id = :b', ['b' => $id]);
         });
         // what the lines were made from: the bill balances of the file left out, blank or zero (said on the review)
-        DB::update('coop_import_batches', ['check_cursor' => 0, 'checked_at' => null, 'result_json' => json_encode(['skipped_bills' => $skippedBills]),
+        DB::update('coop_import_batches', ['check_cursor' => 0, 'checked_at' => null, 'result_json' => json_encode(['skipped_bills' => $skippedBills, 'classes' => array_values($classes)], JSON_UNESCAPED_UNICODE),
             'updated_at' => date('Y-m-d H:i:s')], 'id = :id', ['id' => $id]);
     }
 
@@ -1120,6 +1190,18 @@ final class ConsolidatedImport
      */
     public static function checkGroup(array $b, array $g, array $o, ?array &$ctx = null): array
     {
+        // the former system's records as it has them (two members of one name, two accounts of one product: notes)
+        $was = CsvImports::$asFormerSystem;
+        CsvImports::$asFormerSystem = true;
+        try {
+            return self::checkGroupNow($b, $g, $o, $ctx);
+        } finally {
+            CsvImports::$asFormerSystem = $was;
+        }
+    }
+
+    private static function checkGroupNow(array $b, array $g, array $o, ?array &$ctx = null): array
+    {
         $fields = self::fields();
         $ml = $g['member'][0];
         $mv = $ml['v'];
@@ -1195,9 +1277,17 @@ final class ConsolidatedImport
                 $first = DB::value("SELECT MIN(line_no) FROM coop_import_lines WHERE batch_id = :b AND kind = 'member' AND status IN ('pending', 'saved') AND key_person = :k AND id <> :id",
                     ['b' => $b['id'], 'k' => $ml['key_person'], 'id' => $mid]);
                 if ($first && (int)$first < $line) {
-                    $err($mid, str_ends_with((string)$ml['key_person'], '|')
+                    $msg = str_ends_with((string)$ml['key_person'], '|')
                         ? 'The same name, with no date of birth, is also on line ' . $first . ' of the file, with another member no.'
-                        : 'The same person (name and date of birth) is also on line ' . $first . ' of the file, with another member no.', ['last_name', 'first_name', 'birth_date']);
+                        : 'The same person (name and date of birth) is also on line ' . $first . ' of the file, with another member no.';
+                    // each with a member no. of the former system: two members there (a Regular and an Associate, or two
+                    // people of one name), imported as two
+                    $firstNo = (string)DB::value("SELECT key_no FROM coop_import_lines WHERE batch_id = :b AND line_no = :l", ['b' => $b['id'], 'l' => $first]);
+                    if ($no !== '' && $firstNo !== '') {
+                        $note($mid, $msg . ' Member no. ' . $no . ' is imported as a member of its own, as the former system has it.');
+                    } else {
+                        $err($mid, $msg, ['last_name', 'first_name', 'birth_date']);
+                    }
                 }
             }
             [$types, $branches] = self::memo('types_branches', function () {
@@ -1213,10 +1303,11 @@ final class ConsolidatedImport
                 }
                 return [$types, $branches];
             });
-            $t = $types[mb_strtolower(trim((string)($mv['member_type'] ?? '')))] ?? null;
+            // the member type as the member import takes it ("Associate": the individual type for a person)
+            [$t] = CsvImports::memberType((string)($mv['member_type'] ?? ''), $types, trim((string)($mv['first_name'] ?? '')) !== '');
             $br = trim((string)($mv['branch'] ?? '')) !== '' ? ($branches[mb_strtolower(trim((string)$mv['branch']))] ?? null) : null;
-            $memberName = Members::fullName(['last_name' => trim((string)($mv['last_name'] ?? '')), 'first_name' => trim((string)($mv['first_name'] ?? '')),
-                'middle_name' => self::middle((string)($mv['middle_name'] ?? '')), 'suffix' => trim((string)($mv['suffix'] ?? ''))]);
+            $memberName = CsvImports::fullNameOf(['last_name' => trim((string)($mv['last_name'] ?? '')), 'first_name' => trim((string)($mv['first_name'] ?? '')),
+                'middle_name' => (string)($mv['middle_name'] ?? ''), 'suffix' => trim((string)($mv['suffix'] ?? ''))], $t);
             $member = ['id' => 0, 'member_no' => $no !== '' ? $no : '(line ' . $line . ')', 'last_name' => trim((string)($mv['last_name'] ?? '')), 'first_name' => trim((string)($mv['first_name'] ?? '')),
                 'middle_name' => self::middle((string)($mv['middle_name'] ?? '')), 'full_name' => $memberName, 'status' => 'active', 'hold_flag' => 0, 'hold_reason' => '',
                 'branch_id' => $br ? (int)$br['id'] : Coop::defaultBranchId(), 'member_type_id' => $t ? (int)$t['id'] : null, 'party_id' => null];
@@ -1227,10 +1318,12 @@ final class ConsolidatedImport
         };
 
         // ---------------------------------------------------- the member's cut-off date
-        // (the date of every line of the member without a date of its own; the page's when the member has none). The
-        // cut-off date of the page is the cut-off of the file: no line is dated after it.
+        // (the date of every line of the member without a date of its own; the page's when the member has none). A line
+        // is not dated after its cut-off: its own cut-off date, else the member's, else the page's. A cut-off date of
+        // the file later than the page's is taken, with a note (the former system's balances of that line as of then).
         $pageCut = valid_date((string)($o['cut_off_date'] ?? '')) ? (string)$o['cut_off_date'] : '';
         $afterCut = fn(string $d) => $pageCut !== '' && $d > $pageCut;
+        $laterNote = fn(string $what, string $d) => $what . ' ' . fdate($d) . ' is after the cut-off date of the page (' . fdate($pageCut) . '): taken as the file has it.';
         $cutGiven = trim((string)($mv['cut_off_date'] ?? ''));
         if ($cutGiven !== '') {
             $cd = CsvReview::date($cutGiven);
@@ -1238,15 +1331,28 @@ final class ConsolidatedImport
                 $err($mid, 'The cut-off date "' . $cutGiven . '" is not a date: write it as YYYY-MM-DD or MM/DD/YYYY.', ['cut_off_date']);
             } elseif ($cd > today()) {
                 $err($mid, 'The cut-off date ' . fdate($cd) . ' is after today.', ['cut_off_date']);
-            } elseif ($afterCut($cd)) {
-                $err($mid, 'The cut-off date ' . fdate($cd) . ' is after the cut-off date of the page (' . fdate($pageCut) . '): the balances of the file are as of that date or before. Correct the date, or the cut-off date of the page.', ['cut_off_date']);
             } else {
+                if ($afterCut($cd)) {
+                    $note($mid, $laterNote('The member\'s cut-off date', $cd));
+                }
                 $o['cut_off_date'] = $cd;
             }
         }
 
-        // ---------------------------------------------------- the water-service account
+        // ---------------------------------------------------- the water-service accounts
+        // the member's (its row's, or the first a row under it names), then each other account a row under the member names
         $water = self::checkWater($b, $o, $ml, $mv, $existing, $memberName, $err, $note);
+        $waters = $water ? [mb_strtolower((string)$water['no']) => $water] : [];
+        foreach ((array)($mv['_more_water'] ?? []) as $wv) {
+            $wNo = trim((string)($wv['water_account_no'] ?? ''));
+            if ($wNo === '' || isset($waters[mb_strtolower($wNo)])) {
+                continue;
+            }
+            $w2 = self::checkWater($b, $o, $ml, array_diff_key($mv, array_flip(self::WATER_KEYS)) + (array)$wv, $existing, $memberName, $err, $note);
+            if ($w2) {
+                $waters[mb_strtolower($wNo)] = $w2;
+            }
+        }
 
         // ---------------------------------------------------- savings
         $savRows = [];
@@ -1268,7 +1374,7 @@ final class ConsolidatedImport
                 $l = $savLines[$i];
                 self::mapResult($res, (int)$l['id'], $r, self::memo('savings_cols', fn() => CsvImports::cols('savings')), self::SAVINGS_MAP, (bool)$res[$mid]['errors'], $line, $code);
                 if (trim((string)($l['v']['savings_cut_off_date'] ?? '')) !== '' && valid_date((string)$r['cut_off_date']) && $afterCut((string)$r['cut_off_date'])) {
-                    $err((int)$l['id'], 'The cut-off date of the balance (' . fdate((string)$r['cut_off_date']) . ') is after the cut-off date of the page (' . fdate($pageCut) . ').', ['savings_cut_off_date']);
+                    $note((int)$l['id'], $laterNote('The cut-off date of the balance', (string)$r['cut_off_date']));
                 }
                 self::asOf($res[(int)$l['id']], (string)$r['cut_off_date']);
                 if (($products[mb_strtoupper((string)$r['savings_code'])] ?? '') === 'share_capital') {
@@ -1288,7 +1394,10 @@ final class ConsolidatedImport
         // ---------------------------------------------------- time deposits (Import Time Deposit), by the date they are entered on
         $tdByDate = [];
         foreach ($g['td'] ?? [] as $l) {
-            [$r, $post, $postProblem] = self::tdRow($l, $code, $memberName, $o, $pageCut);
+            [$r, $post, $postProblem] = self::tdRow($l, $code, $memberName, $o);
+            if ($postProblem === null && trim((string)($l['v']['td_cut_off_date'] ?? '')) !== '' && $afterCut((string)$post)) {
+                $note((int)$l['id'], $laterNote('The cut-off date of the time deposit', (string)$post));
+            }
             $tdByDate[$post][] = [$l, $r, $postProblem];
         }
         if ($tdByDate) {
@@ -1352,7 +1461,7 @@ final class ConsolidatedImport
                 $l = $loanLines[$i];
                 self::mapResult($res, (int)$l['id'], $r, self::memo('loan_cols', fn() => LoanImport::cols()), self::LOAN_MAP, (bool)$res[$mid]['errors'], $line, $code, $l['v']);
                 if (trim((string)($l['v']['loan_cut_off_date'] ?? '')) !== '' && valid_date((string)$r['cut_off_date']) && $afterCut((string)$r['cut_off_date'])) {
-                    $err((int)$l['id'], 'The cut-off date of the totals paid (' . fdate((string)$r['cut_off_date']) . ') is after the cut-off date of the page (' . fdate($pageCut) . ').', ['loan_cut_off_date']);
+                    $note((int)$l['id'], $laterNote('The cut-off date of the totals paid', (string)$r['cut_off_date']));
                 }
                 self::asOf($res[(int)$l['id']], (string)$r['cut_off_date']);
                 if ($l['key_no']) {
@@ -1376,39 +1485,47 @@ final class ConsolidatedImport
         // ---------------------------------------------------- bill balances
         $billLines = $g['bill'] ?? [];
         if ($billLines) {
-            if (!$water) {
-                foreach ($billLines as $l) {
-                    $err((int)$l['id'], 'The member has no water-service account for the bill balance: give the member\'s water account no., or the water rate code and pipe size to open one.', ['bill_type']);
+            // each bill of its water account: the one on its row (a member with several), else the member's
+            $rows = [];
+            $rowLines = [];
+            $bopt = ['memo' => true, 'water' => true, 'infer' => true];
+            foreach ($billLines as $l) {
+                $given = trim((string)($l['v']['bill_account_no'] ?? ''));
+                $w = $given !== '' ? ($waters[mb_strtolower($given)] ?? null) : $water;
+                if (!$w) {
+                    $err((int)$l['id'], $given !== ''
+                        ? 'Water account no. ' . $given . ' is not one of the member\'s water accounts of the file (see the member\'s line): give it on the member\'s row, or on the row of the bill.'
+                        : 'The member has no water-service account for the bill balance: give the member\'s water account no., or the water rate code and pipe size to open one.',
+                        [$given !== '' ? 'bill_account_no' : 'bill_type']);
+                    continue;
                 }
-            } else {
-                $accountNo = $water['no'];
-                $rows = [];
-                foreach ($billLines as $l) {
-                    $r = ['_line' => (int)$l['line_no'], '_ref' => 'Row ' . $l['file_row'], 'account_no' => $accountNo, 'member_name' => ''];
-                    foreach (self::BILL_MAP as $k => $t) {
-                        $r[$t] = trim((string)($l['v'][$k] ?? ''));
-                    }
-                    if ($r['bill_date'] === '') {
-                        $r['bill_date'] = (string)$o['cut_off_date'];
-                    }
-                    $rows[] = $r;
+                $accountNo = (string)$w['no'];
+                $r = ['_line' => (int)$l['line_no'], '_ref' => 'Row ' . $l['file_row'], 'account_no' => $accountNo, 'member_name' => ''];
+                foreach (self::BILL_MAP as $k => $t) {
+                    $r[$t] = trim((string)($l['v'][$k] ?? ''));
                 }
+                if ($r['bill_date'] === '') {
+                    $r['bill_date'] = (string)$o['cut_off_date'];
+                }
+                $rows[] = $r;
+                $rowLines[] = $l;
                 // a water bill of the former system is a billing type; a blank billing type is worked out from the charge category
-                $bopt = ['memo' => true, 'water' => true, 'infer' => true];
-                if ($water['virtual']) {
-                    $bopt['virtual'] = [$accountNo => ['pkey' => 0, 'account_number' => $accountNo, 'lastname' => $member['last_name'], 'firstname' => $member['first_name'],
-                        'middlename' => $member['middle_name'] ?? '', 'status' => 'A', 'party_id' => null]];
+                if ($w['virtual']) {
+                    $bopt['virtual'][$accountNo] = ['pkey' => 0, 'account_number' => $accountNo, 'lastname' => $member['last_name'], 'firstname' => $member['first_name'],
+                        'middlename' => $member['middle_name'] ?? '', 'status' => 'A', 'party_id' => null];
                 }
-                if (!$existing || ($existing && !$water['member_party'])) {
+                if (!$existing || ($existing && !$w['member_party'])) {
                     // a member made by the file: the fixed billing it gets (or none)
-                    $bopt['sc_plans'] = [$accountNo => $fsc ? ['plan_id' => 0, 'member_id' => 0, 'sav_account_id' => 0, 'account_no' => $fsc['account_no'], 'status' => 'active',
-                        'account_status' => 'active', 'next_bill_date' => null] : null];
-                    $bopt['sc_missing'] = [$accountNo => $memberName . ' is not on Fixed Share Capital Billing: give the fixed share capital amount (fsc_amount) on the member\'s line, with the member\'s share capital account among the savings, or remove this line.'];
+                    $bopt['sc_plans'][$accountNo] = $fsc ? ['plan_id' => 0, 'member_id' => 0, 'sav_account_id' => 0, 'account_no' => $fsc['account_no'], 'status' => 'active',
+                        'account_status' => 'active', 'next_bill_date' => null] : null;
+                    $bopt['sc_missing'][$accountNo] = $memberName . ' is not on Fixed Share Capital Billing: give the fixed share capital amount (fsc_amount) on the member\'s line, with the member\'s share capital account among the savings, or remove this line.';
                 }
+            }
+            if ($rows) {
                 $checked = DB::withRelaxed(fn() => bbu_check(DB::pdo(), $rows, self::billCommon($o), $bopt));
                 $cols = array_flip(self::BILL_MAP);
                 foreach ($checked as $i => $r) {
-                    $l = $billLines[$i];
+                    $l = $rowLines[$i];
                     $id = (int)$l['id'];
                     $out($id);
                     // the billing type worked out from the charge category (or the water bill's code of a water bill):
@@ -1418,10 +1535,11 @@ final class ConsolidatedImport
                             $res[$id]['fill'][$k] = trim((string)$r[$t]);
                         }
                     }
-                    // a bill dated after the cut-off date of the page
+                    // a bill dated after the cut-off date (the member's, else the page's)
                     $bd = trim((string)($l['v']['bill_date'] ?? '')) !== '' ? CsvReview::dateStrict(trim((string)$l['v']['bill_date'])) : null;
-                    if ($bd !== null && $afterCut($bd)) {
-                        $res[$id]['errors'][] = 'The bill date ' . fdate($bd) . ' is after the cut-off date of the page (' . fdate($pageCut) . '): a balance of the former system is of a bill made by then.';
+                    $billCut = max($pageCut, valid_date((string)$o['cut_off_date']) ? (string)$o['cut_off_date'] : '');
+                    if ($bd !== null && $billCut !== '' && $bd > $billCut) {
+                        $res[$id]['errors'][] = 'The bill date ' . fdate($bd) . ' is after the cut-off date (' . fdate($billCut) . '): a balance of the former system is of a bill made by then.';
                         $res[$id]['cells'][] = 'bill_date';
                     }
                     foreach ($r['_errors'] as $j => $e) {
@@ -1452,6 +1570,27 @@ final class ConsolidatedImport
             }
         }
 
+        // ---------------------------------------------------- the class of each line (of its journal entry)
+        // a class of the file not on Class List is added to it on saving (said once above the lines, see notices());
+        // a class corrected in the review to another name not on file is said on its line
+        $fileClasses = array_map('mb_strtolower', (array)($b['result']['classes'] ?? []));
+        foreach (self::REPEAT as $kind) {
+            foreach ($g[$kind] ?? [] as $l) {
+                $cn = trim((string)($l['v'][$kind . '_class'] ?? ''));
+                if ($cn === '') {
+                    continue;
+                }
+                $c = self::classNamed($cn);
+                if ($c === null) {
+                    if (!in_array(mb_strtolower($cn), $fileClasses, true)) {
+                        $note((int)$l['id'], 'Class ' . $cn . ' is not on Class List (Financial): it is added to it when the file is saved.');
+                    }
+                } elseif ((int)$c['is_active'] !== 1) {
+                    $err((int)$l['id'], 'Class ' . $c['name'] . ' is not active (Financial > Class List): make it active there, or give another class.', [$kind . '_class']);
+                }
+            }
+        }
+
         // the member line says what the member brings
         $parts = [];
         foreach (['savings' => ['savings account', 'savings accounts'], 'td' => ['time deposit', 'time deposits'], 'loan' => ['loan', 'loans'], 'bill' => ['bill balance', 'bill balances']] as $k => [$one, $many]) {
@@ -1460,8 +1599,8 @@ final class ConsolidatedImport
                 $parts[] = $n . ' ' . ($n === 1 ? $one : $many);
             }
         }
-        if ($water) {
-            $parts[] = $water['virtual'] ? ($water['open']['account_number'] !== '' ? 'water account ' . $water['no'] . ' to record' : 'a water-service account to open') : 'water account ' . $water['no'];
+        foreach ($waters as $w) {
+            $parts[] = $w['virtual'] ? ($w['open']['account_number'] !== '' ? 'water account ' . $w['no'] . ' to record' : 'a water-service account to open') : 'water account ' . $w['no'];
         }
         if ($fsc) {
             $parts[] = 'fixed share capital billing of ' . Dec::money($fsc['amount']) . ' ' . strtolower(ShareCapitalBilling::FREQUENCIES[$fsc['frequency']][0]);
@@ -1483,7 +1622,7 @@ final class ConsolidatedImport
         if ($badLines) {
             $note($mid, $badLines . ' of the member\'s lines ' . ($badLines === 1 ? 'has' : 'have') . ' a problem (see the other tabs).');
         }
-        $ctx = ['existing' => $existing, 'member' => $member, 'name' => $memberName, 'water' => $water, 'fsc' => $fsc, 'cut' => (string)$o['cut_off_date']];
+        $ctx = ['existing' => $existing, 'member' => $member, 'name' => $memberName, 'water' => $water, 'waters' => $waters, 'fsc' => $fsc, 'cut' => (string)$o['cut_off_date']];
         foreach (array_merge(...array_values($g)) as $l) {
             $out((int)$l['id']);
         }
@@ -1519,10 +1658,10 @@ final class ConsolidatedImport
     /**
      * A time deposit line as Import Time Deposit reads it, with the date its principal is entered on: [row, date, the
      * problem of its own cut-off date or null]. The product may be written by its code or its name. A blank term is the
-     * product's term, a blank maturity date the date deposited plus the term (CsvImports::checkTd). $pageCut: the
-     * cut-off date of the page, which the time deposit's own cut-off date may not be after.
+     * product's term, a blank maturity date the date deposited plus the term (CsvImports::checkTd). Its own cut-off date
+     * may be later than the page's (said in a note by the check).
      */
-    private static function tdRow(array $l, string $code, string $name, array $o, string $pageCut = ''): array
+    private static function tdRow(array $l, string $code, string $name, array $o): array
     {
         $r = ['_line' => (int)$l['line_no'], 'member_code' => $code, 'member_name' => $name];
         foreach (self::TD_MAP as $k => $t) {
@@ -1546,8 +1685,6 @@ final class ConsolidatedImport
                 $problem = 'The cut-off date "' . $given . '" is not a date: write it as YYYY-MM-DD or MM/DD/YYYY.';
             } elseif ($d > today()) {
                 $problem = 'The cut-off date ' . fdate($d) . ' is after today.';
-            } elseif ($pageCut !== '' && $d > $pageCut) {
-                $problem = 'The cut-off date of the time deposit (' . fdate($d) . ') is after the cut-off date of the page (' . fdate($pageCut) . ').';
             } else {
                 $post = $d;
             }
@@ -1683,10 +1820,16 @@ final class ConsolidatedImport
                 $err($mid, 'The water account no. "' . $no . '" may have up to 50 letters, numbers, spaces, periods, underscores, slashes and hyphens.', ['water_account_no']);
                 return null;
             }
-            // the same account no. on another member's line of the file
-            $first = DB::value("SELECT MIN(line_no) FROM coop_import_lines WHERE batch_id = :b AND kind = 'member' AND status IN ('pending', 'saved') AND key_water = :k AND id <> :id",
-                ['b' => $b['id'], 'k' => mb_strtolower(mb_substr($no, 0, 60)), 'id' => $mid]);
-            if ($first && (int)$first < (int)$ml['line_no']) {
+            // the same account no. on another member's line of the file (its account, or another account of it)
+            $k = mb_strtolower(mb_substr($no, 0, 60));
+            $first = (int)DB::value("SELECT MIN(line_no) FROM coop_import_lines WHERE batch_id = :b AND kind = 'member' AND status IN ('pending', 'saved') AND key_water = :k AND id <> :id",
+                ['b' => $b['id'], 'k' => $k, 'id' => $mid]);
+            foreach (self::moreWater($b)[$k] ?? [] as $other) {
+                if ($other !== (int)$ml['line_no'] && (!$first || $other < $first)) {
+                    $first = $other;
+                }
+            }
+            if ($first && $first < (int)$ml['line_no']) {
                 $err($mid, 'Water account no. ' . $no . ' is also on line ' . $first . ' of the file (another member).', ['water_account_no']);
                 return null;
             }
@@ -1758,6 +1901,70 @@ final class ConsolidatedImport
             }
         }
         return null;
+    }
+
+    /**
+     * The product codes the lines name that are not set up: ["Savings & Deposit Products has no savings product 1, 3 (7,752
+     * lines)", ...], from the messages of the lines in red (the same message for every line of a code)
+     */
+    private static function missingProducts(array $b): array
+    {
+        $found = [];
+        foreach (DB::all("SELECT kind, errors, COUNT(*) AS n FROM coop_import_lines WHERE batch_id = :b AND status = 'pending' AND bad = 1 AND kind IN ('savings', 'td', 'loan')
+                            AND errors LIKE '%is not a%product.%' GROUP BY kind, errors", ['b' => $b['id']]) as $r) {
+            foreach ((array)json_decode((string)$r['errors'], true) as $e) {
+                if (preg_match('/^(?:Savings code|Product|Loan) "?(.+?)"? is not a (savings|time deposit|loan) product\.$/u', (string)$e, $m)) {
+                    $found[$m[2]]['codes'][$m[1]] = true;
+                    $found[$m[2]]['lines'] = ($found[$m[2]]['lines'] ?? 0) + (int)$r['n'];
+                }
+            }
+        }
+        $out = [];
+        foreach (['savings' => ['Savings & Deposit Products has no savings product', 'savings'], 'time deposit' => ['Savings & Deposit Products has no time deposit product', 'time deposit'],
+                  'loan' => ['Loan Products has no loan product', 'loan']] as $k => [$words, $what]) {
+            if (!empty($found[$k])) {
+                $codes = array_keys($found[$k]['codes']);
+                natsort($codes);
+                $out[] = $words . ' ' . self::andList(array_map('strval', $codes), 'or') . ' (' . number_format($found[$k]['lines']) . ' ' . $what . ' line' . ($found[$k]['lines'] === 1 ? '' : 's') . ')';
+            }
+        }
+        return $out;
+    }
+
+    /** A class of Class List by its name (any capitals and spacing), or null */
+    private static function classNamed(string $name): ?array
+    {
+        $by = self::memo('classes_by_name', function () {
+            $out = [];
+            foreach (Classes::ready() ? DB::all('SELECT * FROM classes') : [] as $c) {
+                $out[self::classKey((string)$c['name'])] = $c;
+            }
+            return $out;
+        });
+        return $by[self::classKey($name)] ?? null;
+    }
+
+    private static function classKey(string $name): string
+    {
+        return mb_strtolower(trim((string)preg_replace('/[\s\x{00A0}]+/u', ' ', $name)));
+    }
+
+    /** The other water accounts of the members of a file (rows under a member naming another account): account no. => member line nos. */
+    private static function moreWater(array $b): array
+    {
+        return self::memo('more_water_' . $b['id'], function () use ($b) {
+            $out = [];
+            foreach (DB::all("SELECT line_no, vals FROM coop_import_lines WHERE batch_id = :b AND kind = 'member' AND status IN ('pending', 'saved') AND vals LIKE '%more%water%'",
+                         ['b' => $b['id']]) as $r) {
+                foreach ((array)(json_decode((string)$r['vals'], true)['_more_water'] ?? []) as $wv) {
+                    $no = mb_strtolower(mb_substr(trim((string)($wv['water_account_no'] ?? '')), 0, 60));
+                    if ($no !== '') {
+                        $out[$no][] = (int)$r['line_no'];
+                    }
+                }
+            }
+            return $out;
+        });
     }
 
     /**
@@ -2085,7 +2292,30 @@ final class ConsolidatedImport
             'ready' => $pending > 0 && !$bad && !$unchecked && !$general && $b['status'] !== 'saved', 'status' => $b['status'],
             'saved_members' => $kinds['member']['saved'], 'members' => $kinds['member']['lines'] + $kinds['member']['saved'],
             // the bill balances of the file that were blank or zero: no line was made for them
-            'skipped_bills' => (int)($b['result']['skipped_bills'] ?? 0)];
+            'skipped_bills' => (int)($b['result']['skipped_bills'] ?? 0), 'notices' => $b['status'] === 'saved' ? [] : self::notices($b)];
+    }
+
+    /** What saving the file will also do, said under the message above Save: the classes of the file added to Class List */
+    private static function notices(array $b): array
+    {
+        $new = [];
+        foreach ((array)($b['result']['classes'] ?? []) as $cn) {
+            if (self::classNamed((string)$cn) === null) {
+                $new[] = (string)$cn;
+            }
+        }
+        if (!$new) {
+            return [];
+        }
+        return [(count($new) === 1 ? 'Class ' . $new[0] . ' (the Class column of the file) is not on Class List: it is' : 'Classes ' . self::andList($new) . ' (the Class column of the file) are not on Class List: they are')
+            . ' added to it when the file is saved, and the journal entries of the lines carry them.'];
+    }
+
+    /** "A, B and C" (or "A, B or C") */
+    private static function andList(array $items, string $and = 'and'): string
+    {
+        $items = array_values($items);
+        return count($items) > 1 ? implode(', ', array_slice($items, 0, -1)) . ' ' . $and . ' ' . end($items) : (string)($items[0] ?? '');
     }
 
     /** What stops the whole file, said above the lines */
@@ -2105,10 +2335,17 @@ final class ConsolidatedImport
             $out[] = 'Choose the balancing GL account of the loans (Values for the blank cells).';
         }
         if ($kinds['bill']['lines'] && function_exists('bbu_class_problem')) {
-            $journal = (int)DB::value("SELECT COUNT(*) FROM coop_import_lines WHERE batch_id = :b AND kind = 'bill' AND status = 'pending' AND (key_no IS NULL OR key_no <> 'share_capital')", ['b' => $b['id']]);
+            // the bill balances with no class of their own (the Class column) take the class chosen on the page
+            $journal = (int)DB::value("SELECT COUNT(*) FROM coop_import_lines WHERE batch_id = :b AND kind = 'bill' AND status = 'pending' AND (key_no IS NULL OR key_no <> 'share_capital')
+                                          AND vals NOT LIKE '%\"bill\\_class\":%'", ['b' => $b['id']]);
             if ($journal && ($p = bbu_class_problem($o['class_id'] ?? null))) {
                 $out[] = $p;
             }
+        }
+        // products the file names that are not set up: said once, for all their lines
+        $missing = self::missingProducts($b);
+        if ($missing) {
+            $out[] = implode('; ', $missing) . ': set them up first (their GL accounts and rates), or have the Super Admin copy them from another company (Platform > the company > Products and classes). Then press Check again.';
         }
         return $out;
     }
@@ -2206,6 +2443,13 @@ final class ConsolidatedImport
         // a bill balance: its billing type and charge category (one worked out from the other is shown filled in)
         if ($kind === 'bill') {
             $mapped['bill_type'] = $mapped['bill_charge_code'] = true;
+            if (isset($mapped['water_account_no'])) {
+                $mapped['bill_account_no'] = true;
+            }
+        }
+        // the class of the row: each line's own
+        if (isset($mapped['class']) && isset(self::REPEAT[$kind])) {
+            $mapped[$kind . '_class'] = true;
         }
         $out = [];
         foreach ($fields as $k => $c) {
@@ -2485,6 +2729,8 @@ final class ConsolidatedImport
         $made = ['members' => 0, 'savings' => 0, 'tds' => 0, 'loans' => 0, 'bills' => 0, 'water' => 0, 'fsc' => 0];
         $refs = [];          // line id => what it became
         $problem = null;
+        $keepNo = CsvImports::$asFormerSystem;
+        CsvImports::$asFormerSystem = true;
         try {
             DB::tx(function () use ($b, $memberIds, $o, $file, &$made, &$refs) {
                 $all = DB::all("SELECT * FROM coop_import_lines WHERE batch_id = :b AND status = 'pending' AND member_line_id IN (" . implode(',', $memberIds) . ') ORDER BY line_no FOR UPDATE',
@@ -2525,6 +2771,14 @@ final class ConsolidatedImport
                     }
                     $newRows[$mid] = $row;
                 }
+                // a member without a member no. in the file: the next member no. that no member of the file has (a number
+                // drawn now must not take the number of a member saved later)
+                foreach ($newRows as &$row) {
+                    if (trim((string)$row['member_no']) === '') {
+                        $row['member_no'] = self::freeMemberNo($b);
+                    }
+                }
+                unset($row);
                 $memberOf = [];      // member line => the member on file
                 if ($newRows) {
                     $r = CsvImports::post('members', array_values($newRows), [], $file, self::PAGE);
@@ -2541,40 +2795,70 @@ final class ConsolidatedImport
                     }
                 }
                 // 2. the water-service accounts, before the bill balances: an account no. not on file recorded with its
-                // number, an account opened from a rate code and pipe size, or the account named (the member's from now on)
-                $waterNo = [];
+                // number, an account opened from a rate code and pipe size, or the account named (the member's from now on);
+                // the member's first, then each other account the rows under the member name
+                $waterNo = [];       // member line => [the account as the file names it (lower case) => its account no. on file]
                 foreach ($ctx as $mid => $c) {
-                    if (!$c['water']) {
-                        continue;
-                    }
                     $m = $memberOf[$mid];
-                    if ($c['water']['virtual']) {
-                        $pkey = MemberDefaults::openWaterAccount((int)$m['id'], $c['water']['open'], self::PAGE,
-                            'Water-service account of member ' . $m['member_no'] . ', recorded by the Consolidated Import (' . $file . ')');
-                        $waterNo[$mid] = (string)(DB::value('SELECT account_number FROM water_accounts WHERE pkey = :p', ['p' => $pkey]) ?: $pkey);
-                        $refs[$mid] .= ', water account ' . $waterNo[$mid] . ' ' . ($c['water']['open']['account_number'] !== '' ? 'recorded' : 'opened');
-                        $made['water']++;
-                    } else {
-                        $waterNo[$mid] = $c['water']['no'];
-                        if (!$c['existing']) {
-                            DB::update('members', ['water_account_id' => $c['water']['pkey']], 'id = :id', ['id' => $m['id']]);
-                            $refs[$mid] .= ', water account ' . $waterNo[$mid];
+                    foreach ($c['waters'] as $key => $w) {
+                        if ($w['virtual']) {
+                            $pkey = MemberDefaults::openWaterAccount((int)$m['id'], $w['open'], self::PAGE,
+                                'Water-service account of member ' . $m['member_no'] . ', recorded by the Consolidated Import (' . $file . ')');
+                            $waterNo[$mid][$key] = (string)(DB::value('SELECT account_number FROM water_accounts WHERE pkey = :p', ['p' => $pkey]) ?: $pkey);
+                            $refs[$mid] .= ', water account ' . $waterNo[$mid][$key] . ' ' . ($w['open']['account_number'] !== '' ? 'recorded' : 'opened');
+                            $made['water']++;
+                        } else {
+                            $waterNo[$mid][$key] = (string)$w['no'];
+                            if (!$c['existing'] && $w === $c['water']) {
+                                DB::update('members', ['water_account_id' => $w['pkey']], 'id = :id', ['id' => $m['id']]);
+                                $refs[$mid] .= ', water account ' . $w['no'];
+                            }
+                        }
+                    }
+                }
+                // 2b. the classes the lines name that are not on Class List yet (Financial > Class List), and each line's class
+                $classId = [];       // class key => id
+                $lineClass = function (string $kind, array $l) use (&$classId): ?int {
+                    $cn = trim((string)($l['v'][$kind . '_class'] ?? ''));
+                    return $cn === '' ? null : ($classId[self::classKey($cn)] ?? null);
+                };
+                foreach ($ctx as $mid => $c) {
+                    foreach (self::REPEAT as $kind) {
+                        foreach ($groups[$mid][$kind] ?? [] as $l) {
+                            $cn = trim((string)preg_replace('/[\s\x{00A0}]+/u', ' ', (string)($l['v'][$kind . '_class'] ?? '')));
+                            if ($cn === '' || isset($classId[self::classKey($cn)])) {
+                                continue;
+                            }
+                            $on = self::classNamed($cn);
+                            if (!$on) {
+                                $d = ['name' => mb_substr($cn, 0, 80), 'description' => 'Added by the Consolidated Import (' . mb_substr($file, 0, 150) . ')', 'is_active' => 1,
+                                    'sort_order' => 10 + (int)DB::value('SELECT COUNT(*) FROM classes'), 'created_by' => Auth::id()];
+                                $newId = DB::insert('classes', $d);
+                                Audit::log('create', 'coa', 'class', $newId, $d['name'], ['snapshot' => $d, 'page_key' => self::PAGE]);
+                                Classes::reset();
+                                unset(self::$memo['classes_by_name']);
+                                $on = ['id' => $newId];
+                            }
+                            $classId[self::classKey($cn)] = (int)$on['id'];
                         }
                     }
                 }
                 // 3. savings: each account opened Active with its balance (one voucher per cut-off date and code)
                 $savRows = [];
                 $savIds = [];
+                $savClass = [];
                 foreach ($ctx as $mid => $c) {
                     foreach ($groups[$mid]['savings'] ?? [] as $l) {
                         $savRows[] = self::savingsRow($l, (string)$memberOf[$mid]['member_no'], (string)$memberOf[$mid]['full_name'], (string)$c['cut']);
                         $savIds[] = (int)$l['id'];
+                        $savClass[] = $lineClass('savings', $l);
                     }
                 }
                 $savNo = [];         // savings line => the account no. it became
-                if ($savRows) {
-                    $r = CsvImports::post('savings', $savRows, ['savings_txn_code' => $o['savings_txn_code'], 'cut_off_date' => $o['cut_off_date']], $file, self::PAGE);
-                    foreach ($savIds as $i => $id) {
+                // by the class of the lines (their journal entries carry it; no class: the member's branch's)
+                foreach (self::byClass($savRows, $savIds, $savClass) as $cid => [$rowsOf, $idsOf]) {
+                    $r = CoopLedger::withClass($cid ?: null, fn() => CsvImports::post('savings', $rowsOf, ['savings_txn_code' => $o['savings_txn_code'], 'cut_off_date' => $o['cut_off_date']], $file, self::PAGE));
+                    foreach ($idsOf as $i => $id) {
                         $savNo[$id] = (string)($r['refs'][$i] ?? '');
                         $refs[$id] = 'Account ' . $savNo[$id];
                         $made['savings']++;
@@ -2587,12 +2871,12 @@ final class ConsolidatedImport
                     foreach ($groups[$mid]['td'] ?? [] as $l) {
                         [$r, $post] = self::tdRow($l, (string)$memberOf[$mid]['member_no'], (string)$memberOf[$mid]['full_name'], ['cut_off_date' => $c['cut']] + $o);
                         $codeKey = mb_strtoupper(trim((string)$r['savings_txn_code']) !== '' ? trim((string)$r['savings_txn_code']) : (string)$o['savings_txn_code']);
-                        $tdGroups[$post . '|' . $codeKey][] = [(int)$l['id'], $r];
+                        $tdGroups[$post . '|' . $codeKey . '|' . (int)$lineClass('td', $l)][] = [(int)$l['id'], $r];
                     }
                 }
                 foreach ($tdGroups as $key => $items) {
-                    [$post] = explode('|', $key, 2);
-                    $r = CsvImports::post('time_deposits', array_column($items, 1), ['post_date' => $post, 'savings_txn_code' => $o['savings_txn_code'], 'product' => ''], $file, self::PAGE);
+                    [$post, , $cid] = explode('|', $key, 3);
+                    $r = CoopLedger::withClass((int)$cid ?: null, fn() => CsvImports::post('time_deposits', array_column($items, 1), ['post_date' => $post, 'savings_txn_code' => $o['savings_txn_code'], 'product' => ''], $file, self::PAGE));
                     foreach ($items as $i => [$id]) {
                         $refs[$id] = 'Time deposit ' . ($r['refs'][$i] ?? '');
                         $made['tds']++;
@@ -2616,8 +2900,10 @@ final class ConsolidatedImport
                 // 5. loans: each made Active with its schedule and what was paid (one voucher per cut-off date and account)
                 $loanRows = [];
                 $loanIds = [];
+                $loanClass = [];
                 foreach ($ctx as $mid => $c) {
                     foreach ($groups[$mid]['loan'] ?? [] as $l) {
+                        $loanClass[] = $lineClass('loan', $l);
                         $r = ['_line' => (int)$l['line_no'], 'member_code' => $memberOf[$mid]['member_no'], 'member_name' => $memberOf[$mid]['full_name']];
                         foreach (self::LOAN_MAP as $k => $t) {
                             $r[$t] = trim((string)($l['v'][$k] ?? ''));
@@ -2629,9 +2915,9 @@ final class ConsolidatedImport
                         $loanIds[] = (int)$l['id'];
                     }
                 }
-                if ($loanRows) {
-                    $r = LoanImport::post($loanRows, ['cut_off_date' => $o['cut_off_date'], 'balancing_account' => $o['balancing_account']], $file, self::PAGE);
-                    foreach ($loanIds as $i => $id) {
+                foreach (self::byClass($loanRows, $loanIds, $loanClass) as $cid => [$rowsOf, $idsOf]) {
+                    $r = CoopLedger::withClass($cid ?: null, fn() => LoanImport::post($rowsOf, ['cut_off_date' => $o['cut_off_date'], 'balancing_account' => $o['balancing_account']], $file, self::PAGE));
+                    foreach ($idsOf as $i => $id) {
                         $refs[$id] = 'Loan ' . ($r['refs'][$i] ?? '');
                         $made['loans']++;
                     }
@@ -2641,7 +2927,10 @@ final class ConsolidatedImport
                 $billIds = [];
                 foreach ($ctx as $mid => $c) {
                     foreach ($groups[$mid]['bill'] ?? [] as $l) {
-                        $r = ['_line' => (int)$l['line_no'], '_ref' => 'Row ' . $l['file_row'], 'account_no' => $waterNo[$mid] ?? '', 'member_name' => ''];
+                        // the bill's water account (its row's, else the member's), and its class
+                        $given = mb_strtolower(trim((string)($l['v']['bill_account_no'] ?? '')));
+                        $acct = $given !== '' ? ($waterNo[$mid][$given] ?? '') : ($c['water'] ? ($waterNo[$mid][mb_strtolower((string)$c['water']['no'])] ?? '') : '');
+                        $r = ['_line' => (int)$l['line_no'], '_ref' => 'Row ' . $l['file_row'], 'account_no' => $acct, 'member_name' => '', '_class_id' => $lineClass('bill', $l)];
                         foreach (self::BILL_MAP as $k => $t) {
                             $r[$t] = trim((string)($l['v'][$k] ?? ''));
                         }
@@ -2673,6 +2962,8 @@ final class ConsolidatedImport
             });
         } catch (UserError $e) {
             $problem = $e->getMessage();
+        } finally {
+            CsvImports::$asFormerSystem = $keepNo;
         }
         if ($problem !== null) {
             // nothing of these members was saved: their lines are checked again so the problem shows on them
@@ -2681,6 +2972,52 @@ final class ConsolidatedImport
         }
         DB::update('coop_import_batches', ['updated_at' => date('Y-m-d H:i:s')], 'id = :id', ['id' => $b['id']]);
         return $made;
+    }
+
+    /**
+     * The next member no. (Cooperative > Document Numbering) that is neither on file nor the number of a member of the
+     * file: when the next number is one of the file's, the numbering is moved past the highest number of its form (the
+     * same prefix and digits) the file or the members on file have.
+     */
+    private static function freeMemberNo(array $b): string
+    {
+        $fileNos = self::memo('file_member_nos_' . $b['id'], fn() => array_flip(array_map('mb_strtolower', DB::column(
+            "SELECT key_no FROM coop_import_lines WHERE batch_id = :b AND kind = 'member' AND key_no IS NOT NULL AND status IN ('pending', 'saved')", ['b' => $b['id']]))));
+        $taken = fn(string $no) => isset($fileNos[mb_strtolower($no)]) || DB::value('SELECT id FROM members WHERE member_no = :n', ['n' => $no]);
+        $seq = DB::row("SELECT prefix, next_no, pad FROM sequences WHERE seq_key = 'member'");
+        if ($seq && $taken(Seq::peek('member'))) {
+            $prefix = (string)$seq['prefix'];
+            $max = 0;
+            foreach (array_merge(array_keys($fileNos), DB::column('SELECT member_no FROM members')) as $no) {
+                $no = (string)$no;
+                if ($prefix === '' || str_starts_with(mb_strtolower($no), mb_strtolower($prefix))) {
+                    $digits = substr($no, strlen($prefix));
+                    if ($digits !== '' && ctype_digit($digits) && strlen($digits) <= 9) {
+                        $max = max($max, (int)$digits);
+                    }
+                }
+            }
+            DB::run("UPDATE sequences SET next_no = :n WHERE seq_key = 'member' AND next_no <= :m", ['n' => $max + 1, 'm' => $max]);
+        }
+        for ($try = 0; $try < 1000; $try++) {
+            $no = Coop::nextMemberNo();
+            if (!$taken($no)) {
+                return $no;
+            }
+        }
+        fail('No free member no. was found: check the numbering of members on Cooperative > Document Numbering.');
+    }
+
+    /** Rows to save, grouped by the class of their lines: class id (0: none) => [rows, line ids], each in the order given */
+    private static function byClass(array $rows, array $ids, array $classes): array
+    {
+        $out = [];
+        foreach ($rows as $i => $r) {
+            $k = (int)($classes[$i] ?? 0);
+            $out[$k][0][] = $r;
+            $out[$k][1][] = $ids[$i];
+        }
+        return $out;
     }
 
     // ================================================================== templates

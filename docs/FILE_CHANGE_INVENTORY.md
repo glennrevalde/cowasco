@@ -9,10 +9,10 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 | Cooperative system, changed | 222 |
 | Water system, unchanged (under water/) | 23 |
 | Water system, adapted (under water/) | 215 |
-| New | 482 |
+| New | 487 |
 | Cooperative files not shipped | 1 |
 | Water files not shipped | 61 |
-| **Shipped in total** | **1592** |
+| **Shipped in total** | **1597** |
 
 ## New files
 
@@ -61,6 +61,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `UPGRADE_v70.txt`
 - `UPGRADE_v71.txt`
 - `UPGRADE_v72.txt`
+- `UPGRADE_v73.txt`
 - `app/AccountTypes.php`
 - `app/AssetImport.php`
 - `app/Attachments.php`
@@ -86,6 +87,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `app/Recost.php`
 - `app/ReportPdf.php`
 - `app/SavTxn.php`
+- `app/SetupCopy.php`
 - `app/ShareCapitalBilling.php`
 - `app/SimplePdf.php`
 - `app/WaterAccounts.php`
@@ -174,6 +176,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `assets/manual/img/loan_release__form.jpg`
 - `assets/manual/img/loan_release__voucher.jpg`
 - `assets/manual/img/loan_vouchers__main.jpg`
+- `assets/manual/img/platform_company__copy.jpg`
 - `assets/manual/img/pos_fb__order.jpg`
 - `assets/manual/img/pos_fb__phone.jpg`
 - `assets/manual/img/pos_fb__tab.jpg`
@@ -307,6 +310,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `docs/ADDITIONAL_MODULE_V8_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V9_CHECKLIST.md`
 - `docs/CONSOLIDATED_IMPORT_V72_CHECKLIST.md`
+- `docs/CONSOLIDATED_IMPORT_V73_CHECKLIST.md`
 - `docs/DELIVERY_REPORT.md`
 - `docs/DEPLOYMENT_XAMPP.md`
 - `docs/FILE_CHANGE_INVENTORY.md`
@@ -396,6 +400,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `tests/coop/cases_v70.php`
 - `tests/coop/cases_v71.php`
 - `tests/coop/cases_v72.php`
+- `tests/coop/cases_v73.php`
 - `tests/coop/cases_water.php`
 - `tests/coop/fixtures/v65_biff5.xls`
 - `tests/coop/fixtures/v65_libreoffice.xls`

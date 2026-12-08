@@ -183,6 +183,10 @@
       msg.innerHTML += '<span class="ci-skipped"><i class="bi bi-dash-circle"></i> ' + num(s.skipped_bills) + ' bill balance' + (s.skipped_bills === 1 ? ' was' : 's were')
         + ' blank or zero in the file: no line was made for ' + (s.skipped_bills === 1 ? 'it' : 'them') + '.</span>';
     }
+    // what saving also does (the classes of the file added to Class List)
+    if (!saved && s.notices && s.notices.length) {
+      msg.innerHTML += s.notices.map((n) => '<span class="ci-notice"><i class="bi bi-info-circle"></i> ' + esc(n) + '</span>').join('');
+    }
     if (saveBtn) {
       saveBtn.disabled = !cfg.canSave || !(s.ready || cfg.status === 'saving');
       const left = s.kinds.member.lines;

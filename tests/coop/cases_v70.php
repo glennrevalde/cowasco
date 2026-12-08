@@ -115,7 +115,9 @@ test('Version 70: a water account no. not on file is accepted by the Consolidate
     check(str_contains($errs('V70-004'), 'Enter the date of birth. It may be left blank only for ') && str_contains($errs('V70-004'), 'Associate - Joint')
         && str_contains($errs('V70-004'), 'Regular - Joint') && str_contains($errs('V70-004'), 'Associate - Institutional') && in_array('birth_date', $by['V70-004']['cells'], true),
         'a regular member with no date of birth: in red, the types that may leave it blank named (' . $errs('V70-004') . ')');
-    check(str_contains($errs('V70-005'), 'The same name, with no date of birth, is also on line ' . $by['V70-001']['line'] . ' of the file'), 'the same joint name twice with no date of birth: in red');
+    // (version 73: each with a member no. of the former system, both are imported, said in a note)
+    check(str_contains(implode(' ', $by['V70-005']['notes']), 'The same name, with no date of birth, is also on line ' . $by['V70-001']['line'] . ' of the file, with another member no. Member no. V70-005 is imported as a member of its own'),
+        'the same joint name twice with no date of birth, two member nos.: taken, said');
     check(str_contains($errs('V70-006'), 'Water account no. 741263 is also on line ' . $by['V70-001']['line'] . ' of the file (another member)'), 'a new water account no. on two members: in red');
     check(str_contains($errs('V70-007'), 'The water account no. "A#1/7" may have up to 50 letters, numbers'), 'a water account no. that cannot be one: in red');
     check(str_contains($errs('V70-008'), 'Enter the pipe size of the water-service account to open (or choose it under Values for the blank cells)'), 'a rate code without a pipe size: the pipe size asked');

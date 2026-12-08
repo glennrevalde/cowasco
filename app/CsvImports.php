@@ -23,6 +23,19 @@ final class CsvImports
     /** The lists check() reads are read once a request (the consolidated import checks one member at a time) */
     public static bool $memo = false;
 
+    /**
+     * The records of a former system taken as it has them (Members & Others > Consolidated Import), each said in a note:
+     *  - a member type written as a word that begins the names of several types ("Associate") is the type of the
+     *    member's kind (a person: the individual one; no first name: the institutional one);
+     *  - an institution (an institutional member type) needs no first name: it is saved as an institutional member;
+     *  - a member row with a member no. of its own is imported even when a member with the same name and date of birth
+     *    is on file or earlier in the file under another number (two members there: a Regular and an Associate, or two
+     *    people of one name);
+     *  - a member's second row of one savings product with no account no. is a second account of that product (the
+     *    next account no.).
+     */
+    public static bool $asFormerSystem = false;
+
     private static array $lists = [];
 
     public const KINDS = [
@@ -464,12 +477,64 @@ final class CsvImports
         return $names;
     }
 
+    /**
+     * The member type a file names: its code or its name; else a word that begins the names of several active types
+     * ("Associate" for Associate - Individual, Associate - Joint and Associate - Institutional) is the one of the member's
+     * kind, a person's (a first name given) the individual type, an institution's (no first name) the institutional one,
+     * when there is one such type. Returns [type or null, the word was resolved so (a note is due)].
+     */
+    public static function memberType(string $given, array $types, bool $person): array
+    {
+        $key = mb_strtolower(trim($given));
+        if ($key === '') {
+            return [null, false];
+        }
+        if (isset($types[$key])) {
+            return [$types[$key], false];
+        }
+        $kind = $person ? 'individual' : 'institutional';
+        $hits = [];
+        foreach ($types as $t) {
+            if ((int)$t['is_active'] === 1 && str_starts_with(mb_strtolower((string)$t['name']), $key . ' ')
+                && ((string)($t['member_kind'] ?? '') === $kind || (!$person && self::institutional($t)))) {
+                $hits[(int)$t['id']] = $t;
+            }
+        }
+        return count($hits) === 1 ? [reset($hits), true] : [null, false];
+    }
+
+    /** Whether a member type is for institutions (Associate - Institutional) */
+    public static function institutional(array $type): bool
+    {
+        return (string)($type['member_kind'] ?? '') === 'institutional' || mb_strtolower(trim((string)($type['name'] ?? ''))) === 'associate - institutional';
+    }
+
+    /**
+     * A member row of an institution: its member type is an institutional one and no first name is given (the
+     * institution's name in the last name). It is saved as an institutional member, named by the last name.
+     */
+    public static function institutionRow(array $r, ?array $type): bool
+    {
+        return $type && self::institutional($type) && trim((string)($r['first_name'] ?? '')) === '';
+    }
+
     private static function checkMember(array &$r, array $types, array $branches, array &$seen): array
     {
         $err = [];
         $notes = [];
-        foreach (['last_name' => 'last name', 'first_name' => 'first name', 'middle_name' => 'middle name (write - when there is none)', 'barangay' => 'barangay', 'city' => 'municipality / city', 'province' => 'province'] as $k => $w) {
-            if (trim((string)$r[$k]) === '') {
+        // the member type first: an institution needs no first name, and no date of birth (nor a joint member). A word
+        // that begins the names of several types ("Associate") is the type of the member's kind in the Consolidated
+        // Import (asFormerSystem); Import Members asks for the type
+        [$t, $resolved] = self::$asFormerSystem ? self::memberType((string)$r['member_type'], $types, trim((string)$r['first_name']) !== '')
+            : [$types[mb_strtolower(trim((string)$r['member_type']))] ?? null, false];
+        if ($t && $resolved && (int)$t['is_active'] === 1) {
+            $notes[] = 'Member type "' . trim((string)$r['member_type']) . '" is taken as ' . $t['name'] . ($t['code'] !== '' && $t['code'] !== null ? ' (' . $t['code'] . ')' : '')
+                . (self::institutional($t) ? ', for an institution (no first name).' : ', the member being a person.') . ' Choose another member type to change it.';
+        }
+        $institution = self::$asFormerSystem && self::institutionRow($r, $t);
+        foreach (['last_name' => $institution ? 'name of the institution (in the last name)' : 'last name', 'first_name' => 'first name', 'middle_name' => 'middle name (write - when there is none)',
+                  'barangay' => 'barangay', 'city' => 'municipality / city', 'province' => 'province'] as $k => $w) {
+            if (trim((string)$r[$k]) === '' && !($institution && in_array($k, ['first_name', 'middle_name'], true))) {
                 $err[] = 'Enter the ' . $w . '.';
             }
         }
@@ -478,8 +543,7 @@ final class CsvImports
                 $err[] = 'The ' . str_replace('_', ' ', $k) . ' is longer than ' . $len . ' characters.';
             }
         }
-        // the member type first: a joint or institutional member type needs no date of birth
-        $t = $types[mb_strtolower(trim((string)$r['member_type']))] ?? null;
+        // a joint or institutional member type needs no date of birth
         $noBirth = $t && self::birthOptional($t);
         $birth = CsvReview::date((string)$r['birth_date']);
         if ($r['birth_date'] === '') {
@@ -573,25 +637,35 @@ final class CsvImports
             }
             $seen['no:' . mb_strtolower($no)] ??= (int)$r['_line'];
         }
-        $full = Members::fullName(['last_name' => $r['last_name'], 'first_name' => $r['first_name'], 'middle_name' => self::middle((string)$r['middle_name']), 'suffix' => $r['suffix'] ?? '']);
+        $full = self::fullNameOf($r, $t);
+        // a row with its own member no. (the Consolidated Import): another member of the same name is noted, not refused
+        $keep = self::$asFormerSystem && $no !== '';
+        $same = function (string $msg) use (&$err, &$notes, &$r, $keep, $no) {
+            if ($keep) {
+                $notes[] = $msg . ' Member no. ' . $no . ' is imported as a member of its own, as the former system has it.';
+                $r['_allow_duplicate'] = 1;
+            } else {
+                $err[] = $msg;
+            }
+        };
         if (trim((string)$r['last_name']) !== '' && trim((string)$r['first_name']) !== '' && $birth) {
-            $dup = DB::value('SELECT member_no FROM members WHERE full_name = :n AND birth_date = :b', ['n' => $full, 'b' => $birth]);
+            $dup = DB::value('SELECT member_no FROM members WHERE full_name = :n AND birth_date = :b AND member_no <> :no', ['n' => $full, 'b' => $birth, 'no' => $no]);
             $key = 'nb:' . mb_strtolower($full) . '|' . $birth;
             if ($dup) {
-                $err[] = $full . ', born ' . fdate($birth) . ', is already a member: ' . $dup . '.';
+                $same($full . ', born ' . fdate($birth) . ', is already a member: ' . $dup . '.');
             } elseif (isset($seen[$key])) {
-                $err[] = 'The same person (name and date of birth) is also on line ' . $seen[$key] . ' of the file.';
+                $same('The same person (name and date of birth) is also on line ' . $seen[$key] . ' of the file.');
             }
             $seen[$key] ??= (int)$r['_line'];
-        } elseif (trim((string)$r['last_name']) !== '' && trim((string)$r['first_name']) !== '' && $noBirth && $r['birth_date'] === '') {
+        } elseif (trim((string)$r['last_name']) !== '' && (trim((string)$r['first_name']) !== '' || $institution) && $noBirth && $r['birth_date'] === '') {
             // no date of birth (a joint or institutional member): the same name with no date of birth is the same member,
             // as Member Information takes it
-            $dup = DB::value("SELECT member_no FROM members WHERE full_name = :n AND COALESCE(birth_date, '') = ''", ['n' => $full]);
+            $dup = DB::value("SELECT member_no FROM members WHERE full_name = :n AND COALESCE(birth_date, '') = '' AND member_no <> :no", ['n' => $full, 'no' => $no]);
             $key = 'nb:' . mb_strtolower($full) . '|';
             if ($dup) {
-                $err[] = $full . ', with no date of birth, is already a member: ' . $dup . '.';
+                $same($full . ', with no date of birth, is already a member: ' . $dup . '.');
             } elseif (isset($seen[$key])) {
-                $err[] = 'The same name, with no date of birth, is also on line ' . $seen[$key] . ' of the file.';
+                $same('The same name, with no date of birth, is also on line ' . $seen[$key] . ' of the file.');
             }
             $seen[$key] ??= (int)$r['_line'];
         }
@@ -787,11 +861,18 @@ final class CsvImports
         $empty = null;
         if ($m && $p) {
             $key = 'mp:' . $m['id'] . ':' . $p['id'];
+            $another = false;
             if ($no === '' && isset($seen[$key])) {
-                $err[] = 'Member ' . $m['member_no'] . ' has a ' . $p['name'] . ' row on line ' . $seen[$key] . ' already (give each its account no. to import two accounts).';
+                if (self::$asFormerSystem) {
+                    // the former system has two accounts of the product: a second account (the next account no.)
+                    $notes[] = 'Line ' . $seen[$key] . ' has a ' . $p['name'] . ' balance of member ' . $m['member_no'] . ' too: this one is another ' . $p['name'] . ' account (the next account no.), as the former system has two.';
+                    $another = true;
+                } else {
+                    $err[] = 'Member ' . $m['member_no'] . ' has a ' . $p['name'] . ' row on line ' . $seen[$key] . ' already (give each its account no. to import two accounts).';
+                }
             }
             $seen[$key] ??= (int)$r['_line'];
-            if ($no === '') {
+            if ($no === '' && !$another) {
                 $withTxns = DB::value("SELECT a.account_no FROM sav_accounts a WHERE a.member_id = :m AND a.product_id = :p AND a.status <> 'closed' AND EXISTS (SELECT 1 FROM sav_txns t WHERE t.account_id = a.id)", ['m' => $m['id'], 'p' => $p['id']]);
                 if ($withTxns) {
                     $err[] = 'Member ' . $m['member_no'] . ' already has ' . $p['name'] . ' account ' . $withTxns . ' with transactions.';
@@ -1094,8 +1175,10 @@ final class CsvImports
     private static function postMembers(array $rows, string $pageKey): array
     {
         $types = [];
+        $typeRows = [];
         foreach (Members::types() as $t) {
             $types[(string)($t['code'] ?: $t['id'])] = (int)$t['id'];
+            $typeRows[(string)($t['code'] ?: $t['id'])] = $t;
         }
         $branches = [];
         foreach (Coop::branches() as $b) {
@@ -1117,19 +1200,32 @@ final class CsvImports
                 }
             }
             $x = self::memberExtraData($r);
+            // an institution (an institutional member type, no first name): an institutional member named by the last name
+            $institution = self::institutionRow($r, $typeRows[$r['member_type']] ?? null);
             $id = Members::save($x['member'] + [
-                'member_no' => $no, 'member_kind' => 'individual', 'last_name' => trim((string)$r['last_name']), 'first_name' => trim((string)$r['first_name']),
+                'member_no' => $no, 'member_kind' => $institution ? 'institutional' : 'individual', 'last_name' => trim((string)$r['last_name']), 'first_name' => trim((string)$r['first_name']),
                 'middle_name' => self::middle((string)$r['middle_name']) ?: null, 'suffix' => trim((string)$r['suffix']) ?: null, 'gender' => $r['gender'] ?: null, 'birth_date' => $r['birth_date'] ?: null,
                 'civil_status' => $r['civil_status'] ?: null, 'member_type_id' => $types[$r['member_type']] ?? null,
                 'branch_id' => ($r['branch'] ?? '') !== '' ? ($branches[$r['branch']] ?? null) : Coop::defaultBranchId(), 'membership_date' => $r['membership_date'],
                 'res_street' => trim((string)$r['street']) ?: null, 'res_barangay' => trim((string)$r['barangay']), 'res_city' => trim((string)$r['city']), 'res_province' => trim((string)$r['province']),
                 'mobile' => trim((string)$r['mobile']) ?: null, 'email' => trim((string)$r['email']) ?: null, 'tin' => trim((string)$r['tin']) ?: null,
                 'par_value' => Dec::fix(Dec::of(Coop::setting('default_par_value', '100'))), 'status' => 'active',
-            ] + (!empty($r['_link_party_id']) ? ['link_party_id' => (int)$r['_link_party_id']] : []), $x['tabs'], null, $pageKey);
+            ] + (!empty($r['_link_party_id']) ? ['link_party_id' => (int)$r['_link_party_id']] : [])
+              + ($institution ? ['institution_name' => trim((string)$r['last_name'])] : [])
+              + (!empty($r['_allow_duplicate']) ? ['allow_duplicate' => 1] : []), $x['tabs'], null, $pageKey);
             $out[$i] = (string)DB::value('SELECT member_no FROM members WHERE id = :id', ['id' => $id]);
         }
         ksort($out);
         return array_values($out);
+    }
+
+    /** The full name a member row is saved with: an institution's, its name (the last name); a person's, as Member Information makes it */
+    public static function fullNameOf(array $r, ?array $type): string
+    {
+        if (self::institutionRow($r, $type)) {
+            return Members::fullName(['member_kind' => 'institutional', 'institution_name' => trim((string)$r['last_name'])]);
+        }
+        return Members::fullName(['last_name' => $r['last_name'], 'first_name' => $r['first_name'], 'middle_name' => self::middle((string)($r['middle_name'] ?? '')), 'suffix' => $r['suffix'] ?? '']);
     }
 
     /** The other details of a checked member row: ['member' => columns of the member record, 'tabs' => the lists of Member Information] */
@@ -1194,6 +1290,7 @@ final class CsvImports
             $groups[$r['cut_off_date'] . '|' . $r['savings_txn_code']][$i] = $r;
         }
         $out = [];
+        $used = [0];         // the accounts this upload has put a balance in: a second row of a product opens another
         foreach ($groups as $key => $grp) {
             [$date, $codeKey] = explode('|', $key);
             $c = Savings::code($codeKey);
@@ -1216,10 +1313,12 @@ final class CsvImports
                 $p = $products[$r['savings_code']];
                 $opened = $r['opened_on'] !== '' ? $r['opened_on'] : $date;
                 $id = trim((string)$r['account_no']) === ''
-                    ? DB::value("SELECT a.id FROM sav_accounts a WHERE a.member_id = :m AND a.product_id = :p AND a.status <> 'closed' AND NOT EXISTS (SELECT 1 FROM sav_txns t WHERE t.account_id = a.id) ORDER BY a.id LIMIT 1", ['m' => $m['id'], 'p' => $p['id']])
+                    ? DB::value("SELECT a.id FROM sav_accounts a WHERE a.member_id = :m AND a.product_id = :p AND a.status <> 'closed' AND NOT EXISTS (SELECT 1 FROM sav_txns t WHERE t.account_id = a.id)
+                                   AND a.id NOT IN (" . implode(',', array_map('intval', $used)) . ") ORDER BY a.id LIMIT 1", ['m' => $m['id'], 'p' => $p['id']])
                     : null;
                 // an account of the former system: opened whatever member types the product is open to
                 $id = $id ? (int)$id : Savings::open((int)$m['id'], (int)$p['id'], null, $opened, trim((string)$r['passbook_no']) ?: null, 'sav.accounts', null, true);
+                $used[] = (int)$id;
                 $upd = ['status' => 'active', 'approved_by' => Auth::id(), 'approved_at' => date('Y-m-d H:i:s'), 'opened_on' => $opened];
                 if (trim((string)$r['account_no']) !== '') {
                     $upd['account_no'] = mb_substr(trim((string)$r['account_no']), 0, 30);

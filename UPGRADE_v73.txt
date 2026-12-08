@@ -1,0 +1,92 @@
+G-SMaRT Integrated Cooperative System - version 73 (2026-12-08)
+=================================================================
+
+Members & Others > Consolidated Import takes the file of the former system as it is (consolidated_import_rows_under_
+the_member_10.xlsx: "Never ever change the excel, if u have something to change, its in the system to successfully
+import"), and Platform > Company gets "Products and classes": a new company copies the products and classes of a company
+that has them.
+
+This package holds only the files changed or added since version 72. Copy the folder over your installation, keeping
+the folder structure. config/config.php is not included and is never changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 72 must be in place first (and version 71 before it).
+
+What to run on the database
+---------------------------
+Nothing. Version 73 has no database update: the tables are as in version 72. Press Ctrl+F5 once in the browser.
+
+Why file 10 had 12,820 lines in red on ByteMe
+---------------------------------------------
+Checked here on a new company made the way the platform makes ByteMe, the file gave the same 12,820 lines in red:
+  - 8,417 savings, time deposit and loan lines: ByteMe has no savings product 1, 3, 4 or 6, no time deposit product 19
+    and none of the 22 loan products (2 to 28). A company the platform sets up gets the set-up lists of its template,
+    never its products or classes.
+  - 3,752 members: the member type "Associate" (three member types begin with it).
+  - 83 institutions: no first name.
+  - 568 water bills: 351 members have two or more water accounts (526 accounts more than members); only the first was
+    taken, so the bills of the other accounts fell on the first account, two on one date.
+  - 7 loans and 1 time deposit: their own cut-off dates (12/02, 12/03 and 12/05/2026) after the page's (11/30/2026).
+  - 1 member: Salacut, Vicenta Maria Lourdes, member 103348 (Regular) and member 104016 (Associate), one name and
+    date of birth.
+  - 8 savings lines: a member's second line of one savings product.
+  - Above the lines: "Set up the classes first": ByteMe has no class; the file's Class column (MAIN, CREDIT) was not read.
+After version 73 and the copy of the products from TEST 2, the whole file is good and saves: 5,752 members, 7,752 savings
+accounts, 33 time deposits, 632 loans, 8,118 water bills on 3,535 water accounts, the classes MAIN and CREDIT on their
+journal entries, the trial balance even.
+
+What changed
+------------
+Platform > Company: Products and classes (the Super Admin)
+- A card on the page of a company: how many savings & deposit products, loan products and classes it has, "Copy from"
+  another company of the platform and "Show what is copied": the classes (by name), the savings, share capital and
+  time deposit products with their interest rates, the loan products with their interest rates and charges, the loan
+  charges (by code) that the company does not have yet, and any GL account they use that it lacks. "Copy into ..."
+  copies them. What the company has already is left as it is. Their GL accounts, member types and passbook types are
+  those of the company with the same codes (passbook types by name); a GL account it lacks is copied first, under the
+  account above it. Recorded in the company's audit trail and the platform audit log.
+- For ByteMe: Platform > Companies > ByteMe > Products and classes > Copy from COWASCO MULTI-PURPOSE COOPERATIVE - TEST 2
+  > Show what is copied > Copy into ByteMe. Then, in ByteMe, open the file on Consolidated Import and press Check again.
+
+The Consolidated Import: the file as the former system has it
+- The products not set up are said once above the lines, with how many lines they hold ("Savings & Deposit Products
+  has no savings product 1, 3, 4 or 6 (7,752 savings lines); ... set them up first (their GL accounts and rates), or
+  have the Super Admin copy them from another company (Platform > the company > Products and classes).").
+- Member type "Associate": the individual type for a person (Associate - Individual), the institutional one for a
+  member with no first name, said under the line. Import Members still asks.
+- An institution (Associate - Institutional) needs no first name: its name is the last name; saved as an
+  institutional member named by it.
+- Two members of one name and date of birth, each with a member no. of the former system: both imported, the second
+  with a note. A member with no member no. in the file gets the next member no. no member of the file has (before, a
+  number drawn for it could be the number of a member saved later, and saving stopped there).
+- The Class column: each savings balance, time deposit, loan and bill balance carries the class of its row (a row with
+  none, the member's row's), shown under the line; its journal entry is posted under it. A class not on Class List is
+  added to it when the file is saved, said once above Save ("Classes MAIN and CREDIT (the Class column of the file) are
+  not on Class List: they are added to it when the file is saved ..."). The page's class is then needed only for bills
+  with no class.
+- A member with several water accounts: each row under the member names the account of its bills (water_account_no).
+  Each account is recorded for the member, each bill posted to its own account (a "Water account no." column on the
+  bill lines).
+- A second water bill of an account dated the same day is another bill of that day, in a billing period of its own,
+  FORMER-<yyyymmdd>-2 (one in file 10: account 71804, 12/02/2025).
+- A cut-off date of the file later than the page's (the member's, a balance's, a loan's or a time deposit's own) is
+  taken with a note ("... is after the cut-off date of the page (11/30/2026): taken as the file has it."). A bill dated
+  after its cut-off (the member's, else the page's) is still in red, and so is a time deposit deposited after its
+  cut-off date.
+- A member's second line of one savings product (no account no.) is a second account of that product.
+- The column water_meter_no is left out: this program keeps no meter no. on a water account (the column shows as Not
+  imported).
+
+The pages and the manual
+- The format card of the Consolidated Import, the hint of the Class of the bill balances, the notices above Save.
+- The User's Manual: chapter 13 (Consolidated Import: a new section "The file as the former system has it", the cut-off
+  date, what is checked, water bills) and the Super Admin chapter (Company Details: "Products and classes", with a
+  picture). Search index rebuilt.
+
+Files of this package
+---------------------
+app/ConsolidatedImport.php, app/CsvImports.php, app/SetupCopy.php (new), assets/css/app.css,
+assets/js/consolidated_import.js, assets/manual/img/platform_company__copy.jpg (new),
+modules/coop/consolidated_import.php, modules/platform/company.php, views/manual/chapters/13-cooperative.html,
+views/manual/chapters/13-super-admin.html, views/manual/search.json, water/common/billBalanceUploadHelpers.php, the tests
+(tests/coop/cases_v73.php and the others changed, tests/platform/provision_test.php, tests/water/e2e_http.php) and the
+documents (this file, docs/CONSOLIDATED_IMPORT_V73_CHECKLIST.md and the others changed).

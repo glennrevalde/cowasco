@@ -2880,7 +2880,7 @@ Checks::section('v72 Consolidated Import: blank or zero bill balances left out; 
 $admin->get($ci);
 Checks::true('the format: blank or zero bill balances make no line, the billing type from the charge category, the product\'s term', $admin->status === 200 && !$bad64($admin->body)
     && str_contains($admin->body, '<strong>Bill balances:</strong> a blank or zero balance makes no line.') && str_contains($admin->body, 'the water bill\'s code is a <em>Water Bill</em>')
-    && str_contains($admin->body, 'A blank <code>td_term</code> takes the term of the time deposit product') && str_contains($admin->body, 'No date of the file may be after the cut-off date of the page'));
+    && str_contains($admin->body, 'A blank <code>td_term</code> takes the term of the time deposit product') && str_contains($admin->body, 'A cut-off date of the file later than the page'));
 $wcode72 = (string)$q('SELECT code FROM bill_codes WHERE code_id = :c', ['c' => water_billing_reserved_bill_code_id(DB::pdo())]);
 // a charge code no active recurring plan bills: One-Time
 $one72 = (string)$q("SELECT code FROM bill_codes WHERE code_id <> :r AND type <> 'Inventory' AND ar_account IS NOT NULL AND income_account IS NOT NULL
@@ -2922,7 +2922,7 @@ Checks::true('the water bill\'s code (in other capitals and spacing): good, its 
     && str_contains(implode(' ', $w72['notes'] ?? []), 'Billing type Water Bill, worked out from the charge category ' . $wcode72)
     && str_contains(implode(' ', $w72['notes'] ?? []), 'in the billing period FORMER-' . str_replace('-', '', $cut72)), json_encode($w72));
 Checks::true('a code no recurring plan bills, in small letters: One-Time, filled in', ($b72[1]['errors'] ?? ['x']) === [] && ($b72[1]['filled']['bill_type'] ?? '') === 'One-Time', json_encode($b72[1] ?? []));
-Checks::eq('a bill dated after the cut-off date of the page: in red', ['The bill date ' . fdate($late72) . ' is after the cut-off date of the page (' . fdate($cut72) . '): a balance of the former system is of a bill made by then.'], $b72[2]['errors'] ?? []);
+Checks::eq('a bill dated after the cut-off date: in red', ['The bill date ' . fdate($late72) . ' is after the cut-off date (' . fdate($cut72) . '): a balance of the former system is of a bill made by then.'], $b72[2]['errors'] ?? []);
 $td72 = $lines72('td')[0] ?? [];
 Checks::true('the time deposit with no term: the product\'s term (365 days, not the 366 days between the dates) and its rate, filled in', ($td72['errors'] ?? ['x']) === []
     && ($td72['filled']['td_term'] ?? '') === '365 days' && ($td72['filled']['td_rate'] ?? '') === '5.25', json_encode($td72));
@@ -2957,6 +2957,67 @@ Checks::true('Import Time Deposit: a blank term is the product\'s term', $admin-
     && (str_contains($admin->body, 'blank, the term of the time deposit product (Savings &amp; Deposit Products)') || str_contains($admin->body, 'blank, the term of the time deposit product (Savings & Deposit Products)')));
 $admin->get('water/views/bill_balance_upload.php');
 Checks::true('Upload Bill Balances: its uploads show the water bills (a Water Bill column)', $admin->status === 200 && !$bad64($admin->body) && str_contains($admin->body, '<th class="num">Water Bill</th>'));
+Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
+
+// ======================================================================================== v73 (file 10 as it is)
+Checks::section('v73 Consolidated Import: the file as the former system has it ("Associate", an institution with no first name, the Class column, a member with several water accounts, two water bills of one day)');
+$cut73 = date('Y-m-d', strtotime($today . ' -3 days'));
+$bd73 = date('Y-m-d', strtotime($today . ' -10 days'));
+$due73 = date('Y-m-d', strtotime($today . ' -3 days'));
+$ciCsv73 = "member_no,last_name,first_name,middle_name,birth_date,member_type,membership_date,barangay,city,province,Class,water_account_no,water_zone,savings_code,savings_balance,bill_type,bill_charge_code,bill_balance,bill_date,bill_due_date,cut_off_date\n"
+    . "E73-001,Abadiano,Justino,-,2000-01-01,Associate,2026-01-01,Langtad,Argao,Cebu,MAIN73,,,03,3400.00,,,,,,$cut73\n"
+    . ",,,,,,,,,,MAIN73,E73-W011,7,,,Post Billing,$wcode72,441.70,$bd73,$due73,\n"
+    . ",,,,,,,,,,MAIN73,E73-W012,7,,,Post Billing,$wcode72,145.50,$bd73,$due73,\n"
+    . ",,,,,,,,,,MAIN73,E73-W012,,,,Post Billing,$wcode72,120.00,$bd73,$due73,\n"
+    . ",E73 AQUA SOFT REFILLING,,-,,Associate - Institutional,2026-01-01,Poblacion,Argao,Cebu,CREDIT73,,,03,500.00,,,,,,$cut73\n";
+$ciPost($admin, ['a' => 'create', 'file_name' => 'transition_e2e73.csv', 'bytes' => (string)strlen($ciCsv73)]);
+$c73 = (int)($admin->json['id'] ?? 0);
+$ciPost($admin, ['a' => 'chunk', 'id' => (string)$c73, 'index' => '0'], $ciCsv73);
+$ciPost($admin, ['a' => 'parse', 'id' => (string)$c73]);
+$admin->post($ci . '&id=' . $c73, ['_csrf' => $admin->csrf(), 'action' => 'options', 'id' => (string)$c73, 'cut_off_date' => $cut73, 'savings_txn_code' => 'INI', 'balancing_account' => '3900',
+    'class_id' => '', 'installments' => '1', 'payment_mode' => 'Monthly', 'water_rate_code' => '', 'water_pipe_size' => '']);
+for ($i = 0; $i < 50; $i++) {
+    $ciPost($admin, ['a' => 'check', 'id' => (string)$c73]);
+    if (!empty($admin->json['done']) || $admin->status !== 200) {
+        break;
+    }
+}
+$sum73 = ConsolidatedImport::summary(ConsolidatedImport::batch($c73));
+Checks::eq('every line good with no class chosen on the page (the Class column gives them)', [0, [], true], [$sum73['bad'], $sum73['general'], $sum73['ready']]);
+Checks::eq('the classes to add said once above Save', ['Classes MAIN73 and CREDIT73 (the Class column of the file) are not on Class List: they are added to it when the file is saved, and the journal entries of the lines carry them.'], $sum73['notices']);
+$admin->get($ci . '&a=lines&id=' . $c73 . '&kind=member');
+$m73 = array_values((array)($admin->json['lines'] ?? []));
+Checks::true('"Associate" taken as Associate - Individual for the person; the institution with no first name good', ($m73[0]['errors'] ?? ['x']) === [] && ($m73[1]['errors'] ?? ['x']) === []
+    && str_contains(implode(' ', $m73[0]['notes'] ?? []), 'Member type "Associate" is taken as Associate - Individual')
+    && str_contains(strip_tags((string)($m73[0]['info'] ?? '')), 'water account E73-W011 to record, water account E73-W012 to record'), json_encode($m73[0] ?? []));
+$admin->get($ci . '&a=lines&id=' . $c73 . '&kind=bill');
+$bl73 = array_values((array)($admin->json['lines'] ?? []));
+Checks::eq('each bill on its row\'s water account', ['E73-W011', 'E73-W012', 'E73-W012'], array_map(fn($l) => $l['values']['bill_account_no'] ?? '', $bl73));
+Checks::true('the second bill of one account and day: another bill, in its own period FORMER-<date>-2', ($bl73[2]['errors'] ?? ['x']) === []
+    && str_contains(implode(' ', $bl73[2]['notes'] ?? []), 'in the billing period FORMER-' . str_replace('-', '', $bd73) . '-2.'), json_encode($bl73[2] ?? []));
+$admin->get($ci . '&id=' . $c73);
+Checks::true('the review page shows (no PHP error)', $admin->status === 200 && !$bad64($admin->body));
+for ($i = 0; $i < 50; $i++) {
+    $ciPost($admin, ['a' => 'save', 'id' => (string)$c73]);
+    if (!empty($admin->json['done']) || $admin->status !== 200) {
+        break;
+    }
+}
+Checks::true('Save: the two members saved', ($admin->json['done'] ?? false) === true && ($admin->json['saved'] ?? 0) === 2, substr($admin->body, 0, 300));
+Checks::eq('...the classes added to Class List', 2, (int)$q("SELECT COUNT(*) FROM classes WHERE name IN ('MAIN73', 'CREDIT73')"));
+$mem73 = DB::row("SELECT m.*, t.name AS tname FROM members m JOIN member_types t ON t.id = m.member_type_id WHERE m.member_no = 'E73-001'");
+$inst73 = DB::row("SELECT m.*, t.name AS tname FROM members m JOIN member_types t ON t.id = m.member_type_id WHERE m.full_name = 'E73 AQUA SOFT REFILLING'");
+Checks::eq('...the person an Associate - Individual, the institution an institutional member', ['Associate - Individual', 'Associate - Institutional', 'institutional'],
+    [$mem73['tname'] ?? '', $inst73['tname'] ?? '', $inst73['member_kind'] ?? '']);
+$w73 = DB::all('SELECT w.account_number, COUNT(b.reading_id) AS n, COALESCE(SUM(b.amount_due), 0) AS amt FROM water_accounts w LEFT JOIN bill_readings b ON b.member_id = w.pkey
+                 WHERE w.party_id = :p GROUP BY w.account_number ORDER BY w.account_number', ['p' => $mem73['party_id'] ?? 0]);
+Checks::eq('...the member\'s two water accounts, each with its bills', [['E73-W011', 1, 441.7], ['E73-W012', 2, 265.5]], array_map(fn($r) => [$r['account_number'], (int)$r['n'], $money($r['amt'])], $w73));
+$cls73 = DB::column("SELECT DISTINCT c.name FROM journal_lines j JOIN classes c ON c.id = j.class_id WHERE j.txn_id IN (SELECT t.txn_id FROM sav_txns t JOIN sav_accounts a ON a.id = t.account_id WHERE a.member_id IN (:a, :b)) ORDER BY c.name",
+    ['a' => $mem73['id'] ?? 0, 'b' => $inst73['id'] ?? 0]);
+Checks::eq('...the savings balances posted under their rows\' classes', ['CREDIT73', 'MAIN73'], $cls73);
+foreach (DB::column('SELECT pkey FROM water_accounts WHERE party_id = :p', ['p' => $mem73['party_id'] ?? 0]) as $pk) {
+    $accts[] = (int)$pk;
+}
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
 
 // ======================================================================================== final ledger integrity

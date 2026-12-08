@@ -234,7 +234,9 @@ test('Version 56: Consolidated Import checks every line with the checks of the f
     $first = array_values(array_filter(v56Lines((int)$b['id'], 'savings'), fn($x) => $x['member_line'] === $by['(none)']['id']))[0];
     eq($first['errors'], ['Correct the member\'s line (line 1) first.'], '...its account: the member\'s problem said once, on the member\'s line');
     check(str_contains($err('V56-101'), 'date of birth "1990-13-40" is not a date') && in_array('birth_date', $by['V56-101']['cells'], true), 'line of member 101: the date of birth in red (Import Members\' check)');
-    check(str_contains($err('V56-103'), 'The same person (name and date of birth) is also on line') && in_array('last_name', $by['V56-103']['cells'], true), 'the same person twice under two member nos.');
+    // (version 73: each with a member no. of the former system, both are imported, said in a note)
+    check(!str_contains($err('V56-103'), 'The same person') && str_contains(implode(' ', $by['V56-103']['notes']), 'The same person (name and date of birth) is also on line')
+        && str_contains(implode(' ', $by['V56-103']['notes']), 'Member no. V56-103 is imported as a member of its own, as the former system has it.'), 'the same person twice under two member nos.: both taken, said');
     // (version 70: an account no. not on file is recorded with the rate code and pipe size of its row, so both may be given)
     check(!str_contains($err('V56-105'), 'not both') && str_contains($err('V56-105'), 'Rate code "A" is 2 rate codes'), 'a water account no. not on file with a rate code: the account is recorded with it, the rate code of two classifications asked');
     $s = v56Lines((int)$b['id'], 'savings');
@@ -286,8 +288,8 @@ test('Version 56: Consolidated Import checks every line with the checks of the f
     eq([$p['total'], $p['lines'][0]['id']], [1, $by['V56-102']['id']], 'the removed lines listed apart');
     $r = ConsolidatedImport::restore(ConsolidatedImport::batch((int)$b['id']), $r['removed']);
     eq(count($r['restored']), 3, 'put back');
-    check(str_contains(implode(' ', array_values(array_filter(v56Lines((int)$b['id'], 'member'), fn($x) => ($x['values']['member_no'] ?? '') === 'V56-103'))[0]['errors']), 'same person'),
-        '...and the member after it is the same person again');
+    check(str_contains(implode(' ', array_values(array_filter(v56Lines((int)$b['id'], 'member'), fn($x) => ($x['values']['member_no'] ?? '') === 'V56-103'))[0]['notes']), 'same person'),
+        '...and the member after it is the same person again (said)');
     // the values for the blank cells
     $b2 = ConsolidatedImport::setOptions(ConsolidatedImport::batch((int)$b['id']), ['cut_off_date' => date('Y-m-d', strtotime(today() . ' +3 days'))]);
     $sum = ConsolidatedImport::summary($b2);
