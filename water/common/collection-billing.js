@@ -56,6 +56,9 @@
         const parts = String(name || '').split(/[\s,]+/).filter(Boolean);
         return ((parts[0] || '?')[0] + (parts.length > 1 ? parts[1][0] : '')).toUpperCase();
     };
+    // the account under collection: its Water Account No. first (version 75, workbook v34), then its ID
+    const acctLine = m => (m && m.account_number ? 'Water Account No. ' + m.account_number + ', ' : '') + 'Account ID ' + (m ? m.pkey : '');
+    const acctShort = m => (m && m.account_number ? 'Water Account No. ' + m.account_number : 'Account ID ' + (m ? m.pkey : ''));
 
     let st = {kind: null, member: null, data: null, busy: false, seq: 0, opener: null, onSaved: null, date: ''};
 
@@ -104,10 +107,10 @@
         dialog.dataset.kind = kind;
         titleEl.textContent = k.title;
         iconEl.className = 'bi ' + k.icon;
-        subEl.textContent = 'for ' + (st.member.full_name || 'the member') + ' (Account ID ' + st.member.pkey + ')';
+        subEl.textContent = 'for ' + (st.member.full_name || 'the member') + ' (' + acctShort(st.member) + ')';
         byId('qbAvatar').textContent = initials(st.member.full_name);
         byId('qbMemberName').textContent = st.member.full_name || '';
-        byId('qbMemberAcct').textContent = 'Account ID ' + st.member.pkey;
+        byId('qbMemberAcct').textContent = acctLine(st.member);
         Object.values(panes).forEach(p => { p.hidden = true; });
         if (classWrap) classWrap.hidden = true;
         loadingEl.hidden = false;
@@ -131,9 +134,9 @@
             if (data.member) {
                 st.member = Object.assign({}, st.member, data.member);
                 byId('qbMemberName').textContent = data.member.full_name;
-                byId('qbMemberAcct').textContent = 'Account ID ' + data.member.pkey + (data.member.account_number ? ', account no. ' + data.member.account_number : '');
+                byId('qbMemberAcct').textContent = acctLine(data.member);
                 byId('qbAvatar').textContent = initials(data.member.full_name);
-                subEl.textContent = 'for ' + data.member.full_name + ' (Account ID ' + data.member.pkey + ')';
+                subEl.textContent = 'for ' + data.member.full_name + ' (' + acctShort(data.member) + ')';
             }
             loadingEl.hidden = true;
             panes[kind].hidden = false;

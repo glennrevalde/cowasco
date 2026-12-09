@@ -3088,6 +3088,38 @@ $cas->post($mb, ['_csrf' => $cas->csrf(), 'a' => 'save', 'changes' => json_encod
 Checks::true('a user without Batch Member Edit cannot save there', $cas->status !== 200 && DB::value('SELECT occupation FROM members WHERE id = :id', ['id' => $m74['id']]) === 'E74 Vendor', (string)$cas->status);
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
 
+// ======================================================================================== v75 (workbook v34)
+Checks::section('v75 Collections (Cashier): the Water Account No. being paid, over the receivables and with each name found');
+// the member of v73 has two water-service accounts of one name: E73-W011 and E73-W012
+$want75 = [];
+foreach (DB::all('SELECT pkey, account_number FROM water_accounts WHERE party_id = :p', ['p' => $mem73['party_id'] ?? 0]) as $r) {
+    $want75[(int)$r['pkey']] = (string)$r['account_number'];
+}
+ksort($want75);
+$admin->get('water/process/searchAllReceivables.php?q=' . rawurlencode('Abadiano Justino'));
+$got75 = [];
+foreach ((array)$admin->json as $r) {
+    if (isset($want75[(int)($r['pkey'] ?? 0)])) {
+        $got75[(int)$r['pkey']] = (string)($r['account_number'] ?? '(none)');
+    }
+}
+ksort($got75);
+Checks::eq('the search by name: the member\'s two water-service accounts of one name, each with its Water Account No.', array_values($want75), array_values($got75));
+Checks::eq('...those two', ['E73-W011', 'E73-W012'], array_values($want75));
+$pk75 = (int)array_search('E73-W012', $want75, true);
+$admin->get('water/process/searchAllReceivables.php?q=' . rawurlencode('E73-W012'));
+Checks::eq('the search by the Water Account No.: that account alone', [[$pk75, 'E73-W012']], array_map(fn($r) => [(int)($r['pkey'] ?? 0), (string)($r['account_number'] ?? '')], (array)$admin->json));
+$cas->get('water/process/searchAllReceivables.php?q=' . rawurlencode('E73-W011'));
+Checks::eq('...for the cashier too (an account with open items)', ['E73-W011'], array_map(fn($r) => (string)($r['account_number'] ?? ''), (array)$cas->json));
+$cas->get('water/views/water_bills_collection.php?member_id=' . $pk75);
+Checks::true('the page opened on an account (as from the Bill Accounts Center): Receivables for, then Water Account No. E73-W012; the search by water account no.',
+    $cas->status === 200 && str_contains($cas->body, 'id="dispAcctNo"') && str_contains($cas->body, 'Water Account No.:') && str_contains($cas->body, '"account_number":"E73-W012"')
+    && str_contains($cas->body, 'placeholder="Search member name, water account no. or account ID..."') && !$bad64($cas->body), substr(strip_tags($cas->body), 0, 300));
+$admin->get('water/common/collection-billing.js');
+Checks::true('...the billing window over it names the Water Account No. too', $admin->status === 200 && str_contains($admin->body, "'Water Account No. ' + m.account_number"));
+$admin->get('water/views/help_center.php');
+Checks::true('the Help Center explains it (Collect a full or partial customer payment)', $admin->status === 200 && str_contains($admin->body, 'Water Account No. being paid') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

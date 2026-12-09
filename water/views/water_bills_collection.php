@@ -50,7 +50,7 @@ try {
 $preselectedMember = null;
 $preselectedMemberId = (int)($_GET['member_id'] ?? 0);
 if ($preselectedMemberId > 0) {
-    $preselectStmt = $pdo->prepare("SELECT pkey, CONCAT_WS(', ', NULLIF(lastname, ''), NULLIF(firstname, '')) AS full_name FROM water_accounts WHERE pkey = ? AND status = 'A' LIMIT 1");
+    $preselectStmt = $pdo->prepare("SELECT pkey, COALESCE(account_number, '') AS account_number, CONCAT_WS(', ', NULLIF(lastname, ''), NULLIF(firstname, '')) AS full_name FROM water_accounts WHERE pkey = ? AND status = 'A' LIMIT 1");
     $preselectStmt->execute([$preselectedMemberId]);
     $preselectedMember = $preselectStmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
@@ -87,8 +87,19 @@ if (!function_exists('e')) {
         .card { background:var(--white); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-sm); overflow:visible; margin-bottom:20px; }
         .card-head { padding:18px 22px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:#fafafa; border-radius:var(--radius) var(--radius) 0 0; gap:12px; }
         .card-title { font-size:.95rem; font-weight:800; display:flex; align-items:center; gap:8px; color:var(--info); }
-        /* a phone: the member's name follows "Receivables for" on one line, the account ID under it */
-        @media (max-width:560px) { #billsContainer .card-head { flex-wrap:wrap; gap:4px 12px; } #billsContainer .card-title { display:block; line-height:1.35; } }
+        /* the Water Account No. being paid (version 75, workbook v34): after the member's name, as drawn on the workbook */
+        #billsContainer .card-title { flex-wrap:wrap; gap:4px 18px; min-width:0; }
+        #dispMemberAcct { white-space:nowrap; flex-shrink:0; }
+        .rcv-acctno { display:inline-flex; align-items:baseline; gap:6px; font-size:.78rem; font-weight:700; color:var(--text-secondary); white-space:nowrap; }
+        .rcv-acctno strong { font-family:'JetBrains Mono',monospace; font-size:.95rem; font-weight:800; color:var(--text-primary); letter-spacing:.01em; }
+        .rcv-acctno.is-none strong { font-family:'Sora',sans-serif; font-size:.8rem; font-weight:700; color:var(--text-muted); }
+        .search-res-meta strong { color:var(--text-primary); font-weight:800; }
+        /* a phone: the member's name follows "Receivables for" on one line, the Water Account No. and the account ID under it */
+        @media (max-width:560px) {
+            #billsContainer .card-head { flex-wrap:wrap; gap:4px 12px; }
+            #billsContainer .card-title { display:block; line-height:1.35; }
+            .rcv-acctno { display:flex; margin-top:4px; }
+        }
         .card-body { padding:22px; }
         .search-wrap { position:relative; margin-bottom:24px; z-index:50; }
         .form-control { width:100%; padding:12px 16px; border:1.5px solid var(--border); border-radius:var(--radius-sm); font-family:'Sora',sans-serif; font-size:.9rem; transition:border-color .2s; outline:none; }
@@ -462,13 +473,13 @@ if (!function_exists('e')) {
     <div class="cashier-grid">
         <div>
             <div class="search-wrap" id="searchWrap">
-                <input type="text" id="memberSearch" class="form-control" placeholder="Search member name or account ID..." autocomplete="off" data-inc-list="#searchDropdown" data-inc-item=".search-result">
+                <input type="text" id="memberSearch" class="form-control" placeholder="Search member name, water account no. or account ID..." autocomplete="off" data-inc-list="#searchDropdown" data-inc-item=".search-result">
                 <div class="search-dropdown" id="searchDropdown"></div>
             </div>
 
             <div class="card" id="billsContainer" style="display:none;">
                 <div class="card-head">
-                    <div class="card-title">Receivables for <span id="dispMemberName">—</span></div>
+                    <div class="card-title"><span>Receivables for <span id="dispMemberName">—</span></span><span class="rcv-acctno" id="dispAcctNoWrap">Water Account No.: <strong id="dispAcctNo">—</strong></span></div>
                     <span style="font-size:.85rem; color:var(--text-secondary); font-weight:700;" id="dispMemberAcct">—</span>
                     <input type="hidden" id="currentMemberId">
                 </div>
@@ -791,7 +802,7 @@ searchInput.addEventListener('input', function() {
             const data = await r.json();
             if (seq !== memberSearchSeq) return;
             searchDropdown.innerHTML = Array.isArray(data) && data.length
-                ? data.map(m => `<button type="button" class="search-result" style="width:100%;text-align:left;border:0;background:#fff" data-member='${e(JSON.stringify(m))}'><span class="search-res-name">${e(m.full_name)}</span><span class="search-res-meta">Account ID: ${e(m.pkey)} | ${Number(m.unpaid_count) > 0 ? 'Open Items: ' + e(m.unpaid_count) : 'No open items'}</span></button>`).join('')
+                ? data.map(m => `<button type="button" class="search-result" style="width:100%;text-align:left;border:0;background:#fff" data-member='${e(JSON.stringify(m))}'><span class="search-res-name">${e(m.full_name)}</span><span class="search-res-meta">Water Account No.: <strong>${m.account_number ? e(m.account_number) : 'none'}</strong> | Account ID: ${e(m.pkey)} | ${Number(m.unpaid_count) > 0 ? 'Open Items: ' + e(m.unpaid_count) : 'No open items'}</span></button>`).join('')
                 : `<div style="padding:16px;font-size:.85rem;color:var(--text-muted);text-align:center;">${CAN_QUICK_BILL ? 'No member found.' : 'No members found with unpaid receivables.'}</div>`;
             searchDropdown.querySelectorAll('[data-member]').forEach(btn => btn.addEventListener('click', () => selectMember(JSON.parse(btn.dataset.member))));
             searchDropdown.classList.add('open');
@@ -800,11 +811,19 @@ searchInput.addEventListener('input', function() {
 });
 document.addEventListener('click', ev => { if (!searchInput.contains(ev.target) && !searchDropdown.contains(ev.target)) searchDropdown.classList.remove('open'); });
 
+// the water-service account under collection: its ID, its Water Account No. (version 75) and its name
+let currentAccount = null;
 async function selectMember(memberData) {
     searchDropdown.classList.remove('open');
+    const same = currentAccount && String(currentAccount.pkey) === String(memberData.pkey);
+    const acctNo = String(memberData.account_number ?? (same ? currentAccount.account_number : '') ?? '').trim();
+    currentAccount = {pkey: memberData.pkey, full_name: memberData.full_name || '', account_number: acctNo};
     searchInput.value = memberData.full_name || '';
     document.getElementById('currentMemberId').value = memberData.pkey;
     document.getElementById('dispMemberName').textContent = memberData.full_name || 'Member';
+    document.getElementById('dispAcctNo').textContent = acctNo || 'none';
+    document.getElementById('dispAcctNoWrap').classList.toggle('is-none', !acctNo);
+    document.getElementById('dispAcctNoWrap').title = acctNo ? 'The water-service account being paid' : 'This water-service account has no account number';
     document.getElementById('dispMemberAcct').textContent = `Account ID: ${memberData.pkey}`;
     document.getElementById('billsContainer').style.display = 'block';
     selectedItems.clear(); serverQuote = null; idempotencyKey = newPaymentKey(); updateCart();
@@ -1134,7 +1153,7 @@ async function processPayment() {
         showAlert('success',`${res.duplicate?'Duplicate submission safely recovered':'Payment successful'}. Receipt: ${res.receipt_no}`);
         if(res.receipt)showReceiptModal(res.receipt);
         selectedItems.clear();serverQuote=null;idempotencyKey=newPaymentKey();document.getElementById('tenderedAmount').value='';resetManualFees();document.getElementById('chkAllBills').checked=false;updateCart();
-        const member={pkey:document.getElementById('currentMemberId').value,full_name:document.getElementById('dispMemberName').textContent}; await selectMember(member);
+        const member={pkey:document.getElementById('currentMemberId').value,full_name:document.getElementById('dispMemberName').textContent,account_number:currentAccount?.account_number ?? ''}; await selectMember(member);
     } catch(err){showAlert('error',err.message||'Payment failed.');}
     finally{text.textContent='Confirm Payment';spinner.style.display='none';calculateChange();}
 }
@@ -1163,7 +1182,7 @@ document.querySelectorAll('[data-qb]').forEach(btn => btn.addEventListener('clic
     if (!memberId) return showAlert('error', 'Choose the member first.');
     if (!window.CollectionBilling) return showAlert('error', 'The billing window could not be loaded. Reload the page (Ctrl+F5).');
     window.CollectionBilling.open(btn.dataset.qb, {
-        member: {pkey: memberId, full_name: document.getElementById('dispMemberName').textContent},
+        member: {pkey: memberId, full_name: document.getElementById('dispMemberName').textContent, account_number: currentAccount?.account_number ?? ''},
         date: document.getElementById('transactionDate').value,
         classId: document.getElementById('classId')?.value || '',
         opener: btn,

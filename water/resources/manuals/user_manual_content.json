@@ -4,7 +4,7 @@
         "title": "Water Billing User Manual",
         "subtitle": "Water operations in the integrated cooperative system",
         "version": "3.0",
-        "revision_date": "6 December 2026",
+        "revision_date": "9 December 2026",
         "audience": "System administrators, billing officers, meter readers, cashiers, accountants, inventory officers and authorized report users",
         "support_note": "Page availability depends on the user's roles and the pages given to them in Page Access Configuration."
     },
@@ -566,14 +566,16 @@
                 "penalty",
                 "receipt",
                 "compromise",
-                "pre-printed receipt"
+                "pre-printed receipt",
+                "water account no.",
+                "account number"
             ],
             "page": "water_bills_collection",
             "page_file": "water_bills_collection.php",
             "steps": [
                 "Open Teller > Water Bill Collection > Collection Management and choose the collection page available to your role (or open Collections (Cashier) there directly).",
-                "Search and select the active member.",
-                "Load the receivables and verify that every selected item belongs to the member.",
+                "Search the member by name, Water Account No. or account ID and choose the water-service account to collect. Each name found shows its Water Account No., its account ID and its open items, so the accounts of a member who has several are told apart by their Water Account No.",
+                "The receivables of that account load under Receivables for, which shows the member's name and the Water Account No. being paid (the account ID at the right). Check the Water Account No., and verify that every selected item belongs to the member.",
                 "Enter the principal amount to allocate to each item. A partial amount is allowed but cannot exceed the locked remaining balance.",
                 "Under Other Fees, select Penalty and/or Compromise only when authorized, then type the approved amount manually. The server never calculates or supplies a default amount.",
                 "Enter the validated business date and cash tendered. Future dates and excessive backdating are rejected.",
@@ -605,9 +607,9 @@
             "page": "water_bills_collection",
             "page_file": "water_bills_collection.php",
             "steps": [
-                "Search the member on Collections (Cashier) and choose the name. The search also finds a water-service account with nothing open yet (No open items), for a user who may bill it.",
+                "Search the member on Collections (Cashier) and choose the name (each name shows its Water Account No.). The search also finds a water-service account with nothing open yet (No open items), for a user who may bill it.",
                 "Under the receivables, Bill this member now offers Installment Billing, One-Time Billing and Fixed Share Capital Billing, each to a user whose role has the Create right of that billing page (Page Access Configuration).",
-                "Click the billing. Its form opens over the collection form with the member under collection filled in; the member cannot be changed there. The date of the transaction is the date of the bill (Date issued, Start date) and the class of the receipt, when chosen, is the class of the bill.",
+                "Click the billing. Its form opens over the collection form with the member under collection filled in (the name, the Water Account No. and the account ID); the member cannot be changed there. The date of the transaction is the date of the bill (Date issued, Start date) and the class of the receipt, when chosen, is the class of the bill.",
                 "Fill in the form as on the billing page: the bill code, amount, term, payment mode, amortization type and start date of an installment contract, with its payments shown at once (a flexible schedule's payments are typed and must add up to the total); the charges ticked with their amounts, the date issued and the due date (or No due date) of one-time bills; the share capital account, frequency, amount, start date, posting day and term of a fixed share capital billing.",
                 "Click Save installment contract, Post charge or Save fixed billing. The bill is saved by the billing page's own rules, with its own journal entry (none for a share capital bill), exactly as if it were made on that page.",
                 "The window closes and the receivables are listed again: the new bill is marked New and ticked for this collection (the first payment of an installment contract; every one-time charge; the share capital bill posted today). What was ticked before stays ticked with its amounts.",
@@ -1687,7 +1689,7 @@
                 {
                     "heading": "Unified collection workflow",
                     "steps": [
-                        "Select the member.",
+                        "Select the member's water-service account by name, Water Account No. or account ID; the receivables show the Water Account No. being paid.",
                         "Load server-derived receivable balances.",
                         "Allocate principal to one or more water, one-time, installment, or recurring items.",
                         "Under Other Fees, optionally select Penalty and/or Compromise and type the approved amount manually.",
@@ -1702,9 +1704,9 @@
                 {
                     "heading": "Billing the member under collection",
                     "steps": [
-                        "Search the member on Collections (Cashier) and choose the name. The search also finds a water-service account with nothing open yet (No open items), for a user who may bill it.",
+                        "Search the member on Collections (Cashier) and choose the name (each name shows its Water Account No.). The search also finds a water-service account with nothing open yet (No open items), for a user who may bill it.",
                         "Under the receivables, Bill this member now offers Installment Billing, One-Time Billing and Fixed Share Capital Billing, each to a user whose role has the Create right of that billing page (Page Access Configuration).",
-                        "Click the billing. Its form opens over the collection form with the member under collection filled in; the member cannot be changed there. The date of the transaction is the date of the bill (Date issued, Start date) and the class of the receipt, when chosen, is the class of the bill.",
+                        "Click the billing. Its form opens over the collection form with the member under collection filled in (the name, the Water Account No. and the account ID); the member cannot be changed there. The date of the transaction is the date of the bill (Date issued, Start date) and the class of the receipt, when chosen, is the class of the bill.",
                         "Fill in the form as on the billing page: the bill code, amount, term, payment mode, amortization type and start date of an installment contract, with its payments shown at once (a flexible schedule's payments are typed and must add up to the total); the charges ticked with their amounts, the date issued and the due date (or No due date) of one-time bills; the share capital account, frequency, amount, start date, posting day and term of a fixed share capital billing.",
                         "Click Save installment contract, Post charge or Save fixed billing. The bill is saved by the billing page's own rules, with its own journal entry (none for a share capital bill), exactly as if it were made on that page.",
                         "The window closes and the receivables are listed again: the new bill is marked New and ticked for this collection (the first payment of an installment contract; every one-time charge; the share capital bill posted today). What was ticked before stays ticked with its amounts.",

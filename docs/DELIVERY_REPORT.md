@@ -873,3 +873,18 @@ the chooser of every detail of the membership by group, the grid saved all or no
 parties, the TIN and mobile kept, the audit trail, the Water Defaults carried to the water-service account), Set for all
 on the page or every member found in steps; a phone shows each member as a card. One migration (the page and its rights,
 those of Member Information); the bundled databases rebuilt with it. See `UPGRADE_v74.txt`.
+
+## 51. Version 75: the Water Account No. being paid on Collections (Cashier) (workbook v34)
+
+Asked (`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v34.xlsx`, mapped in `docs/ADDITIONAL_MODULE_V34_CHECKLIST.md`): on
+Teller > Water Bill Collection > Collections (Cashier), "please display the "Water Account No." being paid", the label
+"Water Account No.:" drawn after the member's name over the receivables.
+
+Found: the page showed the member's name and the account ID only, and its search listed each water-service account by
+name and ID; on file 10 a member with nine water-service accounts was nine lines of one name.
+
+Built: the header of the receivables shows "Water Account No.:" and the account's number after the name (the account ID
+kept at the right; "none" for an account with no number), also when the page opens on an account from a link, after a
+payment and after a bill made at the cashier; the search lists each account with its Water Account No. (the search
+endpoint returns it); the window of Bill this member now names the account by its Water Account No.; on a phone the
+number is on its own line. The Water Billing manual updated. No migration. See `UPGRADE_v75.txt`.

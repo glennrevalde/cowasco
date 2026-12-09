@@ -170,7 +170,9 @@ test('Version 55: Upload Bill Balances checks every line before anything is reco
     $by = array_column(bbu_check($pdo, [$rows[13], v55Line(20, ['account_no' => 'W955002', 'billing_type' => 'Installment', 'balance' => '1000'])],
         v55Common($f, ['one_time_code' => 'V55 CONNECTION FEE', 'installment_code' => 'V55 PIPE', 'installments' => '4', 'payment_mode' => 'Quarterly'])), null, '_line');
     eq([$by[14]['_errors'], $by[14]['_ok']['code']], [[], 'V55 CONNECTION FEE'], 'the one-time charge category for the blank cells');
-    eq([$by[20]['_errors'], $by[20]['_ok']['installments'], $by[20]['_ok']['mode'], $by[20]['_ok']['dates'][1]], [[], 4, 'quarterly', date('Y-m-d', strtotime($d . ' +3 months'))],
+    // three months on, kept in its month (29 November: 28 February, not 1 March), as the installments are made
+    $plus3 = min(date('Y-m-d', strtotime($d . ' +3 months')), date('Y-m-t', strtotime(date('Y-m-01', strtotime($d)) . ' +3 months')));
+    eq([$by[20]['_errors'], $by[20]['_ok']['installments'], $by[20]['_ok']['mode'], $by[20]['_ok']['dates'][1]], [[], 4, 'quarterly', $plus3],
         'the installment charge category, installments and payment mode for the blank cells');
     // what stops the whole upload: the class, when a line makes a journal entry
     check(bbu_class_problem('') !== null && bbu_class_problem($f['class']) === null, 'the class of the journal entries is required');

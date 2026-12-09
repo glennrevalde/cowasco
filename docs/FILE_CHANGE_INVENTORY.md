@@ -9,10 +9,10 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 | Cooperative system, changed | 222 |
 | Water system, unchanged (under water/) | 23 |
 | Water system, adapted (under water/) | 215 |
-| New | 498 |
+| New | 500 |
 | Cooperative files not shipped | 1 |
 | Water files not shipped | 61 |
-| **Shipped in total** | **1608** |
+| **Shipped in total** | **1610** |
 
 ## New files
 
@@ -63,6 +63,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `UPGRADE_v72.txt`
 - `UPGRADE_v73.txt`
 - `UPGRADE_v74.txt`
+- `UPGRADE_v75.txt`
 - `app/AccountTypes.php`
 - `app/AssetImport.php`
 - `app/Attachments.php`
@@ -310,6 +311,7 @@ byte for byte. The water system lives under `water/` (its former root folder); e
 - `docs/ADDITIONAL_MODULE_V31_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V32_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V33_CHECKLIST.md`
+- `docs/ADDITIONAL_MODULE_V34_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V3_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V4_CHECKLIST.md`
 - `docs/ADDITIONAL_MODULE_V5_CHECKLIST.md`

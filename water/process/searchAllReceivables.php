@@ -24,7 +24,8 @@ try {
     // with open items of the same rank: an unbilled transaction is billed and collected on the same page
     require_once __DIR__ . '/../common/collectionBillingHelpers.php';
     $withNone = in_array(true, collection_billing_rights($pdo), true);
-    $stmt=$pdo->prepare("SELECT x.pkey, x.full_name, x.unpaid_count FROM (SELECT m.pkey, m.lastname, m.firstname, CONCAT_WS(', ', NULLIF(m.lastname, ''), NULLIF(m.firstname, '')) full_name,
+    // account_number (version 75, workbook v34): the Water Account No. shown with each name and over the receivables
+    $stmt=$pdo->prepare("SELECT x.pkey, x.account_number, x.full_name, x.unpaid_count FROM (SELECT m.pkey, COALESCE(m.account_number,'') account_number, m.lastname, m.firstname, CONCAT_WS(', ', NULLIF(m.lastname, ''), NULLIF(m.firstname, '')) full_name,
       (CASE WHEN m.lastname LIKE :s1 OR m.account_number LIKE :s2 OR CAST(m.pkey AS CHAR) LIKE :s3 THEN 0 ELSE 1 END) name_rank,
       ((SELECT COUNT(*) FROM bill_readings br WHERE br.member_id=m.pkey AND br.is_billed=1 AND br.amount_due>COALESCE(br.amount_paid,0) AND COALESCE(br.bill_lifecycle_status,'active')<>'deleted')+
        (SELECT COUNT(*) FROM installment_schedules s JOIN installment_bills b ON b.installment_id=s.installment_id WHERE b.member_id=m.pkey AND s.amount>COALESCE(s.amount_paid,0) AND b.status NOT IN ('cancelled','deleted') AND COALESCE(b.bill_lifecycle_status,'active')<>'deleted')+

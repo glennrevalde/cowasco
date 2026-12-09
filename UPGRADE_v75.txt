@@ -1,0 +1,45 @@
+G-SMaRT Integrated Cooperative System - version 75 (2026-12-09)
+=================================================================
+
+The request of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v34.xlsx, on its screenshot of Teller > Water Bill Collection >
+Collections (Cashier) with "Water Account No.:" drawn after the member's name over the receivables:
+  "Claude, please display the "Water Account No." being paid".
+
+This package holds only the files changed or added since version 74. Copy the folder over your installation, keeping
+the folder structure. config/config.php is not included and is never changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 74 must be in place first.
+
+What to run on the database
+---------------------------
+Nothing: no migration this time. No table, setting or right changes. Press Ctrl+F5 once in the browser on
+Collections (Cashier).
+
+What changed
+------------
+Teller > Water Bill Collection > Collections (Cashier)
+- Over the receivables, after the member's name: Water Account No. and the number of the water-service account being
+  paid ("Receivables for Aballe, Necifora   Water Account No.: 11138   Account ID: 9"), as drawn on the workbook. The
+  account ID stays at the right. An account with no account number shows "none".
+- The search lists each water-service account with its Water Account No., its account ID and its open items
+  ("Water Account No.: 11138 | Account ID: 9 | Open Items: 3"): a member with several water-service accounts (Aballe,
+  Necifora has nine on file 10) is listed once per account and each is told apart by its number. The search box says it
+  finds a name, a water account no. or an account ID (it always did).
+- The same when the page is opened on an account from another page (the Bill Accounts Center's Collection, a link
+  with the account), after a payment and after a bill made with Bill this member now.
+- The billing window of Bill this member now names the account the same way: "for Aballe, Sarah (Water Account No.
+  11016)", and "Water Account No. 11016, Account ID 25" under the name.
+- On a phone the Water Account No. is on its own line under "Receivables for" and the name.
+- The receipt already printed the account number (Account # on the printed receipt, Acct: on the receipt shown after the
+  payment); it is unchanged.
+
+The Water Billing manual (the Help Center): Collect a full or partial customer payment (search by Water Account No.;
+check the Water Account No. being paid), Bill a member at the cashier, and chapter 13 (Collections).
+
+Files of this package
+---------------------
+water/views/water_bills_collection.php, water/process/searchAllReceivables.php, water/common/collection-billing.js,
+water/resources/manuals/user_manual_content.json, tests/water/e2e_http.php and the results, tests/coop/cases_v55.php (a
+test's expected date: three months after 29 November is 28 February, as the program makes it) and the results of the
+cooperative module's tests, and the documents (this file, docs/ADDITIONAL_MODULE_V34_CHECKLIST.md (new) and the others
+changed).

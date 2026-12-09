@@ -15,6 +15,17 @@ the supplied databases), the row says so.
 | Data | the supplied former water database (Marigondon NHS and STEC-STHS Multipurpose Cooperative: 6,888 water accounts, 361 legacy members, 7,872 savings transactions) and the supplied cooperative sample database (`database/accounting_system.sql`) |
 | Date | 14 October 2026 |
 
+## Version 75 (9 December 2026): the Water Account No. being paid on Collections (Cashier) (workbook v34)
+
+Run on PHP 8.3.6, on MariaDB 10.11.14 and on MySQL 8.0.46. See `UPGRADE_v75.txt` and `docs/ADDITIONAL_MODULE_V34_CHECKLIST.md`.
+
+| Suite | Command | Result | File |
+|---|---|---|---|
+| Cooperative module, MariaDB and MySQL 8 (bcmath, pure PHP) | `DB_NAME=coop_t75 php tests/coop/run.php` (and `--pure-php`, and on MySQL 8) | **270 passed, 0 failed**, 4,513 checks on each. The first run of 9 December failed one check of version 55 on MySQL 8: its expected date was three months after the test's date by PHP's arithmetic (29 November: 1 March), while the program keeps the date in its month (28 February), as it should; the test now expects that (`tests/coop/cases_v55.php`), and every run after passed | `tests/coop/RESULTS*.md` |
+| Water end to end over HTTP, MariaDB and MySQL 8 | `bash tests/water/run_e2e.sh mnssmc_test coop_e2e75 8097` (and on MySQL 8) | **837 passed, 0 failed** on both; new section v75 (7 checks): the search by name finds the member's two water-service accounts of one name, each with its Water Account No. (E73-W011, E73-W012); by the number, that account alone; for the cashier too; the page opened on an account shows the Water Account No. element and the account's number, the search box names the water account no.; the billing window's script names it; the Help Center explains it | `tests/water/RESULTS_E2E*.md` |
+| A new company | `bash tests/platform/run.sh` | **59 passed, 0 failed** | — |
+| In the browser | a copy of ByteMe with file 10 saved, 1920, 1366, 768 and 390 px | the search "aballe necifora": nine accounts, each with its Water Account No. (11137 to 31757); account 11138 chosen: "Receivables for Aballe, Necifora", "Water Account No.: 11138", "Account ID: 9" (one row at 1920 and 768, the number under the name at 1366 and on a phone); opened from a link on account 11016; One-Time Billing for it: "for Aballe, Sarah (Water Account No. 11016)", "Water Account No. 11016, Account ID 25"; a payment of 527.60 made (receipt Acct: 11138), the header the same after it; an account with its number blanked: "none" in the list and the header; no page wider than the screen, no console error | — |
+
 ## Version 74 (8 December 2026): Member Center per account with the Water Bill balance; Batch Member Edit; the Consolidated Import's Show only with problem; the water bills shown per bill date (workbook v33)
 
 Run on PHP 8.3.6, on MariaDB 10.11.14 and on MySQL 8.0.46. See `UPGRADE_v74.txt` and `docs/ADDITIONAL_MODULE_V33_CHECKLIST.md`.
