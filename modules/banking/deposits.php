@@ -313,7 +313,7 @@ layout_start($title, ['actions' => $dep ? btn_link(Txn::url($dep), 'Back to the 
   <?= input_field('txn_date', 'Date', fv('txn_date', $dep, today()), ['type' => 'date', 'class' => 'col-6 col-md-2']) ?>
   <?= input_field('ref_no', 'Deposit slip no.', fv('ref_no', $dep), ['class' => 'col-6 col-md-2']) ?>
   <?= input_field('memo', 'Memo', fv('memo', $dep, 'Deposit'), ['class' => Classes::ready() ? 'col-md-2' : 'col-md-4']) ?>
-  <?= Classes::field(fv('class_id', $dep), 'col-md-2') ?>
+  <?= Classes::field(fv('class_id', $dep, Classes::startOn($dep)), 'col-md-2') ?>
   <?= BusinessUnits::field($dep, 'deposit', 'col-md-2') ?>
 </div></div>
 <div id="depSum" data-sum-into="#depTotal" data-sum-selector="input[data-sum]:not([disabled])">

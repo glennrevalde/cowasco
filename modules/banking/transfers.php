@@ -52,7 +52,7 @@ layout_start($edit ? 'Edit transfer ' . $edit['txn_no'] : 'Transfer Funds', ['ac
   <?= csrf_field() ?>
   <?= input_field('txn_date', 'Date', fv('txn_date', $edit, today()), ['type' => 'date', 'class' => 'col-md-4']) ?>
   <?= input_field('ref_no', 'Reference', fv('ref_no', $edit), ['class' => 'col-md-4']) ?>
-  <?= Classes::field(fv('class_id', $edit), 'col-md-4') ?: '<div class="col-md-4"></div>' ?>
+  <?= Classes::field(fv('class_id', $edit, Classes::startOn($edit)), 'col-md-4') ?: '<div class="col-md-4"></div>' ?>
   <?= select_field('account_id', 'Transfer funds from', $accounts, fv('account_id', $edit), ['blank' => '', 'class' => 'col-md-6', 'required' => true]) ?>
   <?= select_field('account2_id', 'Transfer funds to', $accounts, fv('account2_id', $edit), ['blank' => '', 'class' => 'col-md-6', 'required' => true]) ?>
   <?= input_field('total', 'Amount', fv('total', $edit), ['class' => 'col-md-4', 'required' => true]) ?>

@@ -520,7 +520,7 @@ if (in_array($a, ['new', 'edit'], true)) {
           <div class="col-12" data-toggle-by="#mMode" data-show-when="bill,check,cash_voucher"><div class="row g-2">
             <?= select_field('parts_account_id', 'Parts charged to', $expAccounts, fv('parts_account_id', $m, $defExp), ['blank' => '', 'class' => 'col-md-6']) ?>
             <?= select_field('labor_account_id', 'Labor charged to', $expAccounts, fv('labor_account_id', $m, $defExp), ['blank' => '', 'class' => 'col-md-6']) ?>
-            <?= Classes::field(fv('class_id', $m), 'col-md-6') ?>
+            <?= Classes::field(fv('class_id', $m, Classes::startOn($m)), 'col-md-6') ?>
             <?= check_field('with_vat', 'Costs are net of 12% VAT (add input VAT)', fv('with_vat', $m, 0), 'col-md-6') ?>
           </div></div>
           <div class="col-12 small text-muted" id="mModeHelp"></div>

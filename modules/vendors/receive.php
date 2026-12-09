@@ -209,7 +209,7 @@ echo memorized_loaded_note($mem);
     <?= input_field('due_date', 'Due date (blank = from terms)', fv('due_date'), ['type' => 'date', 'class' => 'col-md-2']) ?>
   <?php endif; ?>
   <?= check_field('allow_over', 'Allow over-receiving', fv('allow_over', null, 0), 'col-md-2') ?>
-  <?= Classes::field(fv('class_id', $rec, $po['class_id'] ?? ''), 'col-md-2') ?>
+  <?= Classes::field(fv('class_id', $rec, $po['class_id'] ?? Classes::startOn($edit)), 'col-md-2') ?>
   <?= BusinessUnits::field($edit ?: (!empty($po) ? ['id' => -1, 'business_unit_id' => $po['business_unit_id'] ?? null] : null), 'item_receipt', 'col-md-2') ?>
   <?= input_field('memo', 'Memo', fv('memo', $rec), ['class' => 'col-md-6']) ?>
   <?php if ($edit): ?><?= input_field('reason', 'Reason for the change', fv('reason'), ['class' => 'col-md-6', 'extra' => 'maxlength="255" placeholder="Recorded in the audit trail"']) ?><?php endif; ?>

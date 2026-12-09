@@ -28,6 +28,12 @@ function rights_for_roles(array $roleIds): array
     return $out;
 }
 
+/** The Default Class of a user can be kept: class tracking and the users' default class column are installed */
+function user_default_class_ready(): bool
+{
+    return Classes::ready() && Pos::defaultsReady();
+}
+
 function active_admin_count(?int $excludeUser = null): int
 {
     return (int)DB::value(
@@ -248,6 +254,22 @@ if ($a === 'new' || $a === 'edit') {
                 fail('The teller cash account must be a Bank-type account (cash on hand or a bank).');
             }
         }
+        // the user's Default Class: every new transaction of theirs starts on it (kept in pos_default_class_id, the same
+        // value as the Default class of Settings > Point of Sale). Blank = no class is chosen for them.
+        if (user_default_class_ready()) {
+            $was = $u && $u['pos_default_class_id'] ? (int)$u['pos_default_class_id'] : null;
+            $cls = pint('default_class_id') ?: null;
+            if ($cls !== null) {
+                $row = Classes::all()[$cls] ?? null;
+                if (!$row) {
+                    fail('The default class chosen no longer exists. Choose another class.');
+                }
+                if ((int)$row['is_active'] !== 1 && $cls !== $was) {
+                    fail('The class ' . $row['name'] . ' is no longer active. Choose another default class.');
+                }
+            }
+            $d['pos_default_class_id'] = $cls;
+        }
         if (!preg_match('/^[a-z0-9._-]{3,50}$/', $d['username'])) {
             fail('Usernames are 3–50 characters: letters, numbers, dot, dash or underscore.');
         }
@@ -308,6 +330,14 @@ if ($a === 'new' || $a === 'edit') {
             $siteName = fn(array $ids) => implode(', ', DB::column('SELECT code FROM sites WHERE id IN ' . DB::in('x', $ids ?: [0])[0] . ' ORDER BY id', DB::in('x', $ids ?: [0])[1]));
             $before = $u ? array_intersect_key($u, $d) + ['roles' => $roleName($userRoles), 'sites' => $siteName($userSites), 'terminals' => implode(',', $userTerms)] : [];
             $after = array_diff_key($d, ['password_hash' => 1]) + ['roles' => $roleName($roleIds), 'sites' => $siteName($siteIds), 'terminals' => implode(',', $termIds)];
+            // the default class by its name in the audit trail
+            if (array_key_exists('pos_default_class_id', $d)) {
+                unset($before['pos_default_class_id'], $after['pos_default_class_id']);
+                if ($u) {
+                    $before['default_class'] = $u['pos_default_class_id'] ? Classes::name($u['pos_default_class_id']) : '(none)';
+                }
+                $after['default_class'] = $d['pos_default_class_id'] ? Classes::name($d['pos_default_class_id']) : '(none)';
+            }
             if (isset($d['password_hash'])) {
                 $after['password'] = $u ? 'reset by administrator' : 'temporary password set';
                 $before['password'] = '';
@@ -370,6 +400,20 @@ if ($a === 'new' || $a === 'edit') {
             <div class="form-check"><input class="form-check-input" type="checkbox" name="sites[]" value="<?= (int)$sid ?>" id="s<?= (int)$sid ?>" <?= in_array((int)$sid, $selSites, true) ? 'checked' : '' ?>><label class="form-check-label" for="s<?= (int)$sid ?>"><?= h($sn) ?></label></div>
           <?php endforeach; ?>
           <div class="small text-muted mt-1">None ticked = all sites the roles allow.</div>
+          <?php if (user_default_class_ready()): ?>
+          <?php $defClass = fv('default_class_id', $u ? ['default_class_id' => $u['pos_default_class_id']] : null); ?>
+          <div class="user-def-class" id="userDefClass">
+            <label class="form-label" for="defaultClassId">Default Class</label>
+            <?php if (Classes::inUse()): ?>
+            <select class="form-select form-select-sm" id="defaultClassId" name="default_class_id" aria-describedby="defaultClassHelp">
+              <?= options(Classes::options($defClass !== '' && $defClass !== null ? (int)$defClass : null), $defClass, 'No default class') ?></select>
+            <div class="small text-muted mt-1" id="defaultClassHelp">Every new transaction of this user starts on this class; they can still change it. None = no class is chosen.</div>
+            <?php else: ?>
+            <select class="form-select form-select-sm" id="defaultClassId" disabled><option>No classes set up yet</option></select>
+            <div class="small text-muted mt-1">Add the classes on Financial &gt; Class List first.</div>
+            <?php endif; ?>
+          </div>
+          <?php endif; ?>
         </div>
         <div class="col-md-3"><div class="fw-semibold mb-1">POS terminals</div>
           <?php foreach ($terminals as $tid => $tn): ?>
@@ -463,16 +507,18 @@ $users = DB::all(
 );
 $linked = CompanyAccess::linksHere();
 $alsoIn = CompanyAccess::linksOut();
+$showDefClass = user_default_class_ready() && Classes::inUse();
 layout_start('User Accounts', ['actions' => page_link($pageKey, ['a' => 'new'], 'New user', 'btn-primary', 'person-plus', 'create')
     . (Tenant::isMulti() ? ' ' . page_link($pageKey, ['a' => 'link'], 'Add user from another company', 'btn-outline-primary', 'buildings', 'create') : '')]);
 ?>
 <form method="get" class="mb-2 filters"><input type="hidden" name="p" value="<?= h($pageKey) ?>">
   <select class="form-select form-select-sm w-auto d-inline" name="status" data-autosubmit><?= options(['active' => 'Active', 'inactive' => 'Inactive', 'locked' => 'Locked'], $status, 'All statuses') ?></select></form>
 <div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
-  <thead><tr><th>Name</th><th>Username</th><th>Employee no.</th><th>Roles</th><th>Sites</th><th>Status</th><th>Last login</th><th class="num">Overrides</th></tr></thead>
+  <thead><tr><th>Name</th><th>Username</th><th>Employee no.</th><th>Roles</th><th>Sites</th><?php if ($showDefClass): ?><th>Default class</th><?php endif; ?><th>Status</th><th>Last login</th><th class="num">Overrides</th></tr></thead>
   <?php foreach ($users as $r): ?>
     <tr><td><a href="<?= h(url($pageKey, ['a' => 'edit', 'id' => $r['id']])) ?>"><?= h($r['full_name']) ?></a><?php if (isset($linked[(int)$r['id']])): ?><div class="user-from">User of <?= h($linked[(int)$r['id']]['home_name']) ?></div><?php elseif (isset($alsoIn[(int)$r['id']])): ?><div class="user-from">Also works in <?= h(implode(', ', $alsoIn[(int)$r['id']])) ?></div><?php endif; ?></td><td><?= h($r['username']) ?></td><td><?= h($r['employee_no']) ?></td>
       <td class="small"><?= h($r['roles']) ?></td><td class="small"><?= h($r['sites'] ?: 'all') ?></td>
+      <?php if ($showDefClass): ?><td class="small"><?= !empty($r['pos_default_class_id']) ? h(Classes::name($r['pos_default_class_id'])) : '<span class="text-muted">none</span>' ?></td><?php endif; ?>
       <td><?= ($r['approval_status'] ?? 'approved') === 'pending' ? badge('Waiting for approval', 'warning') : (($r['approval_status'] ?? 'approved') === 'rejected' ? badge('Rejected', 'secondary') : status_badge($r['status'])) ?><?= Tenant::isOwner((int)$r['id']) ? ' ' . badge('Company Owner', 'light') : '' ?><?= (int)$r['must_change_password'] ? ' ' . badge('temp password', 'light') : '' ?></td>
       <td class="small"><?= h(fdatetime($r['last_login_at'])) ?></td><td class="num"><?= (int)$r['overrides'] ? badge((string)$r['overrides'], 'warning') : '' ?></td></tr>
   <?php endforeach; ?>

@@ -127,7 +127,7 @@ layout_start($edit ? 'Edit Inventory Transfer ' . $edit['txn_no'] : 'Transfer In
   <?= select_field('site_id', 'From site', $sites, fv('site_id', $edit, array_key_first($sites)), ['class' => 'col-md-3', 'extra' => 'id="fromSite"']) ?>
   <?= select_field('site2_id', 'To site', Lookup::sites(false), fv('site2_id', $edit), ['class' => 'col-md-3', 'blank' => '— choose —']) ?>
   <?= input_field('memo', 'Memo', fv('memo', $edit), ['class' => Classes::ready() ? 'col-md-2' : 'col-md-4']) ?>
-  <?= Classes::field(fv('class_id', $edit), 'col-md-2') ?>
+  <?= Classes::field(fv('class_id', $edit, Classes::startOn($edit)), 'col-md-2') ?>
   <?php if ($edit): ?><?= input_field('reason', 'Reason for the change', fv('reason'), ['class' => 'col-12', 'extra' => 'maxlength="255" placeholder="Recorded in the audit trail"']) ?><?php endif; ?>
 </div></div>
 <div class="card card-body mb-3">

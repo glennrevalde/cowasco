@@ -117,7 +117,7 @@ layout_start('Dispose of Assets');
     <?= input_field('reason', 'How / why (sold, scrapped, donated…)', fv('reason'), ['class' => 'col-md-5', 'required' => true]) ?>
     <?= input_field('proceeds', 'Proceeds received', fv('proceeds', null, '0'), ['class' => 'col-md-2']) ?>
     <?= select_field('proceeds_account_id', 'Received into', Accts::depositTo(), fv('proceeds_account_id', null, Accts::get('undeposited_funds')), ['class' => 'col-md-3']) ?>
-    <?= Classes::field(fv('class_id', null, $asset['class_id'] ?? ''), 'col-md-3') ?>
+    <?= Classes::field(fv('class_id', null, $asset['class_id'] ?? Classes::startOn()), 'col-md-3') ?>
     <div class="col-md-2 d-flex align-items-end"><button class="btn btn-danger" data-confirm="Dispose of this asset?">Record disposal</button></div>
   </div>
   <p class="small text-muted mt-2 mb-0">The entry debits Accumulated Depreciation and the proceeds account, credits the asset account, and records the difference as a gain or loss on disposal.</p>

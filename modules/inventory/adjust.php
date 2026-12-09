@@ -532,7 +532,7 @@ echo memorized_loaded_note($memAdj);
   <?= select_field('account_id', 'Adjustment account', Accts::all(), fv('account_id', $memRec, Accts::get('inventory_adjustment')), ['class' => 'col-md-6 col-lg-3']) ?>
   <?= select_field('site_id', 'Inventory site', $sites, $siteId, ['class' => 'col-md-6 col-lg-3', 'extra' => 'id="adjSite"']) ?>
   <?= select_field('customer_id', 'Customer:Job', Lookup::customerOptions(), fv('customer_id', $memRec), ['blank' => '', 'class' => 'col-md-6 col-lg-3']) ?>
-  <?= Classes::field(fv('class_id', $memRec), 'col-md-6 col-lg-3') ?>
+  <?= Classes::field(fv('class_id', $memRec, Classes::startOn($edit)), 'col-md-6 col-lg-3') ?>
   <?= adjust_reason_field($reasons, fv('reason', $memRec), 'col-md-6 col-lg-3', $canEditReasons) ?>
   <div class="col-md-6 col-lg-3" data-toggle-by="#reasonSel" data-show-when="Other"><label class="form-label">Describe</label><input class="form-control form-control-sm" name="reason_other" value="<?= h(fv('reason_other', $memRec)) ?>"></div>
   <?php if ($edit): ?><?= input_field('change_reason', 'Why it is being changed', fv('change_reason'), ['class' => 'col-md-12 col-lg-6', 'extra' => 'maxlength="255" placeholder="Recorded in the audit trail"']) ?><?php endif; ?>
@@ -876,7 +876,7 @@ echo memorized_loaded_note($memAdj);
   <?= adjust_reason_field($reasons, fv('reason', $memRec), 'col-md-2', $canEditReasons) ?>
   <div class="col-md-3" data-toggle-by="#reasonSel" data-show-when="Other"><label class="form-label">Describe</label><input class="form-control form-control-sm" name="reason_other" value="<?= h(fv('reason_other', $memRec)) ?>"></div>
   <?= input_field('memo', 'Memo', fv('memo', $memRec), ['class' => 'col-md-6']) ?>
-  <?= Classes::field(fv('class_id', $memRec), 'col-md-3') ?>
+  <?= Classes::field(fv('class_id', $memRec, Classes::startOn($edit)), 'col-md-3') ?>
 </div></div>
 <div class="card mb-3 adj-batch-card"><div class="table-responsive" style="max-height:60vh"><table class="table table-sm table-hover mb-0 adj-batch" id="adjBatch">
   <thead class="sticky-top bg-white"><tr><?php [$h1, $h2] = item_cols(); ?><th><?= h($h1) ?></th><th><?= h($h2) ?></th>

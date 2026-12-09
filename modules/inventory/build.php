@@ -212,7 +212,7 @@ if (!$assemblies) {
   <?= input_field('qty', 'Quantity to build', qty($qtyBuild), ['class' => 'col-md-2', 'extra' => 'onchange="this.form.querySelector(\'[name=do]\').value=\'refresh\';this.form.submit()"']) ?>
   <?= input_field('txn_date', 'Date', fv('txn_date', $edit, today()), ['type' => 'date', 'class' => 'col-md-3']) ?>
   <?= input_field('memo', 'Memo', fv('memo', $edit), ['class' => Classes::ready() ? 'col-md-5' : 'col-md-8']) ?>
-  <?= Classes::field(fv('class_id', $edit), 'col-md-3') ?>
+  <?= Classes::field(fv('class_id', $edit, Classes::startOn($edit)), 'col-md-3') ?>
   <?php if ($edit): ?><?= input_field('reason', 'Reason for the change', fv('reason'), ['class' => 'col-md-8', 'extra' => 'maxlength="255" placeholder="Recorded in the audit trail"']) ?><?php endif; ?>
   <div class="col-md-4 small d-flex align-items-end">On hand at site: <strong class="ms-1"><?= qty($onHandAsm) ?></strong>, build point <?= qty($asm['build_point'] ?? 0) ?></div>
 </div></div>

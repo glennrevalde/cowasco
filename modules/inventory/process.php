@@ -209,7 +209,7 @@ $showCosts = Access::viewCosts();
 $st = [
     'process_type' => 'disassembly', 'source' => '', 'batches' => '1', 'txn_date' => today(),
     'site_id' => (string)array_key_first($sites), 'site2_id' => '', 'alloc_method' => '', 'account_id' => (string)$varianceAcct,
-    'ref_no' => '', 'memo' => '', 'class_id' => '', 'inputs' => [], 'outputs' => [], 'costs' => [],
+    'ref_no' => '', 'memo' => '', 'class_id' => (string)Classes::startOn(), 'inputs' => [], 'outputs' => [], 'costs' => [],
 ];
 if ($t) {
     [$in, $out, $cs] = proc_split((int)$t['id']);

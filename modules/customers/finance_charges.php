@@ -144,7 +144,7 @@ layout_start('Assess Finance Charges', ['actions' => btn_link(url($pageKey, ['a'
   </table></div>
   <?php if ($rows && Access::can($pageKey, 'create')): ?>
     <p class="small text-muted mt-2">Untick customers to exclude them. Each charge debits Accounts Receivable, credits Finance Charge Income, and appears on the next statement.</p>
-    <div class="row g-2 align-items-end"><?= Classes::field(fv('class_id'), 'col-md-3') ?>
+    <div class="row g-2 align-items-end"><?= Classes::field(fv('class_id', null, Classes::startOn()), 'col-md-3') ?>
       <div class="col-auto"><button class="btn btn-primary">Assess charges</button></div></div>
   <?php endif; ?>
 </form>

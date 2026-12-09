@@ -75,7 +75,7 @@ if ($a === 'refund') {
         <?= select_field('payment_method_id', 'Refund method', Lookup::paymentMethods(), fv('payment_method_id', null, ''), ['blank' => '']) ?>
         <?= input_field('amount', 'Amount', fv('amount', null, number_format($remaining, 2, '.', '')), ['class' => 'col-md-4']) ?>
         <?= input_field('memo', 'Memo', fv('memo'), ['class' => 'col-md-8']) ?>
-        <?= Classes::field(fv('class_id', null, $src['class_id'] ?? ''), 'col-md-4') ?>
+        <?= Classes::field(fv('class_id', null, $src['class_id'] ?? Classes::startOn()), 'col-md-4') ?>
         <?= check_field('to_be_printed', 'Queue a refund check for printing', fv('to_be_printed', null, 0)) ?>
       </div>
       <?= Approval::fields() ?>
@@ -571,7 +571,7 @@ if ($source && !is_post()) {
   <?php endif; ?>
   <?= select_field('site_id', $docType === 'purchase_order' ? 'Receive at site' : 'Default site for items', Lookup::sites(), fv('site_id', $rec, $defaultSite), ['class' => 'col-md-2']) ?>
 <?php endif; ?>
-  <?= Classes::field(fv('class_id', $rec, $source['class_id'] ?? ''), 'col-md-2') ?>
+  <?= Classes::field(fv('class_id', $rec, $source['class_id'] ?? Classes::startOn($t)), 'col-md-2') ?>
   <?= BusinessUnits::field($t ?: ($source ? ['business_unit_id' => $source['business_unit_id'] ?? null, 'id' => -1] : null), $docType, 'col-md-2') ?>
   <div class="<?= Classes::ready() ? 'col-md-4' : 'col-md-6' ?>"><label class="form-label">Memo</label><input class="form-control form-control-sm" name="memo" value="<?= h(fv('memo', $rec, $source ? 'From ' . Txn::ref($source) : '')) ?>"></div>
   <?php if ($isSalesDoc): ?>

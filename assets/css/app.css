@@ -1302,6 +1302,11 @@ input.is-auto { color: var(--ink-soft); font-style: italic; background-color: #f
 .user-from { font-size: .76rem; color: var(--muted); }
 .link-card .link-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 0; border-top: 1px solid var(--line-soft); }
 .link-card .link-row:first-of-type { border-top: 0; }
+/* the user's Default Class, under the inventory sites of the user page */
+.user-def-class { margin-top: 1rem; padding-top: .85rem; border-top: 1px dashed var(--line-soft); }
+.user-def-class .form-label { font-weight: 600; margin-bottom: .3rem; }
+.user-def-class .form-select { max-width: 100%; }
+@media (max-width: 767.98px) { .user-def-class { margin-top: .75rem; } }
 
 /* ---- Item List: the search narrows the list as you type */
 .item-list-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }

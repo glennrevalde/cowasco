@@ -20,6 +20,8 @@ final class Classes
 
     private static ?array $all = null;
     private static ?bool $ready = null;
+    /** user id => the Default Class read for them on this request */
+    private static array $userDefaults = [];
 
     /** False until the migration that adds class tracking has been run */
     public static function ready(): bool
@@ -52,6 +54,7 @@ final class Classes
     public static function reset(): void
     {
         self::$all = null;
+        self::$userDefaults = [];
     }
 
     /** Every class, in list order: id => row */
@@ -107,6 +110,46 @@ final class Classes
     }
 
     /**
+     * The user's Default Class (System Administration > User Accounts; the same value as the Default class of
+     * Settings > Point of Sale). Every new transaction of theirs starts on it, and they can change it. Null when none
+     * is set, or when the class has since been switched off: then no class is chosen for them.
+     * It is kept in users.pos_default_class_id, the column the POS has used for it since version 2026_09_26.
+     */
+    public static function userDefault(?int $userId = null): ?int
+    {
+        $userId = $userId ?: (class_exists('Auth') ? Auth::id() : null);
+        if (!$userId || !self::ready()) {
+            return null;
+        }
+        $cache = &self::$userDefaults;
+        if (!array_key_exists($userId, $cache)) {
+            $id = null;
+            try {
+                $id = (int)DB::value('SELECT pos_default_class_id FROM users WHERE id = :u', ['u' => $userId]) ?: null;
+            } catch (Throwable $e) {
+                // the column comes with the POS defaults upgrade (2026_09_26); without it nobody has a default class
+            }
+            $cache[$userId] = $id;
+        }
+        $id = $cache[$userId];
+        return $id && isset(self::all()[$id]) && (int)self::all()[$id]['is_active'] === 1 ? $id : null;
+    }
+
+    /**
+     * What the Class box of a transaction form starts on when nothing was posted: the user's Default Class on a new
+     * transaction, nothing on one that is opened again (it keeps the class it was saved with, even none).
+     * $existing is the saved transaction being edited, or null on a new one.
+     * Used as the third argument of fv(): fv('class_id', $rec, Classes::startOn($t)).
+     */
+    public static function startOn($existing = null)
+    {
+        if ($existing) {
+            return '';
+        }
+        return self::userDefault() ?? '';
+    }
+
+    /**
      * The class drop-down for a transaction form.
      * $value is the current class (posted value first).
      */
@@ -122,15 +165,15 @@ final class Classes
 
     /**
      * The Class box of a form that cannot be saved without a class (the cooperative and water-billing transactions).
-     * It starts on the class this user chose last, so a teller working for one office picks it once; with no class
-     * set up yet the form says where to add them.
+     * It starts on the user's Default Class (User Accounts); with none set, no class is chosen and the user picks one.
+     * With no class set up yet the form says where to add them.
      */
     public static function requiredField($value = null, string $cls = 'col-md-6', string $name = 'class_id', string $label = 'Class'): string
     {
         if (!self::ready()) {
             return '';
         }
-        $value = $value === '' || $value === null ? self::lastUsed() : (int)$value;
+        $value = $value === '' || $value === null ? self::userDefault() : (int)$value;
         if (!self::inUse()) {
             return '<div class="' . h($cls) . '"><label class="form-label">' . h($label) . '</label>'
                 . '<select class="form-select form-select-sm" name="' . h($name) . '" required disabled><option value="">No class set up</option></select>'
@@ -141,8 +184,9 @@ final class Classes
     }
 
     /**
-     * The class chosen on a form where it is required: refuses to save without one, and remembers it as this user's
-     * last class for the next form.
+     * The class chosen on a form where it is required: refuses to save without one. (It is still remembered as this
+     * user's last class of the session, lastUsed(); since version 76 the forms start on the user's Default Class
+     * instead, and on no class when the user has none.)
      */
     public static function required(string $key = 'class_id', string $what = 'this transaction'): int
     {
@@ -160,7 +204,7 @@ final class Classes
         return $id;
     }
 
-    /** The class this user chose last on a form that requires one (this session) */
+    /** The class this user chose last on a form that requires one (this session). The forms no longer start on it: see userDefault() */
     public static function lastUsed(): ?int
     {
         $id = (int)($_SESSION['last_class_id'] ?? 0);

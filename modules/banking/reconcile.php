@@ -188,7 +188,7 @@ $dv = $draft ? [
   <?= input_field('service_charge', 'Service charge', fv('service_charge', $dv), ['class' => 'col-md-2', 'extra' => 'id="svc"']) ?>
   <?= input_field('service_date', 'Date', fv('service_date', $dv, $stmtDate), ['type' => 'date', 'class' => 'col-md-2']) ?>
   <?= select_field('service_account_id', 'Account', Accts::ofType(['Expense', 'Other Expense']), fv('service_account_id', $dv, Accts::get('merchant_fees')), ['class' => 'col-md-4']) ?>
-  <?= Classes::field(fv('class_id', $dv), 'col-md-4', 'class_id', 'Class (service charge and interest)') ?: '<div class="col-md-4"></div>' ?>
+  <?= Classes::field(fv('class_id', $dv, Classes::startOn($draft)), 'col-md-4', 'class_id', 'Class (service charge and interest)') ?: '<div class="col-md-4"></div>' ?>
   <?= input_field('interest_earned', 'Interest earned', fv('interest_earned', $dv), ['class' => 'col-md-2', 'extra' => 'id="int"']) ?>
   <?= input_field('interest_date', 'Date', fv('interest_date', $dv, $stmtDate), ['type' => 'date', 'class' => 'col-md-2']) ?>
   <?= select_field('interest_account_id', 'Account', Accts::ofType(['Income', 'Other Income']), fv('interest_account_id', $dv, Accts::get('interest_income')), ['class' => 'col-md-4']) ?>

@@ -1435,10 +1435,12 @@ function alertBox(msg) {
 
 function openEditModal(id, name, code, amount, date, term, due, status, billType = '', quantity = 1, salesPrice = 0, currentQty = 0, classId = 0, billCodeId = 0, amountPaid = 0, discountAmount = 0) {
     document.getElementById('edit_id').value     = id;
-    // the class starts on the bill's own class (the last class used when the bill has none)
+    // the class starts on the bill's own class, else on the user's Default Class (none when they have none)
     const editClass = document.getElementById('editClassId');
-    if (editClass && Number(classId) > 0 && editClass.querySelector('option[value="' + Number(classId) + '"]')) {
-        editClass.value = String(Number(classId));
+    if (editClass) {
+        const own = Number(classId) > 0 && editClass.querySelector('option[value="' + Number(classId) + '"]');
+        const start = Array.prototype.find.call(editClass.options, o => o.defaultSelected);
+        editClass.value = own ? String(Number(classId)) : (start ? start.value : '');
         editClass.dispatchEvent(new Event('change'));
     }
     document.getElementById('edit_name').value   = name;

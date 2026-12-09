@@ -174,7 +174,7 @@
 <h2 id="pg-admin-users">User Accounts<a class="man-hash" href="#pg-admin-users" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
 <p>This page lists everyone who can log in to the company, and it is where you add a new employee, change their roles, reset a forgotten password, unlock a locked account and deactivate someone who has left.</p>
 <p><strong>Where to find it:</strong> System Administration &gt; User Accounts</p>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/admin_users__main.jpg" title="Click to enlarge"><img src="assets/manual/img/admin_users__main.jpg" alt="The User Accounts list of the demo company, with each user&#x27;s roles, sites, status and overrides" width="1094" height="501" loading="lazy" decoding="async"></a><figcaption>The User Accounts list of the demo company, with each user&#x27;s roles, sites, status and overrides</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/admin_users__main.jpg" title="Click to enlarge"><img src="assets/manual/img/admin_users__main.jpg" alt="The User Accounts list of the demo company, with each user&#x27;s roles, sites, default class, status and overrides" width="1094" height="443" loading="lazy" decoding="async"></a><figcaption>The User Accounts list of the demo company, with each user&#x27;s roles, sites, default class, status and overrides</figcaption></figure>
 <h4 id="s-the-list">The list<a class="man-hash" href="#s-the-list" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>
@@ -205,6 +205,10 @@
 <td>The inventory sites the user is limited to (codes such as ST1), or "all".</td>
 </tr>
 <tr>
+<td><strong>Default class</strong></td>
+<td>The user's Default Class, or "none". Shown once classes are set up (Financial &gt; Class List).</td>
+</tr>
+<tr>
 <td><strong>Status</strong></td>
 <td><strong>Active</strong>, <strong>Inactive</strong> or <strong>Locked</strong>. A user who joined with the Company Code shows <strong>Waiting for approval</strong> or <strong>Rejected</strong> instead. <strong>Company Owner</strong> and <strong>temp password</strong> may also appear here.</td>
 </tr>
@@ -221,7 +225,7 @@
 <p>The drop-down above the list (<strong>All statuses</strong>) shows only <strong>Active</strong>, <strong>Inactive</strong> or <strong>Locked</strong> users. The list is sorted by name.</p>
 <h4 id="s-fields">Fields<a class="man-hash" href="#s-fields" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <p>Click <strong>New user</strong> to open a blank form, or click a name to edit that user.</p>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/admin_users__new.jpg" title="Click to enlarge"><img src="assets/manual/img/admin_users__new.jpg" alt="A blank New user form with the roles, inventory sites and POS terminals to choose from" width="1094" height="689" loading="lazy" decoding="async"></a><figcaption>A blank New user form with the roles, inventory sites and POS terminals to choose from</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/admin_users__new.jpg" title="Click to enlarge"><img src="assets/manual/img/admin_users__new.jpg" alt="A blank New user form with the roles, inventory sites, Default Class and POS terminals to choose from" width="1094" height="845" loading="lazy" decoding="async"></a><figcaption>A blank New user form with the roles, inventory sites, Default Class and POS terminals to choose from</figcaption></figure>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>
 <tr>
@@ -263,6 +267,10 @@
 <td>Tick sites to limit the user to them. None ticked means all the sites the user's roles allow.</td>
 </tr>
 <tr>
+<td><strong>Default Class</strong></td>
+<td>Under the inventory sites. The class every new transaction of the user starts on: Cash Voucher, Check Voucher (Write Checks), POS, Savings Account Transaction, Loan Collection, Loan Release, the water billing forms, Journal Voucher (Make Journal Entries) and every other form with a Class box. The user can still change it on the transaction. <strong>No default class</strong> means the program chooses no class for the user. The list is the Class List (Financial &gt; Class List); it reads "No classes set up yet" until classes are added there.</td>
+</tr>
+<tr>
 <td><strong>POS terminals</strong></td>
 <td>Tick the counters the user may sell at. None ticked means any active terminal at the sites the user may work at.</td>
 </tr>
@@ -277,13 +285,29 @@
 <li>Type a <strong>Temporary password</strong> that follows the rules shown.</li>
 <li>Tick the user's <strong>Roles</strong>.</li>
 <li>If the user should work only at certain sites or counters, tick them under <strong>Inventory sites the user may work at</strong> and <strong>POS terminals</strong>.</li>
+<li>If the user works for one class (an office, a branch, a department), choose it under <strong>Default Class</strong>.</li>
 <li>Click <strong>Save user</strong>, or <strong>Save user &amp; New</strong> to start the next user at once.</li>
 <li>Give the username and temporary password to the employee. At the first log-in the program makes them choose their own password (see <a href="manual.php?c=getting-started">Getting Started</a>).</li>
 </ol>
 <p>If the roles combine duties that should be kept apart, the save stops with a <strong>Segregation of duties</strong> warning. Tick <strong>I understand; save anyway (the decision is recorded in the audit trail)</strong> and click <strong>Save user</strong> again, or change the roles.</p>
+<h4 id="s-the-default-class">The Default Class<a class="man-hash" href="#s-the-default-class" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>Give a user a <strong>Default Class</strong> when they work for one class, for example a teller of one office or a clerk of one branch. Every transaction the user opens new starts with that class already chosen in its <strong>Class</strong> box, so they do not pick it each time:</p>
+<ul>
+<li>Banking: <strong>Cash Voucher</strong>, <strong>Write Checks</strong> (the Check Voucher), <strong>Make Deposits</strong>, <strong>Transfer Funds</strong>, the service charge and interest of <strong>Reconcile</strong>.</li>
+<li>Financial: <strong>Make Journal Entries</strong> (the Journal Voucher).</li>
+<li>Point of Sale: every new sale on the <strong>POS Register</strong> and the <strong>FB POS</strong>.</li>
+<li>Savings &amp; Deposits and Teller: <strong>Savings Account Transaction</strong>, <strong>Transfer Between Accounts</strong>, <strong>Post Savings Interest</strong>, the <strong>Time Deposit Center</strong>, <strong>Batch Deductions</strong>, the <strong>Official Receipt</strong> and the <strong>Member Disbursement</strong>.</li>
+<li>Loans: <strong>Loan Collection</strong>, <strong>Loan Release</strong>, <strong>Loan Adjustments</strong>, waivers, penalties, restructuring, renewals and write-offs.</li>
+<li>Water Billing: <strong>Collections (Cashier)</strong>, <strong>Post Billing</strong>, one-time, installment and recurring billing, <strong>Billing Adjustments</strong>, collection corrections, item issuance and the uploads.</li>
+<li>Customers, Vendors, Inventory and Fixed Assets: invoices, sales receipts, payments, bills, purchase orders, inventory adjustments and transfers, builds, asset purchases, maintenance and disposals.</li>
+</ul>
+<p>The user can change the class on the transaction in front of them before saving it. With <strong>No default class</strong>, the program chooses no class: on the forms where the class is required (the cooperative and water transactions) the user picks one before saving.</p>
+<p>Some transactions start on a class of their own before the Default Class: one made from another document keeps that document's class (an invoice from an estimate, items received from a purchase order, a memorized transaction that has a class, the disposal of an asset that has a default class), and on the POS a cashier with no Default Class gets the counter's class or the class of the previous sale, as before. A saved transaction opened again keeps the class it was saved with. <strong>Run Depreciation</strong> still starts on "each asset's own default class".</p>
+<p>The Default Class is the same value as the <strong>Default class</strong> column of <a href="#s-default-site-class-for-pos-transactions">Default site &amp; class for POS transactions</a> (Company, Security &amp; Closing Date): changing it in one place changes it in the other. A class switched off on the Class List counts as no Default Class.</p>
+<div class="man-callout man-example"><div class="man-callout-t"><i class="bi bi-journal-text"></i>Example</div><p>Ana Cruz, the accountant, keeps the books of the main office. Her Default Class is MAIN. When she opens a new Cash Voucher or Journal Voucher, the Class box already reads MAIN; for a voucher of the water service she changes it to WATER before saving.</p></div>
 <h4 id="s-the-users-page">The user's page<a class="man-hash" href="#s-the-users-page" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <p>When you open an existing user, the page shows the same form plus two boxes on the right.</p>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/admin_users__edit.jpg" title="Click to enlarge"><img src="assets/manual/img/admin_users__edit.jpg" alt="The page of the user accountant (Ana Cruz), with the status box and the account actions on the right" width="1094" height="706" loading="lazy" decoding="async"></a><figcaption>The page of the user accountant (Ana Cruz), with the status box and the account actions on the right</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/admin_users__edit.jpg" title="Click to enlarge"><img src="assets/manual/img/admin_users__edit.jpg" alt="The page of the user accountant (Ana Cruz), with the Default Class MAIN under the inventory sites, and the status box and the account actions on the right" width="1094" height="845" loading="lazy" decoding="async"></a><figcaption>The page of the user accountant (Ana Cruz), with the Default Class MAIN under the inventory sites, and the status box and the account actions on the right</figcaption></figure>
 <p>The first box shows <strong>Status</strong>, <strong>Last login</strong> (with the computer's IP address), <strong>Failed attempts</strong> (wrong passwords since the last good log-in), <strong>Password changed</strong> (with ", must change at next login" when a temporary password is waiting) and <strong>Created</strong>.</p>
 <p>The second box holds the account actions. It appears only if you have <strong>Edit</strong> on this page.</p>
 <div class="table-responsive man-table"><table class="table table-sm">
@@ -922,11 +946,11 @@
 </tr>
 <tr>
 <td><strong>Default class</strong></td>
-<td>The class every new sale of the user starts with, or <strong>No default</strong>.</td>
+<td>The user's <strong>Default Class</strong>, the same one as on their page in <a href="#pg-admin-users">User Accounts</a>: every new transaction of the user starts with it, sales included. <strong>No default</strong> means none.</td>
 </tr>
 </tbody>
 </table></div>
-<p>Anyone left blank works as before: the counter is the first one they may use, and the class comes from the counter or from the previous sale. The cashier can still change either one on the sale in front of them.</p>
+<p>Anyone left blank works as before: the counter is the first one they may use, and on the POS the class comes from the counter or from the previous sale. The user can still change either one on the transaction in front of them. Changing the class here changes the user's Default Class, and the other way round.</p>
 <h4 id="s-company-logo">Company logo<a class="man-hash" href="#s-company-logo" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>

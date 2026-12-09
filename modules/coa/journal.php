@@ -120,7 +120,7 @@ if ($approvalFlow): ?>
   <?= input_field('txn_no', 'Entry no.', fv('txn_no', $t, ''), ['class' => 'col-md-2', 'extra' => 'placeholder="' . h($t ? '' : Seq::peek('journal') . ' (auto)') . '"']) ?>
   <?= input_field('ref_no', 'Reference', fv('ref_no', $rec), ['class' => 'col-md-2']) ?>
   <?= input_field('memo', 'Memo', fv('memo', $rec), ['class' => Classes::ready() ? 'col-md-4' : 'col-md-6']) ?>
-  <?= Classes::field(fv('class_id', $rec), 'col-md-2') ?>
+  <?= Classes::field(fv('class_id', $rec, Classes::startOn($t)), 'col-md-2') ?>
   <?= BusinessUnits::field($t, 'journal', 'col-md-2') ?>
   <?= check_field('is_opening', 'Opening balance entry', fv('is_opening', $t ? ['is_opening' => $t['txn_type'] === 'opening_balance' ? 1 : 0] : null, 0), 'col-md-3') ?>
   <?php if ($t && !$approvalFlow): ?><?= input_field('reason', 'Reason for change', fv('reason'), ['class' => 'col-md-9']) ?><?php endif; ?>

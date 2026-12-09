@@ -419,7 +419,7 @@ if ($a === 'new' || $a === 'edit') {
       <div class="col-md-8" data-toggle-by="#fundSel" data-show-when="bill"><?= input_field('vendor_ref', "Vendor's invoice no.", fv('vendor_ref'), ['class' => 'col-md-6']) ?></div>
       <div class="col-md-8" data-toggle-by="#fundSel" data-show-when="opening"><div class="row g-2"><?= input_field('opening_accum_dep', 'Accumulated depreciation to date', fv('opening_accum_dep', null, '0'), ['class' => 'col-md-6']) ?><?= input_field('opening_through', 'Depreciation recorded through', fv('opening_through'), ['type' => 'date', 'class' => 'col-md-6']) ?></div></div>
       <div class="col-md-4" data-toggle-by="#fundSel" data-show-when="check,bill"><?= check_field('with_vat', 'Cost is net of 12% input VAT (VAT added)', fv('with_vat', null, 0), '') ?></div>
-      <div class="col-md-4" data-toggle-by="#fundSel" data-show-when="check,bill,opening"><div class="row g-2"><?= Classes::field(fv('class_id'), 'col-12') ?></div></div>
+      <div class="col-md-4" data-toggle-by="#fundSel" data-show-when="check,bill,opening"><div class="row g-2"><?= Classes::field(fv('class_id', null, Classes::startOn()), 'col-12') ?></div></div>
       <div class="col-12 small text-muted">Paying by check debits the fixed asset account and credits the bank; entering a bill credits Accounts Payable.</div>
     </div></div>
     <?php endif; ?>

@@ -4,7 +4,7 @@
         "title": "Water Billing User Manual",
         "subtitle": "Water operations in the integrated cooperative system",
         "version": "3.0",
-        "revision_date": "9 December 2026",
+        "revision_date": "10 December 2026",
         "audience": "System administrators, billing officers, meter readers, cashiers, accountants, inventory officers and authorized report users",
         "support_note": "Page availability depends on the user's roles and the pages given to them in Page Access Configuration."
     },
@@ -790,12 +790,14 @@
                 "administrator",
                 "printed",
                 "pre-printed",
-                "receipt type"
+                "receipt type",
+                "default class",
+                "class"
             ],
             "page": "admin.users",
             "page_file": "",
             "steps": [
-                "Open System Administration > User Accounts to create users, reset passwords and set the cash account a cashier collects into.",
+                "Open System Administration > User Accounts to create users, reset passwords, set the cash account a cashier collects into and the user's Default Class.",
                 "Assign roles with User Role Configuration; set the pages each role may open with Page Access Configuration (water pages are listed under Water Billing, the cashier's pages Collection Management, Collections (Cashier), Payment History and Disconnection Management under Teller).",
                 "Sign in with a test account and verify the menu and direct-page restrictions.",
                 "Remove access promptly when responsibilities change.",
@@ -803,6 +805,7 @@
             ],
             "notes": [
                 "A user without a role sees only the pages open to every signed-in user.",
+                "The Class box of every water form (collections, Post Billing, one-time, installment and recurring billing, adjustments, corrections, uploads) starts on the Default Class of the user signed in, set on their page in User Accounts. They can change it on the form. A user with no Default Class gets no class chosen: they pick one, as the class is required.",
                 "Company, Security & Closing Date > Water Billing chooses Printed (the whole receipt on plain paper) or Pre-Printed (only the entries, on the cooperative's own forms) for the collection receipt and for the official receipt."
             ]
         },
@@ -1962,6 +1965,7 @@
                         "Create or review the user in System Administration > User Accounts.",
                         "Assign the approved role.",
                         "Set the cash account for cashiers on the user account.",
+                        "Choose the user's Default Class if they work for one class (an office or a branch): every new transaction of theirs starts on it, water forms included. Leave it blank and no class is chosen for them.",
                         "Verify the assignment with a controlled sign-in test."
                     ]
                 },

@@ -888,3 +888,23 @@ kept at the right; "none" for an account with no number), also when the page ope
 payment and after a bill made at the cashier; the search lists each account with its Water Account No. (the search
 endpoint returns it); the window of Bill this member now names the account by its Water Account No.; on a phone the
 number is on its own line. The Water Billing manual updated. No migration. See `UPGRADE_v75.txt`.
+
+## 52. Version 76: the user's Default Class, on every new transaction (workbook v35)
+
+Asked (`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v35.xlsx`, mapped in `docs/ADDITIONAL_MODULE_V35_CHECKLIST.md`): a
+"Default Class" in the user configuration (drawn under the inventory sites of User Accounts); every transaction the
+user opens (Cash Voucher, Check Voucher, POS, Savings Transaction, Loan Collection, Loan Releases, Water Billing,
+Journal Voucher and the others) starts on it, and the user can change it; with none, the system chooses no class.
+
+Found: the POS already kept a default class per cashier (Settings > Point of Sale, `users.pos_default_class_id`), used
+by the POS only; the required Class boxes of the cooperative and water forms started on the class the user chose last
+in the session; the optional Class boxes of the accounting forms started blank.
+
+Built: the Default Class box on the user's page (and New user), saved and audited, shown on the list of users; it is
+the same value as the Default class of Settings > Point of Sale (no migration). `Classes::userDefault()` and
+`Classes::startOn()`: every new transaction form starts its Class box on the Default Class (the required boxes of the
+cooperative and water forms, the optional boxes of banking, journal, customers, vendors, inventory and fixed assets,
+the POS, the Consolidated Import's class of the bill balances); a saved transaction keeps its class; a document made
+from another keeps that one's class first; with no Default Class nothing is chosen (the last class of the session is no
+longer taken). Settings > Point of Sale saves only the users on the page. The User's Manual (with new pictures of User
+Accounts) and the Water Billing manual updated. See `UPGRADE_v76.txt`.

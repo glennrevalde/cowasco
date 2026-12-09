@@ -260,7 +260,7 @@ layout_start('Pay Bills', ['actions' => btn_link(url($pageKey, ['a' => 'list']),
   <?= input_field('ref_no', 'Reference (transfer / card)', fv('ref_no'), ['class' => 'col-md-2']) ?>
   <?= check_field('to_be_printed', 'Queue checks for printing', fv('to_be_printed', null, 0), 'col-md-3') ?>
   <?= input_field('memo', 'Memo', fv('memo'), ['class' => 'col-md-6']) ?>
-  <?= Classes::field(fv('class_id'), 'col-md-3') ?>
+  <?= Classes::field(fv('class_id', null, Classes::startOn()), 'col-md-3') ?>
   <?= BusinessUnits::field(null, 'bill_payment', 'col-md-3') ?>
 </div></div>
 <?= Approval::fields() ?>

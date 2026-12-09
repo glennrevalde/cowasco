@@ -235,7 +235,7 @@ echo memorized_loaded_note($mem);
   <?= Attachments::formCard($type, $t, true) ?>
   <div class="card-body border-top">
     <div class="row g-2 align-items-end">
-      <?= Classes::field(fv('class_id', $rec), 'col-md-3') ?>
+      <?= Classes::field(fv('class_id', $rec, Classes::startOn($t)), 'col-md-3') ?>
       <?= BusinessUnits::field($t, 'cash_voucher', 'col-md-3') ?>
       <?php if ($t): ?><?= input_field('reason', 'Reason for the change', fv('reason'), ['class' => 'col-md-4']) ?><?php endif; ?>
       <div class="col-md-auto"><div class="form-check mb-1"><input type="hidden" name="show_preview" value="0">

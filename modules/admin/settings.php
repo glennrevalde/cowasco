@@ -311,9 +311,10 @@ layout_start('Company, Security & Closing Date', ['js' => ['js/btprint.js']]);
   </div><div class="card-body">
     <input type="hidden" name="pos_defaults_posted" value="1">
     <div class="small text-muted mb-2">Optional, and set for one user at a time. Give a user a site and their POS Register
-      opens on that site's counter. Give them a class and every new sale of theirs starts with that class already chosen.
-      Anyone left blank works exactly as before: the counter is the first one they are allowed to use, and the class comes
-      from the counter, or from the sale before it. The cashier can still change either one on the sale in front of them.</div>
+      opens on that site's counter. The class is the user's <strong>Default Class</strong>, the same one as on their page in
+      User Accounts: every new transaction of theirs starts with it already chosen, sales included.
+      Anyone left blank works as before: the counter is the first one they are allowed to use, and on the POS the class comes
+      from the counter, or from the sale before it. The user can still change either one on the transaction in front of them.</div>
     <div class="table-responsive pos-default-grid" data-no-combo>
       <table class="table table-sm table-hover align-middle mb-0">
         <thead><tr><th style="width:40%">User name</th><th>Default site</th><th>Default class</th></tr></thead>

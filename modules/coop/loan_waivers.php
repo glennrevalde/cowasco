@@ -111,7 +111,7 @@ coop_layout($loan ? 'Waive interest or penalty: ' . $loan['loan_no'] : 'Interest
         <td><?= coop_status($w['status']) ?>
         <?php if ($w['status'] === 'pending' && $canDecide && ((int)$w['requested_by'] !== Auth::id() || Access::isAdmin())): ?>
           <form method="post" class="mt-1 d-flex gap-1 flex-wrap"><?= csrf_field() ?><input type="hidden" name="action" value="decide"><input type="hidden" name="waiver_id" value="<?= (int)$w['id'] ?>">
-            <select class="form-select form-select-sm" name="class_id" required data-no-combo aria-label="Class of the waiver" style="min-width:140px"><?= options(Classes::options(), $w['class_id'] ?? Classes::lastUsed(), 'Class') ?></select>
+            <select class="form-select form-select-sm" name="class_id" required data-no-combo aria-label="Class of the waiver" style="min-width:140px"><?= options(Classes::options(), $w['class_id'] ?? Classes::userDefault(), 'Class') ?></select>
             <input class="form-control form-control-sm" name="remarks" placeholder="Remarks (required to reject)" style="min-width:160px">
             <button class="btn btn-sm btn-success" name="decision" value="approve" data-confirm="Post this waiver to the loan?">Approve</button>
             <button class="btn btn-sm btn-outline-danger" name="decision" value="reject" formnovalidate>Reject</button></form>

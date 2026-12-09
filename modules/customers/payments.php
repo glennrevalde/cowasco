@@ -297,7 +297,7 @@ $lead = 6 + ($showJob ? 1 : 0) + ($showEarly ? 1 : 0) + 2;   // columns before C
   <?= select_field('payment_method_id', 'Payment method', Lookup::paymentMethods(), fv('payment_method_id', $edit, $cust['payment_method_id'] ?? ''), ['blank' => '', 'class' => 'col-md-2']) ?>
   <?= input_field('ref_no', 'Check / reference no.', fv('ref_no', $edit), ['class' => 'col-md-2']) ?>
   <?= select_field('account_id', 'Deposit to', Accts::depositTo(), fv('account_id', $edit, Accts::get('undeposited_funds')), ['class' => 'col-md-4']) ?>
-  <?= Classes::field(fv('class_id', $edit), 'col-md-2') ?>
+  <?= Classes::field(fv('class_id', $edit, Classes::startOn($edit)), 'col-md-2') ?>
   <?= BusinessUnits::field($edit, 'payment', 'col-md-2') ?>
   <?= input_field('memo', 'Memo', fv('memo', $edit), ['class' => Classes::ready() ? 'col-md-6' : 'col-md-8']) ?>
 </div>

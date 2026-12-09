@@ -97,14 +97,15 @@ if (!function_exists('render_water_class_field')) {
     /**
      * The Class box of a water form. Branch, Segment and Division are no longer asked on the water forms: the class
      * (the same Class List the accounting books use) says where the transaction belongs, and every journal entry the
-     * transaction posts carries it. Required unless $required is false; it starts on the class this user chose last.
+     * transaction posts carries it. Required unless $required is false. It starts on the user's Default Class (System
+     * Administration > User Accounts), which they can change; with none set, no class is chosen.
      */
     function render_water_class_field($selected = null, bool $required = true, string $id = 'classId', string $name = 'class_id', string $inputClass = 'form-control', string $label = 'Class'): string
     {
         if (!water_class_ready()) {
             return '';
         }
-        $selected = (int)($selected ?? 0) ?: (Classes::lastUsed() ?? 0);
+        $selected = (int)($selected ?? 0) ?: (Classes::userDefault() ?? 0);
         $options = Classes::options($selected ?: null);
         $e = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         $html = '<div class="water-class-field">'
@@ -123,7 +124,7 @@ if (!function_exists('render_water_class_field')) {
 }
 
 if (!function_exists('water_required_class')) {
-    /** The class chosen on a water form: refused when missing or inactive; remembered as this user's last class */
+    /** The class chosen on a water form: refused when missing or inactive */
     function water_required_class($value, string $what = 'this transaction'): int
     {
         if (!water_class_ready()) {

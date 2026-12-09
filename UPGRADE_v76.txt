@@ -1,0 +1,73 @@
+G-SMaRT Integrated Cooperative System - version 76 (2026-12-10)
+=================================================================
+
+The request of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v35.xlsx, on its screenshot of System Administration > User
+Accounts (the user glennrt1), with a "Default Class" box drawn under the inventory sites:
+  "Claude, please add in the User configuration a "Default Class" for the User
+   When there is a selected class, every transaction the user will open, transact and save
+   will have the default class selected by the system, although the user can change the class
+   When selected every opening of Cash Voucher, Check Voucher, POS, Savings Transaction, Loan Collection, Loan Releases
+   Water Billing Transaction, Journal Voucher and other transaction will load the default class of the User
+   If the default class is empty, then the system will not select a class on every transaction"
+
+This package holds only the files changed or added since version 75. Copy the folder over your installation, keeping
+the folder structure. config/config.php is not included and is never changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 75 must be in place first.
+
+What to run on the database
+---------------------------
+Nothing: no migration this time. The Default Class is kept in the column users.pos_default_class_id, which every
+database already has (it came with database/migrations/2026_09_26_pos_default_site_class.sql, as the POS default class
+of a cashier; it is now the user's Default Class for every transaction). No table, setting or right changes.
+Press Ctrl+F5 once in the browser.
+
+What changed
+------------
+System Administration > User Accounts (New user, and the page of a user)
+- Default Class: a box under "None ticked = all sites the roles allow.", where it was drawn. It lists the Class List
+  (Financial > Class List) and "No default class". Saved with the user, and recorded by its name in the audit trail.
+  With no classes set up yet it reads "No classes set up yet".
+- The list of users shows each user's Default class (once classes are set up).
+
+Every transaction form
+- A new transaction starts with the user's Default Class chosen in its Class box. The user can change it before saving.
+  Among them: Cash Voucher; Write Checks (the Check Voucher); Make Journal Entries (the Journal Voucher); the POS Register
+  and FB POS; Savings Account Transaction, Transfer Between Accounts, Post Savings Interest, the Time Deposit Center,
+  Batch Deductions, the Official Receipt, the Member Disbursement, closing a savings account; Loan Collection, Loan
+  Release, Loan Adjustments, the waivers, penalties, restructuring, renewals and write-offs; Water Billing: Collections
+  (Cashier) and Bill this member now, Post Billing, One-Time, Installment and Recurring Billing, Billing Adjustments,
+  Collection Corrections, Item Issuance, Upload Bill Balances and the one-time bill import; invoices, sales receipts,
+  estimates, sales orders, statement charges, credit memos and refunds, Receive Payments, Batch Invoices, Finance
+  Charges, bills, purchase orders, Pay Bills, Receive Items, supplier advances and debit memos, Make Deposits, Transfer
+  Funds, the bank register, Reconcile (service charge and interest), inventory adjustments, transfers, builds,
+  processing and physical counts, asset purchases, maintenance and disposals; the Consolidated Import's Class of the
+  bill balances.
+- No Default Class: the program chooses no class. On the forms where the class is required (the cooperative and water
+  transactions) the user picks one; they no longer start on the class the user chose last in the session.
+- A transaction opened again keeps the class it was saved with (none included). A transaction made from another keeps
+  that one's class first: an invoice from an estimate or a sales order, items received from a purchase order, a bill
+  for received items, a refund of a credit memo, a memorized transaction that has a class, the disposal of an asset that
+  has a default class, a loan release of a restructured loan. A water bill corrected (Edit, change of status) starts on
+  the bill's own class, else on the Default Class.
+- The POS: a cashier with a Default Class starts every sale on it (as before). One with none gets the counter's class or
+  the class of the previous sale, as before.
+- Run Depreciation still starts on "each asset's own default class".
+
+System Administration > Company, Security & Closing Date > Default site & class for POS transactions
+- The Default class column is the user's Default Class: changing it here changes it on the user's page, and the other
+  way round. Saving the page changes only the users listed on it (a user added after the page was opened keeps theirs).
+
+The User's Manual: System Administration > User Accounts (the Default Class box, The Default Class, the pictures of the
+list, the new user and the user's page), Default site & class for POS transactions; Class List; POS Register (Class);
+Loan Collection (Class) and the Consolidated Import (Class of the bill balances). The Water Billing manual (Help
+Center): Users, roles, page access and water settings, and chapter 19.
+
+Files of this package
+---------------------
+app/Classes.php (userDefault, startOn), app/Pos.php, app/ConsolidatedImport.php, modules/admin/users.php,
+modules/admin/settings.php, the transaction pages under modules/ (banking, coa, coop, customers, vendors, inventory,
+fa, txn), water/process/organizationUnitHelpers.php, water/views/one_time_billing.php, water/views/installment_bill.php,
+assets/css/app.css, the manuals (views/manual, assets/manual/img, water/resources/manuals), the tests
+(tests/coop/cases_v76.php (new), tests/coop/run.php, tests/water/e2e_http.php) and their results, and the documents
+(this file, docs/ADDITIONAL_MODULE_V35_CHECKLIST.md (new) and the others changed).

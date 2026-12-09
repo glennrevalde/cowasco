@@ -104,7 +104,7 @@ layout_start('Register: ' . $acct['code'] . ' - ' . $acct['name'], ['actions' =>
   <?= input_field('payee', 'Payee / received from', fv('payee'), ['class' => 'col-md-2']) ?>
   <?= select_field('other_account_id', 'Account (expense / income / transfer to)', Accts::all(), fv('other_account_id'), ['blank' => '', 'class' => 'col-md-3']) ?>
   <?= input_field('amount', 'Amount', fv('amount'), ['class' => 'col-md-2']) ?>
-  <?= Classes::field(fv('class_id'), 'col-md-2') ?>
+  <?= Classes::field(fv('class_id', null, Classes::startOn()), 'col-md-2') ?>
   <?= input_field('memo', 'Memo', fv('memo'), ['class' => 'col-md-6']) ?>
   <div class="col-md-6"><?= Approval::fields() ?></div>
   <div class="col-12"><button class="btn btn-primary btn-sm">Record</button></div>

@@ -3120,6 +3120,80 @@ Checks::true('...the billing window over it names the Water Account No. too', $a
 $admin->get('water/views/help_center.php');
 Checks::true('the Help Center explains it (Collect a full or partial customer payment)', $admin->status === 200 && str_contains($admin->body, 'Water Account No. being paid') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
 
+// ======================================================================================== v76 (workbook v35)
+Checks::section('v76 User Accounts: the user\'s Default Class; every new transaction the user opens starts on it (Cash and Check Vouchers, Journal Voucher, savings, loans, water billing ...); none, no class is chosen');
+$cls76 = DB::pairs('SELECT id, name FROM classes WHERE is_active = 1 ORDER BY sort_order, name');
+$c76 = (int)(array_keys($cls76)[1] ?? array_key_first($cls76));
+$adminRole76 = (int)$q('SELECT id FROM roles WHERE is_admin = 1 ORDER BY id LIMIT 1');
+$sel76 = function (string $html, string $name = 'class_id', string $id = ''): string {
+    $re = $id !== '' ? '/<select[^>]*id="' . preg_quote($id, '/') . '"[^>]*>(.*?)<\/select>/s' : '/<select[^>]*name="' . preg_quote($name, '/') . '"[^>]*>(.*?)<\/select>/s';
+    if (!preg_match($re, $html, $m)) {
+        return 'no box';
+    }
+    return preg_match('/<option value="([^"]*)" selected/', $m[1], $s) ? $s[1] : '';
+};
+$admin->get('index.php?p=admin.users&a=new');
+Checks::true('New user: the Default Class box under the inventory sites, as drawn (label, the Class List, "No default class")', $admin->status === 200 && str_contains($admin->body, '<label class="form-label" for="defaultClassId">Default Class</label>')
+    && str_contains($admin->body, '<option value="">No default class</option>') && str_contains($admin->body, '>' . h($cls76[$c76]) . '</option>')
+    && strpos($admin->body, 'None ticked = all sites the roles allow.') < strpos($admin->body, 'id="defaultClassId"') && strpos($admin->body, 'id="defaultClassId"') < strpos($admin->body, 'POS terminals</div>') && !$bad64($admin->body));
+$admin->post('index.php?p=admin.users&a=new', ['_csrf' => $admin->csrf(), 'save' => '1', 'username' => 'e2eclerk76', 'full_name' => 'E2E Clerk 76', 'email' => '', 'employee_no' => '',
+    'password' => 'Clerk#Temp2026', 'roles' => [$adminRole76], 'default_class_id' => (string)$c76]);
+$u76 = (int)$q("SELECT id FROM users WHERE username = 'e2eclerk76'");
+Checks::eq('saved with the user (the Default Class chosen)', $c76, (int)$q('SELECT pos_default_class_id FROM users WHERE id = :u', ['u' => $u76]));
+$aud76 = (string)$q("SELECT changes FROM audit_trail WHERE action = 'user_create' AND record_id = :u ORDER BY id DESC LIMIT 1", ['u' => $u76]);
+Checks::true('...the audit trail records it by its name', str_contains($aud76, 'default_class') && str_contains($aud76, $cls76[$c76]), $aud76);
+$admin->get('index.php?p=admin.users&a=edit&id=' . $u76);
+Checks::eq('the user\'s page shows it', (string)$c76, $sel76($admin->body, 'default_class_id'));
+$admin->get('index.php?p=admin.users');
+Checks::true('the list of users shows each one\'s Default class', str_contains($admin->body, '<th>Default class</th>') && str_contains($admin->body, h($cls76[$c76])));
+$admin->get('index.php?p=admin.settings');
+Checks::eq('Settings > Point of Sale shows the same Default class for the user', (string)$c76, $sel76($admin->body, 'pos_class[' . $u76 . ']'));
+$clk = new Browser($base, 'clerk76');
+Checks::true('the user signs in (and sets their own password)', $clk->login('e2eclerk76', 'Clerk#Temp2026', $PASS2) || $clk->login('e2eclerk76', $PASS2));
+$forms76 = [
+    ['Cash Voucher', 'index.php?p=bank.cash_voucher', 'class_id', ''],
+    ['Check Voucher (Write Checks)', 'index.php?p=bank.write_checks&a=new', 'class_id', ''],
+    ['Journal Voucher (Make Journal Entries)', 'index.php?p=coa.journal&a=new', 'class_id', ''],
+    ['Invoice', 'index.php?p=cust.invoices&a=new', 'class_id', ''],
+    ['Receive Payments', 'index.php?p=cust.payments', 'class_id', ''],
+    ['Make Deposits', 'index.php?p=bank.deposits', 'class_id', ''],
+    ['Savings Account Transaction', 'index.php?p=sav.transact', 'class_id', ''],
+    ['Official Receipt (Member Collection)', 'index.php?p=teller.or', 'class_id', ''],
+    ['Loan Collection', 'index.php?p=loan.collection', 'class_id', 'lcClass'],
+    ['Water Billing: Collections (Cashier)', 'water/views/water_bills_collection.php', 'class_id', 'classId'],
+    ['Water Billing: One-Time Billing', 'water/views/one_time_billing.php', 'class_id', 'addClassId'],
+    ['Water Billing: Recurring Billing', 'water/views/recurring_bill.php', 'class_id', 'generateClassId'],
+    ['Water Billing: Post Billing', 'water/views/generate_soa.php', 'class_id', 'classId'],
+];
+$got76 = [];
+foreach ($forms76 as [$label, $url, $name, $id]) {
+    $clk->get($url);
+    $got76[$label] = $clk->status === 200 && !$bad64($clk->body) ? $sel76($clk->body, $name, $id) : 'HTTP ' . $clk->status;
+}
+Checks::eq('every new transaction the user opens starts on their Default Class', array_fill_keys(array_keys($got76), (string)$c76), $got76);
+$je76 = (int)$q("SELECT id FROM transactions WHERE txn_type = 'journal' AND class_id IS NULL AND is_voided = 0 ORDER BY id DESC LIMIT 1");
+$clk->get('index.php?p=coa.journal&a=edit&id=' . $je76);
+Checks::eq('a saved journal entry with no class, opened again: it keeps none (only new ones start on the Default Class)', '', !$je76 ? 'no such entry' : ($clk->status === 200 && str_contains($clk->url, 'id=' . $je76) ? $sel76($clk->body) : 'HTTP ' . $clk->status . ' ' . $clk->url));
+// the user changes the class on the form: the transaction is saved with their choice
+$other76 = (int)(array_keys($cls76)[0] === $c76 ? (array_keys($cls76)[1] ?? 0) : array_keys($cls76)[0]);
+$bank76 = (int)$q("SELECT id FROM accounts WHERE account_type = 'Bank' AND is_active = 1 AND with_sl = 0 ORDER BY code LIMIT 1");
+$exp76 = (int)$q("SELECT id FROM accounts WHERE category = 'Expense' AND is_active = 1 AND with_sl = 0 ORDER BY code LIMIT 1");
+$clk->post('index.php?p=coa.journal&a=new', ['_csrf' => $clk->csrf(), 'save' => '1', 'txn_date' => $today, 'memo' => 'V76 entry, class changed', 'class_id' => (string)$other76,
+    'lines' => [['account_id' => $exp76, 'debit' => '76.00', 'description' => 'V76'], ['account_id' => $bank76, 'credit' => '76.00', 'description' => 'V76']]]);
+Checks::eq('the user changed the class on the form: the entry is saved with the class they chose', $other76, (int)$q("SELECT class_id FROM transactions WHERE memo = 'V76 entry, class changed' ORDER BY id DESC LIMIT 1"));
+// no Default Class: the system chooses none
+$admin->post('index.php?p=admin.users&a=edit&id=' . $u76, ['_csrf' => $admin->csrf(), 'save' => '1', 'username' => 'e2eclerk76', 'full_name' => 'E2E Clerk 76', 'email' => '', 'employee_no' => '',
+    'password' => '', 'roles' => [$adminRole76], 'default_class_id' => '']);
+Checks::eq('the Default Class cleared on the user\'s page', null, $q('SELECT pos_default_class_id FROM users WHERE id = :u', ['u' => $u76]));
+$got76 = [];
+foreach ($forms76 as [$label, $url, $name, $id]) {
+    $clk->get($url);
+    $got76[$label] = $clk->status === 200 && !$bad64($clk->body) ? $sel76($clk->body, $name, $id) : 'HTTP ' . $clk->status;
+}
+Checks::eq('with none, the system chooses no class on any transaction (the user picks it)', array_fill_keys(array_keys($got76), ''), $got76);
+$admin->get('manual.php?c=administration');
+Checks::true('the User\'s Manual explains the Default Class (User Accounts)', $admin->status === 200 && str_contains($admin->body, 'Default Class') && str_contains($admin->body, 'starts on'), substr(strip_tags($admin->body), 0, 200));
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

@@ -89,7 +89,7 @@ layout_start('Enter Bill for Received Items');
   <?= input_field('ref_no', "Vendor's invoice no.", fv('ref_no', null, ''), ['class' => 'col-md-2', 'required' => true]) ?>
   <?= select_field('terms_id', 'Terms', Lookup::terms(), fv('terms_id', null, $vendor['terms_id'] ?? ''), ['blank' => '', 'class' => 'col-md-2']) ?>
   <?= input_field('due_date', 'Due date (blank = from terms)', fv('due_date'), ['type' => 'date', 'class' => 'col-md-2']) ?>
-  <?= Classes::field(fv('class_id', null, $receipt['class_id'] ?? ''), 'col-md-2') ?>
+  <?= Classes::field(fv('class_id', null, $receipt['class_id'] ?? Classes::startOn()), 'col-md-2') ?>
   <?= input_field('memo', 'Memo', fv('memo'), ['class' => 'col-md-6']) ?>
 </div></div>
 <ul class="nav nav-tabs"><li class="nav-item"><button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#bi">Items (update billed costs)</button></li>

@@ -383,9 +383,10 @@ $ecRows = $m ? LoanTxn::correctableForMember((int)$m['id']) : [];
 $rows = LoanTxn::collections($lFrom, $lTo, $lq);
 $teller = Auth::user();
 
-// the class of the entry (the Class List of the accounting books), chosen at the bottom of the form
+// the class of the entry (the Class List of the accounting books), chosen at the bottom of the form: it starts on the
+// teller's Default Class (User Accounts), and on no class when they have none
 $classOpts = Classes::ready() ? Classes::options() : [];
-$classVal = $post && $action === 'save' ? (int)pint('class_id') : (int)(Classes::lastUsed() ?? 0);
+$classVal = $post && $action === 'save' ? (int)pint('class_id') : (int)(Classes::userDefault() ?? 0);
 $classSelect = function (string $id, string $formAttr = '', $value = null) use ($classOpts) {
     if (!Classes::ready()) {
         return '';

@@ -142,7 +142,7 @@ if ($done):
       <?= select_field('site_id', 'Inventory site', Lookup::sites(), fv('site_id', $rec, array_key_first(Lookup::sites())), ['class' => 'col-md-3']) ?>
       <?= input_field('memo', 'Memo', fv('memo', $rec, 'Monthly billing ' . date('F Y')), ['class' => 'col-md-6']) ?>
       <?= input_field('customer_message', 'Customer message', fv('customer_message', $rec, 'Thank you for your business.'), ['class' => Classes::ready() ? 'col-md-5' : 'col-md-8']) ?>
-      <?= Classes::field(fv('class_id', $rec), 'col-md-3') ?>
+      <?= Classes::field(fv('class_id', $rec, Classes::startOn()), 'col-md-3') ?>
       <?= BusinessUnits::field(null, 'invoice', 'col-md-3') ?>
       <?= check_field('use_price_levels', "Use each customer's price level", fv('use_price_levels', $rec, 1)) ?>
       <p class="small text-muted mb-0">Each invoice uses the customer's own terms, due date, sales rep and tax code.</p>

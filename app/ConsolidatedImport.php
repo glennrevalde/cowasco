@@ -519,7 +519,12 @@ final class ConsolidatedImport
             fail('The file is larger than ' . (self::MAX_FILE_BYTES >> 20) . ' MB: split it into smaller files.');
         }
         $now = date('Y-m-d H:i:s');
-        $id = (int)DB::insert('coop_import_batches', ['file_name' => $fileName, 'file_bytes' => $bytes, 'status' => 'reading', 'created_by' => Auth::id(), 'created_at' => $now, 'updated_at' => $now]);
+        $row = ['file_name' => $fileName, 'file_bytes' => $bytes, 'status' => 'reading', 'created_by' => Auth::id(), 'created_at' => $now, 'updated_at' => $now];
+        // the Class of the bill balances starts on the user's Default Class (User Accounts); with none, no class is chosen
+        if ($defClass = Classes::userDefault()) {
+            $row['options_json'] = json_encode(['class_id' => (string)$defClass]);
+        }
+        $id = (int)DB::insert('coop_import_batches', $row);
         DB::update('coop_import_batches', ['batch_no' => 'CI-' . str_pad((string)$id, 5, '0', STR_PAD_LEFT)], 'id = :id', ['id' => $id]);
         return $id;
     }

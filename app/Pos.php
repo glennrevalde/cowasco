@@ -63,6 +63,8 @@ final class Pos
     // ------------------------------------------------------------------ a cashier's own site and class
     // Set up in System Administration > Company, Security & Closing Date > Default site & class for
     // POS transactions. Both are optional: with neither set the register behaves exactly as it always has.
+    // The class is the user's Default Class (version 76): the same value as on their user page (User Accounts),
+    // and every new transaction of theirs starts on it, not only the sales (Classes::userDefault).
 
     /** ['site_id' => ?int, 'class_id' => ?int] for a user */
     public static function defaults(?int $userId = null): array
@@ -142,12 +144,16 @@ final class Pos
         $changes = [];
         foreach (self::defaultRows() as $u) {
             $uid = (int)$u['id'];
-            $site = (int)($sites[$uid] ?? 0);
-            $class = (int)($classes[$uid] ?? 0);
-            $site = $site && isset($validSites[$site]) ? $site : null;
-            $class = $class && isset($validClasses[$class]) ? $class : null;
             $wasSite = $u['pos_default_site_id'] ? (int)$u['pos_default_site_id'] : null;
             $wasClass = $u['pos_default_class_id'] ? (int)$u['pos_default_class_id'] : null;
+            // a user not on the page that was saved (added since it was opened) keeps what they have
+            if (!array_key_exists($uid, $sites) && !array_key_exists($uid, $classes)) {
+                continue;
+            }
+            $site = array_key_exists($uid, $sites) ? (int)$sites[$uid] : (int)$wasSite;
+            $class = array_key_exists($uid, $classes) ? (int)$classes[$uid] : (int)$wasClass;
+            $site = $site && isset($validSites[$site]) ? $site : null;
+            $class = $class && isset($validClasses[$class]) ? $class : null;
             if ($site === $wasSite && $class === $wasClass) {
                 continue;
             }
@@ -159,7 +165,7 @@ final class Pos
                     'new' => $site ? ($validSites[$site] ?? $site) : '(none)'];
             }
             if ($class !== $wasClass) {
-                $changes[] = ['field' => 'POS default class: ' . $u['full_name'],
+                $changes[] = ['field' => 'Default class: ' . $u['full_name'],
                     'old' => $wasClass ? ($validClasses[$wasClass] ?? $wasClass) : '(none)',
                     'new' => $class ? ($validClasses[$class] ?? $class) : '(none)'];
             }

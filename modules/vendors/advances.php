@@ -119,7 +119,7 @@ layout_start($t ? 'Edit Advance ' . $t['txn_no'] : 'Advance Payment to Supplier'
     <?= input_field('ref_no', 'Check / reference no.', fv('ref_no', $t), ['class' => 'col-6 col-md-2']) ?>
     <?= select_field('account2_id', 'Advance account', $advAccounts, fv('account2_id', $t, Accts::get('vendor_advances')), ['class' => 'col-md-4']) ?>
     <?= input_field('due_date', 'Goods / services expected', fv('due_date', $t), ['type' => 'date', 'class' => 'col-6 col-md-3']) ?>
-    <?= Classes::field(fv('class_id', $t), 'col-6 col-md-3') ?>
+    <?= Classes::field(fv('class_id', $t, Classes::startOn($t)), 'col-6 col-md-3') ?>
     <?= BusinessUnits::field($t, 'vendor_advance', 'col-6 col-md-3') ?>
     <?= input_field('memo', 'What it pays for', fv('memo', $t), ['class' => 'col-md-6', 'extra' => 'placeholder="e.g. 30% down payment on PO-00012, delivery of 200 units"']) ?>
     <?php if ($t): ?><?= input_field('reason', 'Reason for the change', fv('reason'), ['class' => 'col-md-6', 'extra' => 'maxlength="255" placeholder="Recorded in the audit trail"']) ?><?php endif; ?>

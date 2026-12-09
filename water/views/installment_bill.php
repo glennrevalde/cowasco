@@ -1118,9 +1118,12 @@ tr.deleted-row td{ text-decoration:line-through; color:#9ca3af; background:#f9fa
 
         function openStatusModal(id, currentStatus, classId = 0) {
             document.getElementById('status_installment_id').value = id;
+            // the class starts on the contract's own class, else on the user's Default Class (none when they have none)
             const statusClass = document.getElementById('statusClassId');
-            if (statusClass && Number(classId) > 0 && statusClass.querySelector('option[value="' + Number(classId) + '"]')) {
-                statusClass.value = String(Number(classId));
+            if (statusClass) {
+                const own = Number(classId) > 0 && statusClass.querySelector('option[value="' + Number(classId) + '"]');
+                const start = Array.prototype.find.call(statusClass.options, o => o.defaultSelected);
+                statusClass.value = own ? String(Number(classId)) : (start ? start.value : '');
                 statusClass.dispatchEvent(new Event('change'));
             }
             document.getElementById('edit_status').value = currentStatus === 'cancelled' ? 'cancelled' : 'active';

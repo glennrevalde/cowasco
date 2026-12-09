@@ -54,7 +54,7 @@ layout_start('Physical Inventory Count', ['actions' => page_link('rpt.physical_w
   <?= input_field('txn_date', 'Count date', fv('txn_date', null, today()), ['type' => 'date', 'class' => 'col-md-2']) ?>
   <?= input_field('counted_by', 'Counted by', fv('counted_by'), ['class' => 'col-md-3']) ?>
   <?= input_field('ref_no', 'Count sheet no.', fv('ref_no'), ['class' => 'col-md-2']) ?>
-  <?= Classes::field(fv('class_id'), 'col-md-3') ?>
+  <?= Classes::field(fv('class_id', null, Classes::startOn()), 'col-md-3') ?>
 </div></div>
 <?php endif; ?>
 <div class="card mb-3"><div class="table-responsive" style="max-height:65vh"><table class="table table-sm mb-0">

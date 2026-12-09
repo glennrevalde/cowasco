@@ -291,6 +291,7 @@ require __DIR__ . '/cases_v71.php';
 require __DIR__ . '/cases_v72.php';
 require __DIR__ . '/cases_v73.php';
 require __DIR__ . '/cases_v74.php';
+require __DIR__ . '/cases_v76.php';
 
 // ---------------------------------------------------------------------------------------- summary
 $pass = count(array_filter($results, fn($r) => $r['ok']));
