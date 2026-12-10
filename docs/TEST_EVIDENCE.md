@@ -15,6 +15,17 @@ the supplied databases), the row says so.
 | Data | the supplied former water database (Marigondon NHS and STEC-STHS Multipurpose Cooperative: 6,888 water accounts, 361 legacy members, 7,872 savings transactions) and the supplied cooperative sample database (`database/accounting_system.sql`) |
 | Date | 14 October 2026 |
 
+## Version 77 (10 December 2026): the system as an app (PWA)
+
+Run on PHP 8.3.6, on MariaDB 10.11.14 and on MySQL 8.0.46. See `UPGRADE_v77.txt`.
+
+| Suite | Command | Result | File |
+|---|---|---|---|
+| Cooperative module, MariaDB and MySQL 8 (bcmath, pure PHP) | `DB_NAME=coop_t77 php tests/coop/run.php` (and `--pure-php`, and on MySQL 8) | **272 passed, 0 failed**, 4,544 checks on each | `tests/coop/RESULTS*.md` |
+| Water end to end over HTTP, MariaDB and MySQL 8 | `bash tests/water/run_e2e.sh mnssmc_test coop_e2e77 8097` (and on MySQL 8) | **863 passed, 0 failed** on both; new section v77 (13 checks): manifest.php valid JSON (application/manifest+json) with no log-in; the system's name and short name, ./index.php, scope ./, standalone, #212529 and #f7f8fa; the four icons the sizes they say, apple-touch-icon 180 and favicon 32; sw.js (GET only, downloads left alone, assets/ only, offline.html); offline.html self-contained; the head tags on the log-in page, a system page and the User's Manual; the Install the app box; Install app in the top bar; a water page with the tags put in its head and Install app in its bar; pwa.js (https or localhost, the steps, "needs https or localhost") | `tests/water/RESULTS_E2E*.md` |
+| A new company | `bash tests/platform/run.sh` | **59 passed, 0 failed** | — |
+| In the browser (Chromium, served from a sub-folder, /coop/, and from the root) | `ui76` (ByteMe with file 10); 1920 to 320 px; iPhone 13 and Pixel 7; Edge, Firefox, Safari on a Mac and Samsung Internet user agents; an http address that is not localhost (a host name mapped to this computer) | **56 checks passed**: Chrome reads the manifest with no error and finds the app installable (no installability errors) on the root and in the sub-folder; sw.js registered with the folder as its scope and controlling the pages; after the Home page, the User's Manual and a water page, the caches hold only files under assets/ (css, js, fonts, icons) and offline.html, no page and no manual picture, under names carrying the folder; offline: a page shows No internet connection at its own address, an export (export=csv) and a form sent (POST) are left to the browser, Try again and coming back online open the page; with the browser's offer the button opens it (no steps window), the accepted install remembered; without it the steps for the browser (Chrome on a computer, Edge, Firefox, Safari on a Mac, iPhone, Android, Samsung Internet), the others under Steps for other browsers, Escape and Close; on the http address no service worker and "Installing needs https or localhost"; inside the app (navigator.standalone) the box and both top-bar buttons hidden; the water page's tags moved into its head; the top bars of the system, water and manual pages one row with nothing outside the screen at 1920, 1536, 1440, 1366, 1360, 1280, 1200, 1100, 1024, 992, 991, 900, 768, 700, 600, 576, 575, 430, 390, 375, 360 and 320 px; the steps window a bottom sheet on a phone; no console error | — |
+
 ## Version 76 (10 December 2026): the user's Default Class, on every new transaction (workbook v35)
 
 Run on PHP 8.3.6, on MariaDB 10.11.14 and on MySQL 8.0.46. See `UPGRADE_v76.txt` and `docs/ADDITIONAL_MODULE_V35_CHECKLIST.md`.

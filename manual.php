@@ -67,6 +67,7 @@ function manual_search(string $id, string $class = ''): string
 <link rel="stylesheet" href="<?= h(vendor_asset('icons.css')) ?>">
 <link rel="stylesheet" href="<?= h(asset('css/app.css')) ?>">
 <link rel="stylesheet" href="<?= h(asset('css/manual.css')) ?>">
+<?= pwa_head() ?>
 </head>
 <body class="manual" data-search="<?= h($searchUrl) ?>">
 <nav class="navbar navbar-dark bg-dark app-bar sticky-top px-3 no-print">
@@ -76,6 +77,7 @@ function manual_search(string $id, string $class = ''): string
     <span class="company">User's Manual</span>
   </div>
   <div class="d-flex align-items-center gap-2">
+    <button type="button" class="bell-btn find-btn pwa-install-btn pwa-browser-only" data-pwa-install title="Install this system as an app on this device" aria-label="Install app"><i class="bi bi-download"></i><span class="find-btn-text">Install app</span></button>
     <?= manual_search('manSearchTop', 'd-none d-md-block man-search-bar') ?>
     <a class="btn btn-sm btn-user" href="<?= h($back[0]) ?>"><i class="bi bi-<?= h($back[2]) ?>"></i><span class="d-none d-sm-inline ms-1"><?= h($back[1]) ?></span></a>
   </div>

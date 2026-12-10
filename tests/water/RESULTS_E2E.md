@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-10 00:39:13 (16.2 s)
+- **Run:** 2026-12-10 11:51:33 (16.8 s)
 - **Server:** http://127.0.0.1:8097
-- **Database:** coop_e2e76 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e77 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 10.11.14-MariaDB-0ubuntu0.24.04.1
-- **Result:** 850 passed, 0 failed, 850 checks
+- **Result:** 863 passed, 0 failed, 863 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261210-003857-B3C3 | COL-20261210-003857-B3C3 | PASS |
+| payment number = official receipt number | COL-20261210-115117-02BD | COL-20261210-115117-02BD | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261210-003857-B3C3 | COL-20261210-003857-B3C3 | PASS |
+| retry of the same request returns the same receipt | COL-20261210-115117-02BD | COL-20261210-115117-02BD | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok be265 B | E2E Purok be265 B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok 2ab3e B | E2E Purok 2ab3e B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -947,7 +947,7 @@
 | Bill balances: the two balances of the accounts to record good | yes | yes | PASS |
 | ...the date of birth entered in the review: no line in red | 0 | 0 | PASS |
 | Save: the three members saved | yes | yes | PASS |
-| ...water accounts E70-34350A and E70-34350B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
+| ...water accounts E70-74691A and E70-74691B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
 | ...their bill balances posted to them | [640,180] | [640,180] | PASS |
 | ...no date of birth for the joint and institutional members, the regular member's as entered | [null,null,"1990-02-14"] | [null,null,"1990-02-14"] | PASS |
 | ...the savings account, time deposit and loan made with the numbers of the file | [1,1,1] | [1,1,1] | PASS |
@@ -1066,6 +1066,24 @@
 | the Default Class cleared on the user's page |  |  | PASS |
 | with none, the system chooses no class on any transaction (the user picks it) | {"Cash Voucher":"","Check Voucher (Write Checks)":"","Journal Voucher (Make Journal Entries)":"","Invoice":"","Receive P | {"Cash Voucher":"","Check Voucher (Write Checks)":"","Journal Voucher (Make Journal Entries)":"","Invoice":"","Receive Payments":"","Make Deposits":"","Savings  | PASS |
 | the User's Manual explains the Default Class (User Accounts) | yes | yes | PASS |
+
+## v77 The system as an app (PWA): manifest.php, sw.js and offline.html next to index.php, the icons, the head tags, Install app in the top bars and Install the app on the log-in page
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| manifest.php answers valid JSON (application/manifest+json), with no log-in and nothing else in it | yes | yes | PASS |
+| the system's name, its short name, opens on index.php in this folder, full screen (standalone), the bar colours | ["G-SMaRT Integrated Cooperative System","G-SMaRT ICS","./index.php","./","standalone","#212529","#f7f8fa"] | ["G-SMaRT Integrated Cooperative System","G-SMaRT ICS","./index.php","./","standalone","#212529","#f7f8fa"] | PASS |
+| icons 192 and 512, "any" and "maskable", each the size it says | ["any 192x192","any 512x512","maskable 192x192","maskable 512x512"] | ["any 192x192","any 512x512","maskable 192x192","maskable 512x512"] | PASS |
+| apple-touch-icon (180) and favicon (32) | {"assets/icons/apple-touch-icon.png":true,"assets/icons/favicon-32.png":true} | {"assets/icons/apple-touch-icon.png":true,"assets/icons/favicon-32.png":true} | PASS |
+| sw.js next to index.php: pages are never kept, offline.html when there is no connection, only assets/ kept, forms sent and downloads left to the browser | yes | yes | PASS |
+| offline.html: No internet connection, a Try again button, and nothing it needs from elsewhere | yes | yes | PASS |
+| log-in page: the manifest, apple-touch-icon, theme-color and iPhone tags in the head | {"manifest":true,"theme":true,"apple":true,"pwa.js":true} | {"manifest":true,"theme":true,"apple":true,"pwa.js":true} | PASS |
+| log-in page: the Install the app box (hidden inside the installed app) | yes | yes | PASS |
+| a page of the system: the same tags in the head | {"manifest":true,"theme":true,"apple":true,"pwa.js":true} | {"manifest":true,"theme":true,"apple":true,"pwa.js":true} | PASS |
+| ...and Install app in the top bar | yes | yes | PASS |
+| the User's Manual: the same tags in the head | {"manifest":true,"theme":true,"apple":true,"pwa.js":true} | {"manifest":true,"theme":true,"apple":true,"pwa.js":true} | PASS |
+| a water page: the tags put in its head from the shared frame, and Install app in its top bar | yes | yes | PASS |
+| pwa.js: sw.js registered on https or localhost only; the browser's install window, or the steps for Chrome, Edge, Android, iPhone, with "needs https or localhost" | yes | yes | PASS |
 
 ## Ledger integrity at the end
 

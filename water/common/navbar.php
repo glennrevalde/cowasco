@@ -79,14 +79,16 @@ foreach (take_flash() as [$nav_t, $nav_m]) {
 <script src="<?= nav_e(asset('js/datefield.js')) ?>"></script>
 <script src="<?= nav_e($nav_base) ?>/water/common/theme.js?v=<?= (int)@filemtime(__DIR__ . '/theme.js') ?>" defer></script>
 <script>document.body && document.body.classList.add('wsh-body');</script>
+<?= pwa_head(true) // the system as an app: the manifest, icons and bar colour, moved into this page's <head> ?>
 
 <header class="wsh-bar no-print" id="wshBar">
   <div class="wsh-left">
     <button type="button" class="wsh-burger" id="wshBurger" aria-label="Menu"><i class="bi bi-list"></i></button>
-    <a class="wsh-brand" href="<?= nav_e(url('home.dashboard')) ?>"><span class="wsh-tile"><i class="bi bi-calculator"></i></span><span class="wsh-brand-text"><?= nav_e($nav_app) ?></span></a>
+    <a class="wsh-brand" href="<?= nav_e(url('home.dashboard')) ?>"><span class="wsh-tile"><i class="bi bi-calculator"></i></span><?php [$nav_brand_a, $nav_brand_b] = array_pad(explode(' ', $nav_app, 2), 2, ''); ?><span class="wsh-brand-text" title="<?= nav_e($nav_app) ?>"><span class="wsh-brand-a"><?= nav_e($nav_brand_a) ?></span><?php if ($nav_brand_b !== ''): ?><span class="wsh-brand-b"> <?= nav_e($nav_brand_b) ?></span><?php endif; ?></span></a>
     <span class="wsh-company"><?= nav_e($nav_company) ?></span>
   </div>
   <div class="wsh-right">
+    <button type="button" class="wsh-iconbtn wsh-install pwa-browser-only" data-pwa-install title="Install this system as an app on this device" aria-label="Install app"><i class="bi bi-download"></i><span class="wsh-install-text">Install app</span></button>
     <?php if ($nav_can_search): ?>
     <form class="wsh-search" method="get" action="search.php"><i class="bi bi-search"></i><input type="search" name="q" placeholder="Search water accounts, bills and receipts" aria-label="Search"></form>
     <?php endif; ?>

@@ -908,3 +908,22 @@ the POS, the Consolidated Import's class of the bill balances); a saved transact
 from another keeps that one's class first; with no Default Class nothing is chosen (the last class of the session is no
 longer taken). Settings > Point of Sale saves only the users on the page. The User's Manual (with new pictures of User
 Accounts) and the Water Billing manual updated. See `UPGRADE_v76.txt`.
+
+## 53. Version 77: the system as an app (PWA)
+
+Asked: make the system installable as an app, with an icon on the phone or computer that opens it full screen without
+the address bar; no Kotlin, no app store, no database changes. A manifest, a service worker that never keeps pages, an
+offline page, the icons, the head tags, an Install app button in the top bar and an Install the app box on the log-in
+page, the service worker registered on https or localhost only.
+
+Built: `manifest.php` (the name from config/config.php through `app_name()`, the product name otherwise; the short
+name `app_short_name()`; ./index.php, scope ./, standalone; theme #212529, the top bar, and background #f7f8fa, the
+side menu; icons 192/512 any and maskable; no database or session, PHP output thrown away so the JSON stays valid);
+`sw.js` (pages never stored, `offline.html` in their place with no connection; only styles, scripts, fonts and icons
+under assets/ kept, older versions removed; non-GET requests, downloads and exports, other sites and other folders left
+to the browser; cache names carry the folder); `offline.html`; `assets/icons/` (ICS on the brand blue);
+`assets/js/pwa.js` (the browser's own install window when offered, otherwise the steps for the browser in use, with
+"needs https or localhost" on other http addresses; hidden inside the installed app); `pwa_head()` in every page head,
+the water pages through their shared frame. The top bars of the cooperative, water, platform and manual pages stay on
+one row at every width. No migration. The User's Manual: Getting Started > Installing the system as an app. See
+`UPGRADE_v77.txt`.

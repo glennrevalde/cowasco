@@ -3194,6 +3194,69 @@ Checks::eq('with none, the system chooses no class on any transaction (the user 
 $admin->get('manual.php?c=administration');
 Checks::true('the User\'s Manual explains the Default Class (User Accounts)', $admin->status === 200 && str_contains($admin->body, 'Default Class') && str_contains($admin->body, 'starts on'), substr(strip_tags($admin->body), 0, 200));
 
+// ======================================================================================== v77 (the system as an app)
+Checks::section('v77 The system as an app (PWA): manifest.php, sw.js and offline.html next to index.php, the icons, the head tags, Install app in the top bars and Install the app on the log-in page');
+$fetch77 = function (string $path) use ($base): array {
+    $ch = curl_init($base . '/' . ltrim($path, '/'));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30]);
+    $body = (string)curl_exec($ch);
+    $r = [(int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE), (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE), $body];
+    curl_close($ch);
+    return $r;
+};
+[$st77, $ct77, $body77] = $fetch77('manifest.php');
+$man77 = json_decode($body77, true);
+Checks::true('manifest.php answers valid JSON (application/manifest+json), with no log-in and nothing else in it', $st77 === 200 && str_starts_with($ct77, 'application/manifest+json') && is_array($man77) && str_starts_with(ltrim($body77), '{'), $ct77 . ' ' . substr($body77, 0, 160));
+Checks::eq('the system\'s name, its short name, opens on index.php in this folder, full screen (standalone), the bar colours',
+    [app_name(), app_short_name(), './index.php', './', 'standalone', '#212529', '#f7f8fa'],
+    [$man77['name'] ?? null, $man77['short_name'] ?? null, $man77['start_url'] ?? null, $man77['scope'] ?? null, $man77['display'] ?? null, $man77['theme_color'] ?? null, $man77['background_color'] ?? null]);
+$icons77 = [];
+foreach ((array)($man77['icons'] ?? []) as $ic) {
+    [$s, , $b] = $fetch77((string)$ic['src']);
+    $sz = @getimagesizefromstring($b);
+    $icons77[] = $ic['purpose'] . ' ' . ($sz ? $sz[0] . 'x' . $sz[1] : 'none') . ($s === 200 && $sz && $ic['sizes'] === $sz[0] . 'x' . $sz[1] && $sz['mime'] === 'image/png' ? '' : ' (wrong)');
+}
+Checks::eq('icons 192 and 512, "any" and "maskable", each the size it says', ['any 192x192', 'any 512x512', 'maskable 192x192', 'maskable 512x512'], $icons77);
+$other77 = [];
+foreach (['assets/icons/apple-touch-icon.png' => 180, 'assets/icons/favicon-32.png' => 32] as $f => $px) {
+    [$s, , $b] = $fetch77($f);
+    $sz = @getimagesizefromstring($b);
+    $other77[$f] = $s === 200 && $sz && $sz[0] === $px && $sz[1] === $px;
+}
+Checks::eq('apple-touch-icon (180) and favicon (32)', ['assets/icons/apple-touch-icon.png' => true, 'assets/icons/favicon-32.png' => true], $other77);
+[$st, $ct, $sw77] = $fetch77('sw.js');
+Checks::true('sw.js next to index.php: pages are never kept, offline.html when there is no connection, only assets/ kept, forms sent and downloads left to the browser',
+    $st === 200 && str_contains($ct, 'javascript') && str_contains($sw77, "new URL('offline.html', SCOPE)") && str_contains($sw77, "if (req.method !== 'GET') return;")
+    && str_contains($sw77, "new URL('assets/', SCOPE)") && str_contains($sw77, 'if (!isDownload(url)) event.respondWith(page(event));') && substr_count($sw77, 'cache.put(') === 1);
+[$st, , $off77] = $fetch77('offline.html');
+Checks::true('offline.html: No internet connection, a Try again button, and nothing it needs from elsewhere', $st === 200 && str_contains($off77, '<h1>No internet connection</h1>') && str_contains($off77, 'Try again')
+    && !preg_match('/\s(?:src|href)="/', $off77));
+$head77 = function (string $html): array {
+    $h = preg_match('/<head>(.*?)<\/head>/s', $html, $m) ? $m[1] : '';
+    return [
+        'manifest' => (bool)preg_match('/<link rel="manifest" href="[^"]*\/manifest\.php">/', $h), 'theme' => str_contains($h, '<meta name="theme-color" content="#212529">'),
+        'apple' => str_contains($h, 'rel="apple-touch-icon" sizes="180x180"') && str_contains($h, '<meta name="apple-mobile-web-app-capable" content="yes">'),
+        'pwa.js' => (bool)preg_match('/<script src="[^"]*\/assets\/js\/pwa\.js\?v=\d+" defer><\/script>/', $h),
+    ];
+};
+$all77 = ['manifest' => true, 'theme' => true, 'apple' => true, 'pwa.js' => true];
+$anon77 = new Browser($base, 'anon77');
+$anon77->get('login.php');
+Checks::eq('log-in page: the manifest, apple-touch-icon, theme-color and iPhone tags in the head', $all77, $head77($anon77->body));
+Checks::true('log-in page: the Install the app box (hidden inside the installed app)', (bool)preg_match('/<div class="login-install pwa-browser-only">.*?Install the app.*?data-pwa-install/s', $anon77->body));
+$admin->get('index.php?p=home.dashboard');
+Checks::eq('a page of the system: the same tags in the head', $all77, $head77($admin->body));
+Checks::true('...and Install app in the top bar', (bool)preg_match('/<nav class="navbar[^"]*app-bar.*?class="bell-btn find-btn pwa-install-btn pwa-browser-only" data-pwa-install[^>]*>.*?Install app.*?<\/nav>/s', $admin->body));
+$admin->get('manual.php');
+Checks::eq('the User\'s Manual: the same tags in the head', $all77, $head77($admin->body));
+$admin->get('water/views/dashboard.php');
+Checks::true('a water page: the tags put in its head from the shared frame, and Install app in its top bar', $admin->status === 200 && (bool)preg_match('/<template id="pwaHeadTags"><link rel="manifest" href="[^"]*\/manifest\.php">/', $admin->body)
+    && str_contains($admin->body, 'document.head.appendChild(t.content)') && str_contains($admin->body, 'class="wsh-iconbtn wsh-install pwa-browser-only" data-pwa-install'));
+[$st, , $js77] = $fetch77('assets/js/pwa.js');
+Checks::true('pwa.js: sw.js registered on https or localhost only; the browser\'s install window, or the steps for Chrome, Edge, Android, iPhone, with "needs https or localhost"',
+    $st === 200 && str_contains($js77, "var isSecure = location.protocol === 'https:' || isLocal;") && str_contains($js77, "if (isSecure && 'serviceWorker' in navigator)")
+    && str_contains($js77, 'Add to Home Screen') && str_contains($js77, 'Chrome on Android') && str_contains($js77, 'Microsoft Edge on a computer') && str_contains($js77, 'Installing needs https or localhost'));
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

@@ -38,6 +38,7 @@ function platform_start(string $title, array $opt = []): void
 <script src="<?= h(asset('js/dialog.js')) ?>"></script>
 <script src="<?= h(asset('js/datefield.js')) ?>"></script>
 <script src="<?= h(asset('js/fmt.js')) ?>"></script>
+<?= pwa_head() ?>
 </head>
 <body class="platform">
 <nav class="navbar navbar-dark bg-dark app-bar sticky-top px-3 no-print">
@@ -48,6 +49,8 @@ function platform_start(string $title, array $opt = []): void
     <span class="company d-none d-md-inline">Platform administration</span>
   </div>
   <?php if ($sa): ?>
+  <div class="d-flex align-items-center gap-2">
+  <button type="button" class="bell-btn find-btn pwa-install-btn pwa-browser-only" data-pwa-install title="Install this system as an app on this device" aria-label="Install app"><i class="bi bi-download"></i><span class="find-btn-text">Install app</span></button>
   <div class="dropdown">
     <button class="btn btn-sm btn-user dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-shield-lock"></i> <span class="user-name"><?= h($sa['full_name']) ?></span></button>
     <ul class="dropdown-menu dropdown-menu-end">
@@ -59,6 +62,7 @@ function platform_start(string $title, array $opt = []): void
       <li><hr class="dropdown-divider"></li>
       <li><form method="post" action="<?= h(purl('companies', ['a' => 'logout'])) ?>"><?= csrf_field() ?><button class="dropdown-item"><i class="bi bi-box-arrow-right"></i> Log out</button></form></li>
     </ul>
+  </div>
   </div>
   <?php endif; ?>
 </nav>

@@ -57,6 +57,19 @@ body.wsh-body, body.wsh-body button, body.wsh-body input, body.wsh-body select, 
   box-shadow: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 1px 2px rgba(0, 0, 0, .4);
 }
 .wsh-iconbtn:hover { background: rgba(255, 255, 255, .14); color: #fff; }
+/* Install app (assets/js/pwa.js): hidden inside the installed app; the icon alone below 1360px, as on the cooperative pages */
+.wsh-install { font-weight: 500; }
+@media (max-width: 1359.98px) { .wsh-install { width: 34px; padding: 0; } .wsh-install-text { display: none; } }
+/* one row at every width: the brand and the company name shorten (...) before the buttons are squeezed */
+.wsh-left { flex: 0 1 auto; }
+.wsh-right { flex-shrink: 0; }
+.wsh-right > * { flex-shrink: 0; }
+.wsh-brand { min-width: 0; }
+.wsh-brand-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wsh-brand-b { font-weight: 500; color: #d7dde4; }
+@media (max-width: 1399.98px) { .wsh-search input { width: 240px; } }
+@media (max-width: 1279.98px) { .wsh-brand-b { display: none; } }
+@media (max-width: 991.98px) { .wsh-user-name { display: none; } }
 .wsh-dot { position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #e53e3e; border: 1.5px solid #212529; }
 .wsh-user { position: relative; }
 .wsh-user-btn { max-width: 220px; white-space: nowrap; overflow: hidden; justify-content: flex-start; }

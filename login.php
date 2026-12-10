@@ -33,9 +33,10 @@ $multi = Tenant::isMulti();
 <link rel="stylesheet" href="<?= h(vendor_asset('bootstrap.css')) ?>">
 <link rel="stylesheet" href="<?= h(vendor_asset('icons.css')) ?>">
 <link rel="stylesheet" href="<?= h(asset('css/app.css')) ?>">
+<?= pwa_head() ?>
 </head>
 <body class="login-bg">
-<div class="container" style="max-width:420px;padding-top:11vh">
+<div class="container login-wrap" style="max-width:420px;padding-top:11vh">
   <div class="card login-card">
     <div class="card-body p-4 p-md-5">
       <div class="d-flex align-items-center gap-3 mb-4">
@@ -62,6 +63,12 @@ $multi = Tenant::isMulti();
       <div class="login-help"><a href="<?= h(Manual::forPage('login')) ?>" target="_blank" rel="noopener"><i class="bi bi-book"></i> User's Manual</a></div>
       <?php endif; ?>
     </div>
+  </div>
+  <?php // the system as an app on this device: hidden inside the installed app (assets/js/pwa.js) ?>
+  <div class="login-install pwa-browser-only">
+    <img src="<?= h(asset('icons/icon-192.png')) ?>" alt="" width="44" height="44">
+    <div class="login-install-text"><strong>Install the app</strong><span>An icon on your phone or computer that opens the system full screen.</span></div>
+    <button type="button" class="btn btn-sm login-install-btn" data-pwa-install><i class="bi bi-download"></i> Install</button>
   </div>
 </div>
 </body>

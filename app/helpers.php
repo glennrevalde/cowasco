@@ -18,6 +18,73 @@ function app_name(): string
     return ($set === '' || in_array(strtolower($set), ['accounting system', 'g-smart accounting'], true)) ? APP_PRODUCT_NAME : $set;
 }
 
+// ---------------------------------------------------------------- the system as an app (PWA)
+
+/** The bar above the installed app (title bar on a computer, status bar on a phone): the colour of the top bar */
+const PWA_THEME_COLOR = '#212529';
+/** The screen shown while the installed app opens: the colour of the side menu */
+const PWA_BACKGROUND_COLOR = '#f7f8fa';
+
+/**
+ * The app's name under its icon on a phone (12 characters or fewer): the whole name when it is that short, otherwise
+ * its first word and the initials of the others ('G-SMaRT Integrated Cooperative System' is 'G-SMaRT ICS').
+ */
+function app_short_name(): string
+{
+    $name = trim(app_name());
+    if (mb_strlen($name) <= 12) {
+        return $name;
+    }
+    $words = preg_split('/\s+/', $name) ?: [$name];
+    $first = (string)array_shift($words);
+    $initials = '';
+    foreach ($words as $w) {
+        if (!preg_match('/^(of|and|the|for|&|-)$/i', $w)) {
+            $initials .= mb_strtoupper(mb_substr($w, 0, 1));
+        }
+    }
+    $short = $initials !== '' ? $first . ' ' . $initials : $first;
+    return mb_strlen($short) <= 12 ? $short : rtrim(mb_substr($first, 0, 12));
+}
+
+/**
+ * The tags that make the system installable as an app, for the <head> of every page frame: the manifest, the icons,
+ * the bar colour and the iPhone tags, then assets/js/pwa.js (the Install app button, and the service worker sw.js).
+ * html.pwa-app is set at once inside the installed app, so the Install app button is never drawn there.
+ *
+ * $inBody: the water pages write their own <head>, and the frame they share (water/common/navbar.php) is drawn in the
+ * <body>; the link and meta tags are then moved into the <head>, where browsers look for them.
+ */
+function pwa_head(bool $inBody = false): string
+{
+    $base = base_url();
+    $short = app_short_name();
+    $cfg = json_encode(['base' => $base, 'name' => app_name(), 'icon' => asset('icons/icon-192.png')],
+        JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    $tags = '<link rel="manifest" href="' . h($base . '/manifest.php') . '">'
+        . '<meta name="theme-color" content="' . PWA_THEME_COLOR . '">'
+        . '<meta name="mobile-web-app-capable" content="yes">'
+        . '<meta name="apple-mobile-web-app-capable" content="yes">'
+        . '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
+        . '<meta name="apple-mobile-web-app-title" content="' . h($short) . '">'
+        . '<meta name="application-name" content="' . h($short) . '">'
+        . '<link rel="icon" type="image/png" sizes="32x32" href="' . h(asset('icons/favicon-32.png')) . '">'
+        . '<link rel="apple-touch-icon" sizes="180x180" href="' . h(asset('icons/apple-touch-icon.png')) . '">'
+        . '<style>html.pwa-app .pwa-browser-only{display:none!important}</style>';
+    $script = '<script>window.GS_PWA = ' . $cfg . ';'
+        . '(function () { var m = function (q) { return !!(window.matchMedia && window.matchMedia(q).matches); };'
+        . ' if (navigator.standalone === true || m("(display-mode: standalone)") || m("(display-mode: fullscreen)") || m("(display-mode: minimal-ui)") || m("(display-mode: window-controls-overlay)"))'
+        . ' document.documentElement.classList.add("pwa-app");'
+        . ' window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.GS_PWA.prompt = e; }); })();</script>'
+        . '<script src="' . h(asset('js/pwa.js')) . '" defer></script>';
+    if ($inBody) {
+        return '<template id="pwaHeadTags">' . $tags . '</template>'
+            . '<script>(function () { var t = document.getElementById("pwaHeadTags"); if (t && document.head && !document.head.querySelector("link[rel=manifest]")) document.head.appendChild(t.content); })();</script>'
+            . $script . "\n";
+    }
+    return $tags . "\n" . $script . "\n";
+}
+
 // ---------------------------------------------------------------- output
 
 function h($v): string

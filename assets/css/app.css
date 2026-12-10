@@ -329,6 +329,29 @@ details > summary { cursor: pointer; }
 .login-card .brand-tile { width: 44px; height: 44px; border-radius: 12px; font-size: 1.35rem; }
 .login-card .form-control { padding: .6rem .75rem; }
 .login-card .btn { padding: .6rem; font-weight: 600; }
+/* the "Install the app" box under the log-in card (assets/js/pwa.js); hidden inside the installed app */
+.login-wrap { padding-bottom: 2rem; }
+.login-install {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: .85rem; margin-top: 1rem; padding: .85rem 1rem; border-radius: 14px; color: #e9eef5;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .07)); border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .2) inset, 0 16px 32px -18px rgba(8, 15, 26, .75);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.login-install img { width: 44px; height: 44px; border-radius: 11px; box-shadow: 0 3px 8px rgba(4, 20, 50, .45); }
+.login-install-text { min-width: 0; line-height: 1.35; }
+.login-install-text strong { display: block; color: #fff; font-size: .95rem; font-weight: 600; }
+.login-install-text span { display: block; margin-top: .1rem; font-size: .8rem; color: #c8d3e1; }
+.login-install-btn {
+  display: inline-flex; align-items: center; gap: .35rem; padding: .42rem .85rem; border-radius: 8px; font-weight: 600;
+  color: #123a66; background: linear-gradient(180deg, #ffffff, #e8eef6); border: 1px solid rgba(255, 255, 255, .75);
+  box-shadow: 0 1px 0 #fff inset, 0 2px 6px rgba(4, 20, 50, .4);
+}
+.login-install-btn:hover, .login-install-btn:focus { color: #0b5ed7; background: #fff; border-color: #fff; }
+.login-install-btn:active { transform: translateY(1px); box-shadow: 0 1px 2px rgba(4, 20, 50, .35) inset; }
+@media (max-width: 400px) {
+  .login-install { grid-template-columns: 44px minmax(0, 1fr); row-gap: .75rem; }
+  .login-install-btn { grid-column: 1 / -1; width: 100%; justify-content: center; padding: .55rem .85rem; }
+}
 
 /* ------------------------------------------------------------------ point of sale */
 .pos-shell { background: #1e2530; min-height: 100vh; color: #eee; }
@@ -360,6 +383,9 @@ body.bare { background: #eceff3; }
 html { -webkit-text-size-adjust: 100%; }
 .table-responsive { -webkit-overflow-scrolling: touch; }
 
+@media (max-width: 1399.98px) {
+  .app-search .form-control { width: 260px; }
+}
 @media (max-width: 1199.98px) {
   .app-search .form-control { width: 220px; }
 }
@@ -729,6 +755,10 @@ tr.pm-due > td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
 .bell-btn.find-btn { width: auto; padding: 0 .6rem; gap: .35rem; display: inline-flex; align-items: center; font-size: .84rem; }
 .bell-btn.find-btn .find-btn-text { font-weight: 500; }
 @media (max-width: 575.98px) { .bell-btn.find-btn { padding: 0; width: 34px; justify-content: center; } .bell-btn.find-btn .find-btn-text { display: none; } }
+/* Install app in the top bar (assets/js/pwa.js): the same raised button as Find; hidden inside the installed app */
+.bell-btn.pwa-install-btn { cursor: pointer; font: inherit; font-size: .84rem; line-height: 1; box-shadow: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 1px 2px rgba(0, 0, 0, .4); }
+.bell-btn.pwa-install-btn:active { transform: translateY(1px); }
+@media (max-width: 1359.98px) { .bell-btn.pwa-install-btn { padding: 0; width: 34px; justify-content: center; } .bell-btn.pwa-install-btn .find-btn-text { display: none; } }
 
 .find-tabs { border-bottom: 0; margin-bottom: -1px; position: relative; z-index: 1; }
 .find-tabs .nav-link { background: transparent; }
@@ -1806,7 +1836,20 @@ input.is-auto { color: var(--ink-soft); font-style: italic; background-color: #f
 .app-bar .brand-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .app-bar .brand-a { letter-spacing: .01em; }
 .app-bar .brand-b { font-weight: 500; color: #d7dde4; }
-@media (max-width: 1199.98px) { .app-bar .brand-b { display: none; } }
+@media (max-width: 1279.98px) { .app-bar .brand-b { display: none; } }
+/* one row at every width: the brand and the company name shorten (...) before anything moves to a second row */
+.navbar.app-bar { flex-wrap: nowrap; }
+.navbar.app-bar > div { min-width: 0; }
+.navbar.app-bar > div:last-child { flex-shrink: 0; }
+.app-bar .navbar-brand { min-width: 0; }
+.app-bar .company { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a tablet: the company name and the user's name leave the bar (both are in the menus), as on a phone */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .app-bar .company { display: none !important; }
+  .app-bar .btn-user .user-name { display: none; }
+}
+/* the smallest phones: the brand tile alone (it opens the dashboard as before) */
+@media (max-width: 379.98px) { .app-bar .navbar-brand .brand-text { display: none; } }
 @media (max-width: 767.98px) {
   .navbar.app-bar { flex-wrap: nowrap; gap: .5rem; padding-left: .6rem !important; padding-right: .6rem !important; }
   .navbar.app-bar > div { min-width: 0; }

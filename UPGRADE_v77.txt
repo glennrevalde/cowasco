@@ -1,0 +1,86 @@
+G-SMaRT Integrated Cooperative System - version 77 (2026-12-10)
+=================================================================
+
+The request: make the system installable as an app (PWA), so users get an icon on their phone or computer that opens
+the system full screen, without the browser's address bar. No Kotlin, no app store, no database changes.
+
+This package holds only the files changed or added since version 76. Copy the folder over your installation, keeping
+the folder structure. config/config.php is not included and is never changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 76 must be in place first.
+
+What to run on the database
+---------------------------
+Nothing: no migration, no table, setting or right changes. Press Ctrl+F5 once in the browser.
+
+Where it works
+--------------
+Browsers install an app only from an https:// address, or from http://localhost on the computer that runs the system.
+On an ordinary http:// address of the office network (http://192.168.1.10/...) the Install app button still shows the
+steps, with "Installing needs https or localhost"; set up https on the server (for XAMPP: Apache's mod_ssl with a
+certificate) so phones and other computers can install it. The service worker is registered only on https or localhost.
+
+What was added
+--------------
+manifest.php (next to index.php)
+- The web app manifest. The name is the system's name in config/config.php (the same as the top bar), or
+  "G-SMaRT Integrated Cooperative System" when none is set; the short name under the icon is "G-SMaRT ICS" (the first
+  word and the initials of the others, 12 characters or fewer). start_url ./index.php, scope ./, display standalone.
+  theme_color #212529 (the dark top bar: the window's own bar on a computer and the status bar on a phone join it);
+  background_color #f7f8fa (the side menu, shown while the app opens). Icons 192 and 512, "any" and "maskable".
+- No database and no session are opened, and anything PHP prints along the way is thrown away, so it is always valid
+  JSON (application/manifest+json).
+
+sw.js (next to index.php)
+- Pages are never stored on the device: every page comes from the server. With no connection, offline.html is shown
+  in the page's place.
+- Only the program's own styles, scripts, fonts and icons under assets/ are kept (the manual's pictures are not); a file
+  with ?v= in its address is kept until its version changes, and the older version is then removed.
+- Not touched at all, left to the browser: anything that is not a GET (forms sent, saves, uploads), downloads and
+  exports (CSV, Excel, PDF, backups, attachments, the water forms' handlers), other sites, and anything outside the
+  program's folder. The cache names carry the program's folder, so two systems on one server never remove each
+  other's files.
+
+offline.html (next to index.php)
+- "No internet connection", with a Try again button, in the colours of the log-in page. It needs nothing from
+  elsewhere, and opens the page again by itself once the connection is back.
+
+assets/icons/
+- icon-192.png, icon-512.png, maskable-192.png, maskable-512.png, apple-touch-icon.png (180) and favicon-32.png: the
+  initials ICS on the program's blue (#3d8bfd to #0b5ed7, the brand tile of the top bar).
+
+assets/js/pwa.js
+- The Install app button and the Install the app box: when the browser offers the installation, its own install
+  window opens; otherwise a window shows the steps for this browser (Chrome and Edge on a computer, Chrome, Samsung
+  Internet, Edge and Firefox on Android, iPhone and iPad: Share > Add to Home Screen, Safari on a Mac, Firefox on a
+  computer), the others under "Steps for other browsers", and on an http:// address that is not localhost, that
+  installing needs https or localhost. On a phone the window rises from the bottom.
+- Registers sw.js on https and on localhost only.
+
+What changed
+------------
+- The head of every page (the cooperative and accounting pages, the water pages, the log-in page, Join your company,
+  the platform pages and the User's Manual): the manifest, apple-touch-icon, favicon, theme-color and the iPhone tags
+  (apple-mobile-web-app-capable, status bar black, title). The water pages write their own head: the shared frame
+  (water/common/navbar.php) puts the same tags into it.
+- Install app in the top bar of the cooperative pages, the water pages, the platform pages and the User's Manual (from
+  1360 px wide with its words, narrower the download arrow alone), and an "Install the app" box under the log-in form.
+  Both are always shown, except inside the installed app.
+- The top bar stays on one row at every width: the brand and the company name shorten before anything moves to a second
+  row (before, it took two rows at about 1200 px and on tablets of 768 to 900 px). On a tablet the company name and the
+  user's name leave the bar, as on a phone (both are in the menus); on the smallest phones (under 380 px) the brand
+  tile stands alone.
+- The version numbers of the styles and scripts are each file's own date (?v=...), so the browsers take the new
+  app.css, shell.css and pwa.js at once.
+
+The User's Manual: Getting Started > Installing the system as an app (new, with the steps for each browser, https,
+inside the app, no connection, removing the app), the top bar (Install app), and the picture of the log-in page.
+
+Files of this package
+---------------------
+New: manifest.php, sw.js, offline.html, assets/js/pwa.js, assets/icons/ (6 pictures),
+assets/manual/img/login__install.jpg, UPGRADE_v77.txt.
+Changed: app/helpers.php (pwa_head, app_short_name), views/layout.php, views/platform_layout.php, login.php,
+register.php, manual.php, water/common/navbar.php, water/common/shell.css, assets/css/app.css, the User's Manual
+(views/manual, assets/manual/img/login__page.jpg), the tests (tests/water/e2e_http.php) and their results, and the
+documents (docs/DELIVERY_REPORT.md, docs/TEST_EVIDENCE.md, docs/FILE_CHANGE_INVENTORY.md).

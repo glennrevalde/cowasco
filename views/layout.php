@@ -131,6 +131,7 @@ function layout_start(string $title, array $opt = []): void
 <script src="<?= h(asset('js/datefield.js')) ?>"></script>
 <script src="<?= h(asset('js/fmt.js')) ?>"></script>
 <script src="<?= h(asset('js/wht.js')) ?>"></script>
+<?= pwa_head() ?>
 </head>
 <body class="<?= h(trim((!empty($opt['bare']) ? 'bare ' : '') . (string)($opt['body_class'] ?? ''))) ?>"<?= QuickAdd::bodyAttr() ?>>
 <?php if (empty($opt['bare'])): ?>
@@ -160,6 +161,8 @@ function layout_start(string $title, array $opt = []): void
   </div>
   <?php if ($user): ?>
   <div class="d-flex align-items-center gap-2">
+    <?php // the system as an app on this device: hidden inside the installed app (assets/js/pwa.js) ?>
+    <button type="button" class="bell-btn find-btn pwa-install-btn pwa-browser-only" data-pwa-install title="Install this system as an app on this device" aria-label="Install app"><i class="bi bi-download"></i><span class="find-btn-text">Install app</span></button>
     <?php if (Access::page('home.search')): ?>
     <form class="d-none d-md-flex app-search" method="get" action="<?= h(base_url() . '/index.php') ?>">
       <input type="hidden" name="p" value="home.search">
