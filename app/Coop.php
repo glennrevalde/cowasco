@@ -395,13 +395,52 @@ final class Coop
             $sql .= ' AND m.status = :st';
             $p['st'] = $status;
         }
+        $order = 'm.full_name';
         if ($q !== '') {
-            $sql .= ' AND (m.full_name LIKE :q1 OR m.member_no LIKE :q2 OR m.passbook_no = :q3 OR m.mobile LIKE :q4
+            // incremental search (version 79): every word typed narrows the list ("cagigas ant" finds "Cagigas, Antonino"),
+            // and the names that begin with what is typed come first, then a name with a word that begins with it
+            $words = self::searchWords($q);
+            $cond = [];
+            foreach ($words as $i => $w) {
+                $cond[] = "m.full_name LIKE :w$i";
+                $p["w$i"] = '%' . self::likeEscape($w) . '%';
+            }
+            $sql .= ' AND ((' . implode(' AND ', $cond) . ') OR m.member_no LIKE :q2 OR m.passbook_no = :q3 OR m.mobile LIKE :q4
                        OR m.id IN (SELECT member_id FROM sav_accounts WHERE account_no = :q5)
                        OR m.id IN (SELECT member_id FROM loan_accounts WHERE loan_no = :q6))';
-            $p += ['q1' => '%' . $q . '%', 'q2' => $q . '%', 'q3' => $q, 'q4' => '%' . $q . '%', 'q5' => $q, 'q6' => $q];
+            $p += ['q2' => self::likeEscape($q) . '%', 'q3' => $q, 'q4' => '%' . self::likeEscape($q) . '%', 'q5' => $q, 'q6' => $q];
+            $first = self::likeEscape($words[0]);
+            $order = 'CASE WHEN m.full_name LIKE :o1 THEN 0 WHEN m.full_name LIKE :o2 OR m.full_name LIKE :o3 THEN 1 WHEN m.member_no LIKE :o4 THEN 2 ELSE 3 END, m.full_name';
+            $p += ['o1' => $first . '%', 'o2' => '% ' . $first . '%', 'o3' => '%,' . $first . '%', 'o4' => self::likeEscape($q) . '%'];
         }
-        return DB::all($sql . ' ORDER BY m.full_name LIMIT ' . (int)$limit, $p);
+        return DB::all($sql . ' ORDER BY ' . $order . ' LIMIT ' . max(1, min(200, $limit)), $p);
+    }
+
+    /** The words of a name search (commas and extra spaces left out), at most six */
+    public static function searchWords(string $q): array
+    {
+        $words = array_values(array_filter(preg_split('/[\s,]+/u', trim($q)) ?: [], fn($w) => $w !== ''));
+        return array_slice($words ?: [trim($q)], 0, 6);
+    }
+
+    /** A value for LIKE with its own % and _ taken literally */
+    public static function likeEscape(string $v): string
+    {
+        return strtr($v, ['\\' => '\\\\', '%' => '\%', '_' => '\_']);
+    }
+
+    /** id => "Name - no." of the members given (the members already chosen in a box that searches the rest as you type) */
+    public static function memberOptionsFor(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) {
+            return [];
+        }
+        $out = [];
+        foreach (DB::all('SELECT id, full_name, member_no FROM members WHERE id IN (' . implode(',', $ids) . ') ORDER BY full_name') as $r) {
+            $out[(int)$r['id']] = $r['full_name'] . ' - ' . $r['member_no'];
+        }
+        return $out;
     }
 
     /** id => "Name - no." of active members (for small drop-downs; the pickers search as you type) */

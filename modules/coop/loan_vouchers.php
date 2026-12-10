@@ -72,7 +72,7 @@ if ($q !== '') {
 $limit = 1000;
 $vno = LoanVouchers::ready() ? 'l.voucher_no' : 'NULL';
 $rows = DB::all("SELECT t.id, t.txn_type, t.txn_no, t.txn_date, t.total, t.is_voided, t.account_id, t.class_id, t.created_by, t.approved_by, $vno AS voucher_no,
-                        l.id AS loan_id, l.loan_no, l.principal, l.total_charges, l.previous_loan_payoff, l.net_proceeds, l.release_mode, l.status AS loan_status, l.application_id, l.created_by AS loan_created_by,
+                        l.id AS loan_id, l.loan_no, l.principal, l.total_charges" . (Loans::advanceReady() ? ' + l.advance_interest' : '') . " AS total_charges, l.previous_loan_payoff, l.net_proceeds, l.release_mode, l.status AS loan_status, l.application_id, l.created_by AS loan_created_by,
                         m.full_name, m.member_no, pr.name AS product_name, a.code AS acct_code, a.name AS acct_name, u.full_name AS prepared_by
                    FROM loan_accounts l JOIN transactions t ON t.id = l.release_txn_id JOIN members m ON m.id = l.member_id JOIN loan_products pr ON pr.id = l.product_id
                    LEFT JOIN accounts a ON a.id = t.account_id LEFT JOIN users u ON u.id = t.created_by

@@ -97,6 +97,10 @@ handle_post(function () use ($edit, $pageKey) {
     if (Loans::addlInterestReady()) {
         $d['addl_interest'] = array_key_exists((string)p('addl_interest'), Loans::ADDL_INTEREST) ? (string)p('addl_interest') : 'auto';
     }
+    // advance interest (version 79): the interest of the first N amortizations collected from the proceeds on release
+    if (Loans::advanceReady()) {
+        $d['advance_interest_terms'] = max(0, min(360, (int)p('advance_interest_terms', '0')));
+    }
     $reqs = array_values(array_filter(array_map('trim', preg_split('/\R/', (string)p('requirements')))));
     $d['requirements_json'] = $reqs ? json_encode($reqs, JSON_UNESCAPED_UNICODE) : null;
     // a savings product prints with a savings passbook, a loan product with a loan passbook (Passbook Types)
@@ -253,6 +257,10 @@ coop_layout($edit ? $edit['code'] . ' ' . $edit['name'] : 'New loan product', ['
       <?= input_field('term_max', 'Longest term', fv('term_max', $rec), ['class' => 'col-6 col-md-4', 'extra' => 'inputmode="decimal"']) ?>
       <?= select_field('mode_of_payment', 'Mode of payment', Coop::modeOptions(), fv('mode_of_payment', $rec), ['class' => 'col-md-6']) ?>
       <?= select_field('charge_method', 'Charges are', Loans::CHARGE_METHODS, fv('charge_method', $rec), ['class' => 'col-md-6']) ?>
+      <?php if (Loans::advanceReady()): ?>
+      <?= input_field('advance_interest_terms', 'Advance interest on release (amortizations)', fv('advance_interest_terms', $rec, '0'), ['class' => 'col-md-6', 'type' => 'number', 'step' => '1', 'extra' => 'min="0" max="360"']) ?>
+      <div class="col-md-6 small text-muted align-self-end pb-1">The interest of the first amortizations collected from the proceeds on every release and applied to them as payment of interest (0 = none). The Loan Release Form can change or remove it for a loan.</div>
+      <?php endif; ?>
     </div></div></div>
     <div class="col-xl-6"><div class="card h-100"><div class="card-header">Interest and penalty</div><div class="card-body row g-2" data-no-combo>
       <?= select_field('interest_method', 'Interest method', Loans::INTEREST_METHODS, fv('interest_method', $rec), ['class' => 'col-md-6', 'extra' => 'id="iMethod"']) ?>

@@ -409,6 +409,83 @@ final class Members
     }
 
     /**
+     * Member Center > Per account with "Display Account Details" (version 79, workbook v36): the breakdown of a kind of
+     * account per member, one column per product of that kind (Share Capital: Paid-up Share Capital - Main, Paid-up
+     * Share Capital - Credit, Preferred Share Capital ...; Savings and Time Deposit: their savings products; Loans: the
+     * loan products, principal balance of the open loans; Water Bill: the bill codes, open bills). A product is a column
+     * when a member of the list has an account of it (not closed; an open loan; a water bill still owed).
+     * $where / $p: the condition of the Member Center (members as m); $ids: the members of the page.
+     * Returns ['label' => the kind, 'cols' => key => heading, 'vals' => member id => key => amount, 'totals' => key =>
+     * amount of every member found, 'total' => the kind's total of every member found].
+     */
+    public static function accountBreakdown(string $kind, string $where, array $p, array $ids): array
+    {
+        $out = ['label' => self::ACCOUNT_KINDS[$kind] ?? $kind, 'cols' => [], 'vals' => [], 'totals' => [], 'total' => '0'];
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        $name = function (string $nm, string $code): string {
+            $nm = trim($nm);
+            $code = trim($code);
+            return $nm !== '' ? $nm : $code;
+        };
+        $types = ['share_capital' => "'share_capital'", 'savings' => "'ordinary','special'", 'time_deposit' => "'time_deposit'"][$kind] ?? null;
+        if ($types !== null) {
+            foreach (DB::all("SELECT sp.id, sp.code, sp.name, COALESCE(SUM(a.balance), 0) AS tot FROM sav_accounts a JOIN sav_products sp ON sp.id = a.product_id JOIN members m ON m.id = a.member_id
+                               WHERE $where AND a.status <> 'closed' AND sp.product_type IN ($types) GROUP BY sp.id, sp.code, sp.name, sp.sort_order ORDER BY sp.sort_order, sp.name", $p) as $r) {
+                $out['cols']['p' . $r['id']] = $name((string)$r['name'], (string)$r['code']);
+                $out['totals']['p' . $r['id']] = Dec::fix($r['tot']);
+            }
+            if ($ids) {
+                foreach (DB::all("SELECT a.member_id, a.product_id, COALESCE(SUM(a.balance), 0) AS bal FROM sav_accounts a JOIN sav_products sp ON sp.id = a.product_id
+                                   WHERE a.member_id IN (" . implode(',', $ids) . ") AND a.status <> 'closed' AND sp.product_type IN ($types) GROUP BY a.member_id, a.product_id") as $r) {
+                    $out['vals'][(int)$r['member_id']]['p' . $r['product_id']] = Dec::fix($r['bal']);
+                }
+            }
+        } elseif ($kind === 'loans') {
+            foreach (DB::all("SELECT lp.id, lp.code, lp.name, COALESCE(SUM(l.principal_balance), 0) AS tot FROM loan_accounts l JOIN loan_products lp ON lp.id = l.product_id JOIN members m ON m.id = l.member_id
+                               WHERE $where AND l.status IN ('current','past_due','restructured') GROUP BY lp.id, lp.code, lp.name, lp.sort_order ORDER BY lp.sort_order, lp.name", $p) as $r) {
+                $out['cols']['l' . $r['id']] = $name((string)$r['name'], (string)$r['code']);
+                $out['totals']['l' . $r['id']] = Dec::fix($r['tot']);
+            }
+            if ($ids) {
+                foreach (DB::all("SELECT member_id, product_id, COALESCE(SUM(principal_balance), 0) AS bal FROM loan_accounts
+                                   WHERE member_id IN (" . implode(',', $ids) . ") AND status IN ('current','past_due','restructured') GROUP BY member_id, product_id") as $r) {
+                    $out['vals'][(int)$r['member_id']]['l' . $r['product_id']] = Dec::fix($r['bal']);
+                }
+            }
+        } elseif ($kind === 'water_bill' && MemberDefaults::waterReady()) {
+            // the open bills of every water-service account by bill code, the share capital bills left out (as the
+            // member's balances show them), to each member of the account's party
+            $codes = [];
+            $byAcct = BillAccounts::balancesByCode($codes);
+            $page = array_flip($ids);
+            $sum = [];
+            foreach (DB::all("SELECT m.id AS mid, w.pkey FROM members m JOIN water_accounts w ON w.party_id = m.party_id WHERE $where AND m.party_id IS NOT NULL", $p) as $r) {
+                foreach ($byAcct[(int)$r['pkey']] ?? [] as $cid => $v) {
+                    $k = 'w' . $cid;
+                    $sum[$k] = Dec::add($sum[$k] ?? '0', $v, 2);
+                    if (isset($page[(int)$r['mid']])) {
+                        $out['vals'][(int)$r['mid']][$k] = Dec::add($out['vals'][(int)$r['mid']][$k] ?? '0', $v, 2);
+                    }
+                }
+            }
+            foreach ($codes as $cid => $label) {
+                $k = 'w' . $cid;
+                if (isset($sum[$k]) && !Dec::isZero($sum[$k])) {
+                    $out['cols'][$k] = $label;
+                    $out['totals'][$k] = Dec::fix($sum[$k]);
+                }
+            }
+            // the bill codes in their order of code
+            asort($out['cols'], SORT_NATURAL | SORT_FLAG_CASE);
+        }
+        foreach ($out['totals'] as $v) {
+            $out['total'] = Dec::add($out['total'], $v, 2);
+        }
+        $out['total'] = Dec::fix($out['total']);
+        return $out;
+    }
+
+    /**
      * The open balance of the water bills of members (member id => balance), as their balances show it (Member
      * Information, Member Statement of Account: MemberBalances::waterBalance): the open bills of every bill code of the
      * water-service accounts of each member's party, the share capital bills left out. A member with no water-service

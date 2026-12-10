@@ -81,7 +81,7 @@
 <h2 id="pg-coop-members">Member Center<a class="man-hash" href="#pg-coop-members" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
 <p>The Member Center is the list of the cooperative's members and the place to start any work on a member. The counts at the top show how many members are in each membership status; click a count to list those members. Click a member's name to open <a href="#pg-coop-member">Member Information</a>.</p>
 <p><strong>Where to find it:</strong> Members &amp; Others &gt; Member Center.</p>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/coop_members__main.jpg" title="Click to enlarge"><img src="assets/manual/img/coop_members__main.jpg" alt="The Member Center with the counts by status and the active members of the sample cooperative" width="1094" height="1009" loading="lazy" decoding="async"></a><figcaption>The Member Center with the counts by status and the active members of the sample cooperative</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/coop_members__main.jpg" title="Click to enlarge"><img src="assets/manual/img/coop_members__main.jpg" alt="The Member Center with the counts by status, the filters with Per account and Display Account Details, and the active members of the sample cooperative" width="1094" height="1121" loading="lazy" decoding="async"></a><figcaption>The Member Center with the counts by status and the active members of the sample cooperative</figcaption></figure>
 <p>The counts are <strong>Active members</strong>, <strong>Applicants</strong>, <strong>Suspended</strong>, <strong>Resigned</strong>, <strong>Terminated</strong> and <strong>Deceased</strong>. Under them are the filters:</p>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>
@@ -114,6 +114,10 @@
 <tr>
 <td>Per account</td>
 <td>The members who have an account of one kind: <strong>Share Capital</strong>, <strong>Savings</strong> (ordinary or special savings) or <strong>Time Deposit</strong> (an account that is not closed), <strong>Loans</strong> (a loan that is current, past due or restructured), or <strong>Water Bill</strong> (a water-service account). <strong>Any account</strong> lists every member. Water Bill is offered when the water billing module is installed.</td>
+</tr>
+<tr>
+<td>Display Account Details</td>
+<td>With a <strong>Per account</strong> chosen: the balance of each product of that kind, one column per product, with their total and the totals of every member found (see <a href="#s-coop-members-details">Each product of a kind of account</a>).</td>
 </tr>
 </tbody>
 </table></div>
@@ -170,7 +174,17 @@
 </ol>
 <p><strong>To list the members on hold:</strong> choose <strong>On hold</strong> in <strong>Show only</strong> and click <strong>Show</strong>.</p>
 <p><strong>To list the members with water bills and what they owe:</strong> choose <strong>Water Bill</strong> in <strong>Per account</strong> and click <strong>Show</strong>. The <strong>Water Bill</strong> column shows each member's balance; click an amount to see the member's bills by bill date.</p>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/coop_members__per_account.jpg" title="Click to enlarge"><img src="assets/manual/img/coop_members__per_account.jpg" alt="The Member Center with Per account set to Water Bill: the members with a water-service account and the Water Bill column with what each still owes on its bills" width="1094" height="1019" loading="lazy" decoding="async"></a><figcaption>Per account: Water Bill, with the Water Bill column</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/coop_members__per_account.jpg" title="Click to enlarge"><img src="assets/manual/img/coop_members__per_account.jpg" alt="The Member Center with Per account set to Water Bill: the members with a water-service account and the Water Bill column with what each still owes on its bills" width="1094" height="944" loading="lazy" decoding="async"></a><figcaption>Per account: Water Bill, with the Water Bill column</figcaption></figure>
+<h4 id="s-coop-members-details">Each product of a kind of account (Display Account Details)<a class="man-hash" href="#s-coop-members-details" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>With a kind of account chosen in <strong>Per account</strong>, tick <strong>Display Account Details</strong> and click <strong>Show</strong>: the kind's column becomes one column for each of its products, under a heading with the kind's name, and a <strong>Total</strong> column. For example <strong>Share Capital</strong> shows <strong>Paid Up Share Capital - Main</strong>, <strong>Paid Up Share Capital - Credit</strong> and <strong>Preferred Share Capital</strong> (every savings product of the type Share Capital) side by side.</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/coop_members__account_details.jpg" title="Click to enlarge"><img src="assets/manual/img/coop_members__account_details.jpg" alt="The Member Center with Per account Share Capital and Display Account Details ticked: the three share capital products as columns under the heading Share Capital, their total, and the totals of the members found at the foot" width="1094" height="1617" loading="lazy" decoding="async"></a><figcaption>Per account: Share Capital, with Display Account Details</figcaption></figure>
+<ul>
+<li>The products are those of the kind that a member of the list has: <strong>Share Capital</strong>, <strong>Savings</strong> (regular and special savings) and <strong>Time Deposit</strong>: the balance of each account that is not closed; <strong>Loans</strong>: the principal balance of the open loans of each loan product; <strong>Water Bill</strong>: the bills still owed, per bill code.</li>
+<li>A dash means the member has no account of that product.</li>
+<li>The foot of the list has the totals of every member found (all the pages), for each product and for the kind.</li>
+<li>The member's type, branch and membership date are under the name, so the amounts fit on the screen. The other kinds (savings, loans, water bill) keep their own column.</li>
+<li>Without a <strong>Per account</strong>, the box cannot be ticked: choose the kind first.</li>
+</ul>
 <h4 id="s-coop-members-import">Importing members (Import Member)<a class="man-hash" href="#s-coop-members-import" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <p>For the move from the former system, the members (of every member type) are brought in from a CSV file instead of being typed one by one. Each member is created with the status <strong>Active</strong>. Import the members first, then their savings (<a href="#s-sav-accounts-import">Import Savings</a>) and time deposits (<a href="#s-sav-td-import">Import Time Deposit</a>). To bring the members with their savings, time deposits, loans and bill balances in one file, use <a href="#pg-coop-consolidated_import">Consolidated Import</a>.</p>
 <p><strong>Where to find it:</strong> <strong>Import Member</strong> on the title bar of the Member Center. Reading and checking a file needs the Create right on Member Information; uploading it needs the Approve right there.</p>
@@ -1975,7 +1989,7 @@
 <p>Numbers are drawn while the document is saved, with a lock, so two users never get the same number. A number typed by hand, such as a pre-printed receipt number, is checked against the numbers already used.</p>
 <p><strong>To change the numbering:</strong> change the <strong>Prefix</strong>, <strong>Next number</strong> or <strong>Digits</strong> of the rows and click <strong>Save numbering</strong>. A next number lower than the present one is refused, because numbers already issued could repeat: "Cooperative journal voucher: the next number would go back from 9 to 5 and numbers already issued could repeat. Tick "allow going back" if this is intended." To lower it on purpose, tick <strong>Allow a next number lower than now (risk of repeats)</strong> and save again. Changing the numbering needs the Edit right; each change is recorded in the audit trail.</p>
 <h2 id="pg-coop-templates">Document Templates<a class="man-hash" href="#pg-coop-templates" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
-<p>The wording of the cooperative's printed documents: the promissory note, the disclosure statement notes, the co-maker statement, the time deposit certificate, the share capital certificate, the certificate of balances, the loan payment reminder and the demand letter. Until the cooperative saves its own version, each document prints the standard wording. A version is never overwritten: each one takes effect on a date, so a document printed again later keeps the wording in effect on its own date.</p>
+<p>The wording of the cooperative's printed documents: the promissory note, the disclosure statement notes, the co-maker statement, the share capital certificate, the certificate of balances, the loan payment reminder and the demand letter. Until the cooperative saves its own version, each document prints the standard wording. A version is never overwritten: each one takes effect on a date, so a document printed again later keeps the wording in effect on its own date.</p>
 <p><strong>Where to find it:</strong> Members &amp; Others &gt; Document Templates.</p>
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/coop_templates__main.jpg" title="Click to enlarge"><img src="assets/manual/img/coop_templates__main.jpg" alt="Document Templates on the Promissory note tab, with no version saved yet" width="1094" height="788" loading="lazy" decoding="async"></a><figcaption>Document Templates on the Promissory note tab, with no version saved yet</figcaption></figure>
 <p>There is one tab per document: <strong>Promissory note</strong>, <strong>Disclosure statement notes</strong>, <strong>Co-maker statement</strong>, <strong>Time deposit certificate</strong>, <strong>Share capital certificate</strong>, <strong>Certificate of balances</strong>, <strong>Loan payment reminder</strong> and <strong>Demand letter</strong>.</p>
@@ -3464,7 +3478,15 @@
 <h4 id="s-sav-td-view">One placement<a class="man-hash" href="#s-sav-td-view" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/sav_td__view.jpg" title="Click to enlarge"><img src="assets/manual/img/sav_td__view.jpg" alt="Time deposit TD-000001 of Pedro Bautista before maturity, with the pre-termination form and the withdrawal of the accrued interest (CAIW)" width="1094" height="1321" loading="lazy" decoding="async"></a><figcaption>Time deposit TD-000001 of Pedro Bautista before maturity, with the pre-termination form and the withdrawal of the accrued interest (CAIW)</figcaption></figure>
 <p>The placement shows the member panel and three figures: <strong>Principal</strong> (with the rate and the term), <strong>Maturity value</strong> (with the maturity date) and <strong>Interest earned to date</strong> (with the interest already accrued in the books). The details give the <strong>Certificate</strong>, the <strong>Account</strong>, <strong>Product</strong>, <strong>Placed</strong>, <strong>Interest</strong> (method and compounding), <strong>At maturity</strong>, <strong>Status</strong>, and, when they apply, <strong>Settled</strong>, <strong>Placement voucher</strong>, <strong>Renewed from</strong>, <strong>Renewed as</strong>, <strong>Certificate reprints</strong> and <strong>Notes</strong>. <strong>Interest accruals</strong> lists the accruals posted: <strong>Through</strong>, <strong>Posted</strong>, <strong>Amount</strong> and <strong>Voucher</strong>.</p>
-<p><strong>Certificate</strong> prints the <strong>TIME DEPOSIT CERTIFICATE</strong>: the cooperative heading, the certificate number and placement date, the text of the time deposit certificate template (<a href="#pg-coop-templates">Document Templates</a>), the principal and the maturity value with its date, and the signature lines of the Treasurer and the General Manager (names from Cooperative Profile &amp; Policies). The first print is the original; a reprint asks for the reason and is marked as a copy. A placement that is no longer active prints with its status across the certificate. Printing needs the Print/Export right on the page.</p>
+<p><strong>Certificate</strong> prints the <strong>Certificate of Time Deposit</strong> in the cooperative's certificate design, on one landscape letter page (11 x 8.5 in): the gold frame with its guilloche border and corner rosettes; the company logo (left) and the coop mark (right); the cooperative's name, large, with the kind of cooperative under it and the address; <strong>Account No.</strong> and <strong>Certificate No.</strong>; "This is to certify that <em>the member</em> has placed with the Cooperative a time deposit in the amount of <em>the amount in words</em> (&#8369; <em>the amount</em>)"; the <strong>Term</strong>, <strong>Rate per Annum</strong>, <strong>Date of Deposit</strong> and <strong>Maturity Date</strong>; and the <strong>Treasurer</strong> and the <strong>General Manager</strong> (names from Cooperative Profile &amp; Policies) with the gold seal of the cooperative between them.</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/sav_td__certificate.jpg" title="Click to enlarge"><img src="assets/manual/img/sav_td__certificate.jpg" alt="The Certificate of Time Deposit of the sample cooperative: the gold frame, the two logos, the name, the title in red, the account and certificate numbers, the member, the amount in words and figures, the term, rate and dates, the Treasurer and the General Manager with the seal" width="1094" height="846" loading="lazy" decoding="async"></a><figcaption>The Certificate of Time Deposit</figcaption></figure>
+<ul>
+<li>The member's name is written as it is said (Ma. Nilda V. Abac); a joint account or an institution as on file.</li>
+<li>The left logo is the company logo of System Administration &gt; Company, Security &amp; Closing Date; without one, the initials of the cooperative are drawn in a ring in its place.</li>
+<li>The fonts of the design come with the program, so it prints the same without an internet connection. In the print window choose <strong>Landscape</strong> and letter paper, and turn off the browser's headers and footers for a clean page.</li>
+<li>The first print is the original; a reprint asks for the reason and is marked "COPY 1 (reprint)" at the bottom right. A placement that is no longer active prints with its status across the certificate. Printing needs the Print/Export right on the page.</li>
+<li>Its wording is part of the design: the certificate is no longer written on <a href="#pg-coop-templates">Document Templates</a>.</li>
+</ul>
 <h4 id="s-sav-td-accrual">Monthly interest accrual<a class="man-hash" href="#s-sav-td-accrual" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <p>The <strong>Monthly interest accrual</strong> card books the interest the active placements have earned since their last accrual, as an expense and a payable, without paying anything to the member.</p>
 <div class="table-responsive man-table"><table class="table table-sm">
@@ -4448,7 +4470,7 @@
 <tbody>
 <tr>
 <td>Member</td>
-<td>The borrower. Type part of the name, the member number, or an account or loan number, and pick the member. Only active members are listed.</td>
+<td>The borrower. Type part of the name, the member number, or an account or loan number, and pick the member. Only active members are listed. The list narrows with every letter typed (incremental search): the names that begin with what is typed come first, and each word typed narrows it on its own, so <strong>cagigas an</strong> finds <strong>Cagigas, Antonino</strong> and <strong>Cagigas, Antonio R.</strong>. The letters typed are marked in the names.</td>
 </tr>
 <tr>
 <td>Date</td>
@@ -4480,7 +4502,7 @@
 </tr>
 <tr>
 <td>Purpose</td>
-<td>The purpose of the loan, from the <strong>Loan purposes</strong> list on <a href="#pg-coop-lists">Member Types, Clusters &amp; Other Lists</a>.</td>
+<td>The purpose of the loan, from the list of <a href="#pg-loan-purposes">Loan Purposes</a>. <strong>New</strong> beside the box adds a purpose and <strong>Edit</strong> renames the purpose chosen, without leaving the application: see <a href="#s-loan-purpose-box">Adding or renaming a loan purpose</a>.</td>
 </tr>
 <tr>
 <td>Details of the purpose</td>
@@ -4497,7 +4519,7 @@
 </tbody>
 </table></div>
 <p><strong>Capacity to pay:</strong> <strong>Monthly income</strong>, <strong>Spouse income</strong>, <strong>Net disposable income</strong>, <strong>Dependents</strong>, <strong>Employer</strong>, <strong>Business</strong> and <strong>Spouse</strong>. These entries are saved with the application and are where the borrower's <strong>next loan</strong> starts: when a new application is opened for a member (or the member is chosen on it), the seven boxes are filled from the member's last loan application, as last saved, and the note under them says which one, for example "Filled from the borrower's last loan application, LA-000011 (saved 10/21/2026). Change what is no longer true: what is saved here is where the borrower's next loan starts." Change what is no longer true and save: the updated entries are then the start of the following loan; what you leave stays as it was. For the member's first loan, they are filled from the Financial Information tab (the incomes, the net disposable income, the employer, the spouse and the dependents). The application shows them in a <strong>Capacity to pay</strong> card. The eligibility check of the net disposable income reads the member's Financial Information tab.</p>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_application__form.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_application__form.jpg" alt="A new loan application for Garcia, Liza: Capacity to pay filled from her last loan application, with the note that says which one" width="1094" height="886" loading="lazy" decoding="async"></a><figcaption>A new loan application for Garcia, Liza: Capacity to pay filled from her last loan application, with the note that says which one</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_application__form.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_application__form.jpg" alt="A new loan application for Garcia, Liza: Capacity to pay filled from her last loan application, with the note that says which one; the Purpose box with New and Edit" width="1094" height="1054" loading="lazy" decoding="async"></a><figcaption>A new loan application for Garcia, Liza: Capacity to pay filled from her last loan application, with the note that says which one</figcaption></figure>
 <p><strong>Co-makers</strong> (one row each, <strong>Add a co-maker</strong> adds a row):</p>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>
@@ -4509,7 +4531,7 @@
 <tbody>
 <tr>
 <td>Member</td>
-<td>A co-maker who is a member. The member must be active and cannot be the borrower.</td>
+<td>A co-maker who is a member. Type part of the name or the member number: every member is searched as you type, the names that begin with what is typed first. The member must be active and cannot be the borrower.</td>
 </tr>
 <tr>
 <td>or name (non-member)</td>
@@ -4525,6 +4547,7 @@
 </tr>
 </tbody>
 </table></div>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_application__comaker_search.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_application__comaker_search.jpg" alt="The Co-makers grid: vil typed in the Member box, Villanueva, Grace found with vil marked" width="615" height="185" loading="lazy" decoding="async"></a><figcaption>A co-maker found by the first letters of the name</figcaption></figure>
 <p><strong>Collateral</strong> (one row each, <strong>Add collateral</strong> adds a row):</p>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>
@@ -4567,13 +4590,23 @@
 <li>Choose the <strong>Loan product</strong>. Check the <strong>Mode of payment</strong>, the term unit and the <strong>Amortization</strong> it fills in.</li>
 <li>Type the <strong>Amount applied for</strong> and the <strong>Term</strong>.</li>
 <li>Leave <strong>Rate</strong> at <strong>By the product (term / amount)</strong>, or choose one of the product's rates.</li>
-<li>Choose the <strong>Purpose</strong> and type the <strong>Details of the purpose</strong>.</li>
+<li>Choose the <strong>Purpose</strong> (or add it with <strong>New</strong> beside the box) and type the <strong>Details of the purpose</strong>.</li>
 <li>For a renewal or restructuring, choose the old loan in <strong>Renewal or restructuring of</strong>, and tick <strong>Restructuring of a loan in arrears</strong> if it is a restructuring.</li>
 <li>Check the <strong>Capacity to pay</strong> figures.</li>
 <li>Add the <strong>Co-makers</strong> and the <strong>Collateral</strong> the product asks for.</li>
 <li>Check the figures in <strong>Amortization preview</strong>.</li>
 <li>Click <strong>Save application</strong>. The program gives the application the next number and says "Application saved. Validate it to run the eligibility checks."</li>
 </ol>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_application__member_search.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_application__member_search.jpg" alt="The Member box of a new loan application: san typed, the members whose names begin with San listed first with the letters marked" width="604" height="386" loading="lazy" decoding="async"></a><figcaption>The member found as the name is typed</figcaption></figure>
+<h4 id="s-loan-purpose-box">Adding or renaming a loan purpose<a class="man-hash" href="#s-loan-purpose-box" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>A purpose that is not on the list yet is added from the application itself. It takes the Create right (adding) or the Edit right (renaming) on <a href="#pg-loan-purposes">Loans &gt; Setup &gt; Loan Purposes</a>: the roles that make loan applications have them.</p>
+<ol>
+<li>Click <strong>New</strong> (the <i class="bi bi-plus-lg"></i> button beside <strong>Purpose</strong>).</li>
+<li>Type the name of the purpose and click <strong>Save</strong>. It is added at the end of the list and chosen for this application.</li>
+</ol>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_application__purpose_window.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_application__purpose_window.jpg" alt="The window New loan purpose: the name typed, Save and Cancel, and the link to Loan Purposes" width="500" height="236" loading="lazy" decoding="async"></a><figcaption>New loan purpose</figcaption></figure>
+<p>To rename the purpose chosen, click <strong>Edit</strong> (the <i class="bi bi-pencil"></i> button), type the new name and click <strong>Save</strong>. The loan applications that have the purpose take the new name with it, so each purpose is counted under one name. A name already on the list is refused: "... is already on the list of loan purposes." The order of the list, switching a purpose off and deleting one are on the <a href="#pg-loan-purposes">Loan Purposes</a> page.</p>
+
 <p>When you save, the product's documents to complete before release are copied to the application's <strong>Documents to complete before release</strong> list.</p>
 <p><strong>To run the eligibility checks (validate):</strong></p>
 <ol>
@@ -4873,10 +4906,10 @@
 <h2 id="pg-loan-release">Loan Release<a class="man-hash" href="#pg-loan-release" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
 <p>Loan Release pays out an approved loan on the <strong>Loan Release Form</strong>, laid out like the form of the cooperative's former program. You choose the <strong>Release Type</strong> (Cash or Cheque) and the cash or bank account the loan is released from, and you can add, delete or change the deductions. In one step the program opens the loan account with its own copy of the rate, terms and penalty terms, builds the amortization schedule, takes the deductions, pays off the old loan of a renewal, and posts the voucher of the release through Banking: a <strong>Cash Voucher</strong> for a release in cash, a <strong>Check Voucher</strong> (Banking &gt; Write Checks) for a release by cheque, each with its class. The page also lists the approved applications waiting for release and the loans released in a period.</p>
 <p><strong>Where to find it:</strong> Loans &gt; Loan Release. <strong>Release the loan</strong> on an approved application, and <strong>Release</strong> on <a href="#pg-loan-accounts">Loan Accounts Center</a>, also open it. The form of a released loan opens from its loan number on this page, <strong>Release form</strong> on <a href="#pg-loan-vouchers">Loan Release Vouchers</a> and <strong>More &gt; Loan Release Form</strong> on the loan.</p>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_release__main.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_release__main.jpg" alt="The Loan Release page: the approved application waiting for release and the loans released this month with their Cash or Check Voucher" width="1094" height="536" loading="lazy" decoding="async"></a><figcaption>The Loan Release page: the approved application waiting for release and the loans released this month with their Cash or Check Voucher</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_release__main.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_release__main.jpg" alt="The Loan Release page: the approved application waiting for release, the filters Released from, To, Loan product and Member name, and the loans released with their Cash or Check Voucher, each with Delete" width="1094" height="944" loading="lazy" decoding="async"></a><figcaption>The Loan Release page: the approved application waiting for release and the loans released this month with their Cash or Check Voucher</figcaption></figure>
 <h4 id="s-loan-release-list">The lists<a class="man-hash" href="#s-loan-release-list" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <p><strong>Approved, waiting for release</strong> lists every approved application, oldest first: <strong>Application</strong> (number and date), <strong>Member</strong>, <strong>Product</strong>, <strong>Approved</strong>, <strong>Term</strong>, and <strong>Requirements</strong>, which says "complete" or how many documents are still "to complete". <strong>Release</strong> on a line opens the Loan Release Form.</p>
-<p><strong>Released</strong> lists the loans released between <strong>Released from</strong> and <strong>To</strong> (this month to today at first; click <strong>Show</strong> after changing them):</p>
+<p><strong>Released</strong> lists the loans released between <strong>Released from</strong> and <strong>To</strong> (this month to today at first; click <strong>Show</strong> after changing them). <strong>Loan product</strong> shows the releases of one product (they show as soon as it is chosen), and <strong>Member name</strong> finds a member's releases: the rows on the page narrow with every letter typed (each word on its own), and <strong>Show</strong> looks in the whole period, by the name, the member number or the loan number. <strong>Clear</strong> takes the product and the name off.</p>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>
 <tr>
@@ -4895,7 +4928,7 @@
 </tr>
 <tr>
 <td>Charges</td>
-<td>The deductions taken on release.</td>
+<td>The deductions taken on release; under them, the advance interest when the release collected some ("+ adv. interest ...").</td>
 </tr>
 <tr>
 <td>Net proceeds</td>
@@ -4903,11 +4936,25 @@
 </tr>
 <tr>
 <td>Voucher</td>
-<td>Cash Voucher, Check Voucher, or Loan Release Voucher for a release made before version 33, with the voucher ID, for example LR-000009. A voided release is greyed and marked Void.</td>
+<td>Cash Voucher, Check Voucher, or Loan Release Voucher for a release made before version 33, with the voucher ID, for example LR-000009.</td>
+</tr>
+<tr>
+<td>Delete</td>
+<td>Shown to a user with the Delete right on Loan Release: deletes a release made in error (see <a href="#s-loan-release-delete">Deleting a release made in error</a>).</td>
 </tr>
 </tbody>
 </table></div>
-<p>The footer gives the number of loans and the totals, voided releases excluded. Loans brought over by the opening balances import are not listed. <strong>Loan release vouchers</strong> at the top opens <a href="#pg-loan-vouchers">Loan Release Vouchers</a>.</p>
+<p>The footer gives the number of loans and the totals. A deleted release (its voucher voided, the loan cancelled) is not listed: <strong>Show the <em>N</em> deleted releases</strong>, at the top right of the list, shows them greyed and marked Deleted, and leaves them out of the totals. Loans brought over by the opening balances import are not listed. <strong>Loan release vouchers</strong> at the top opens <a href="#pg-loan-vouchers">Loan Release Vouchers</a>.</p>
+<h4 id="s-loan-release-delete">Deleting a release made in error<a class="man-hash" href="#s-loan-release-delete" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>A loan released in error (the wrong member, product, amount or account) is deleted from the list of releases, as long as nothing was recorded on the loan after its release: no payment, adjustment, waiver, penalty or interest accrual. It takes the <strong>Delete</strong> right on Loan Release (by default the General Manager and the Branch Manager, and the administrator); a user without the <strong>Approve</strong> right there needs a supervisor's approval, as the void of a voucher does.</p>
+<ol>
+<li>Find the release in <strong>Released</strong> (the dates, the loan product or the member name).</li>
+<li>Click <strong>Delete</strong> on its row. The window shows the loan, the member, the principal, the release date and the voucher.</li>
+<li>Type the <strong>Reason</strong> (at least 5 characters), tick <strong>I understand that the release is undone and the loan cancelled.</strong> and click <strong>Delete the release</strong>.</li>
+</ol>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_release__delete.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_release__delete.jpg" alt="The window Delete the loan release: the loan, member, principal, release date and voucher, what deleting does, the reason and the tick" width="500" height="498" loading="lazy" decoding="async"></a><figcaption>The window of Delete</figcaption></figure>
+<p>The voucher of the release is voided with the reason, exactly as its own <a href="#s-loan-release-void">Void</a> does: the journal entry is reversed, the charges credited to savings or share capital are taken back, a loan it paid off by renewal is open again, and the loan is cancelled. The application goes back under <strong>Approved, waiting for release</strong>, to be released again correctly (or cancelled on the Application Center). The message says so: "The release of loan ... is deleted: Cash Voucher ... is voided and the loan is cancelled. Application ... is back under "Approved, waiting for release"." The deletion is in the audit trail with the reason.</p>
+<p>When the release cannot be deleted, its <strong>Delete</strong> is grey and its window says why instead, for example "Loan ... already has 1 payment recorded after its release. Only a loan with no payment (or any other entry) after the release can be deleted: void those first.", or that its date is on or before the closing date. A loan brought over from the former system is deleted on <a href="#pg-coop-imported_records">Imported Records</a>, not here.</p>
 <h4 id="s-loan-release-fields">The Loan Release Form<a class="man-hash" href="#s-loan-release-fields" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_release__form.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_release__form.jpg" alt="The Loan Release Form of Garcia, Liza's Regular Loan of 20,000.00: released by cheque from Cash in Bank, with the filing fee added to the deductions" width="1094" height="1331" loading="lazy" decoding="async"></a><figcaption>The Loan Release Form of Garcia, Liza's Regular Loan of 20,000.00: released by cheque from Cash in Bank, with the filing fee added to the deductions</figcaption></figure>
 <p>A yellow box above the form lists any requirement still to complete: "Requirements still to complete: ... The release is refused until they are marked complete on the application." The left side holds the borrower and the payment details, the right side the release date, the net proceeds, the release type and the co-makers, and the <strong>Loan Charges</strong> grid runs under both.</p>
@@ -5005,6 +5052,16 @@
 <li><strong>To change a rate</strong>, type it in <strong>Rate/Amount</strong>: the amount follows (for example 4 % of 15,000.00 = 600.00).</li>
 <li><strong>To change an amount</strong>, type it in <strong>Calculated Amount</strong>: it is taken as typed ("as entered").</li>
 </ul>
+<h4 id="s-loan-release-advance">Advance Interest<a class="man-hash" href="#s-loan-release-advance" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>The interest of the first amortizations can be collected when the loan is released (advance interest): it is taken from the proceeds and applied to the loan's amortizations as payment of their interest, the first amortization first.</p>
+<ul>
+<li><strong>To collect it</strong>, click <strong>Add deduction</strong> and choose <strong>Advance Interest</strong> (the last charge of the list). Its <strong>Rate/Amount</strong> is the number of first amortizations whose interest is collected (1 at first); the <strong>Calculated Amount</strong> is their interest, for example the first amortization of 20,000.00 at 18 % a year, monthly: 300.00. Type 2 for the interest of the first two amortizations, and so on.</li>
+<li>An amount typed in <strong>Calculated Amount</strong> is taken as typed ("as entered"), up to the whole interest of the loan, and is applied to the interest of the amortizations in the order they fall due.</li>
+<li>A loan product can collect it on every release: <strong>Advance interest on release (amortizations)</strong> on <a href="#pg-loan-products">Loan Products</a>. The form then opens with the Advance Interest row, which can be changed or deleted for the loan.</li>
+<li><strong>Total Charges</strong> includes it, and the note under it says it is applied to the first amortizations.</li>
+</ul>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_release__advance_interest.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_release__advance_interest.jpg" alt="The Loan Charges of a release: Service Fee, Share Capital Build-up and Advance Interest, the interest of the first amortization, 300.00, in Total Charges" width="1044" height="354" loading="lazy" decoding="async"></a><figcaption>Advance Interest among the Loan Charges</figcaption></figure>
+<p>On release, the advance interest is a payment of interest on the loan's ledger, dated the release date and on the voucher of the release ("Advance interest collected on release (the interest of the first amortization)"): the interest of the first amortization is shown paid on the schedule, so on its due date only its principal is due, and no interest to date is charged for that period. On the voucher it is credited to the product's interest income account. It is on the disclosure statement (less: advance interest) and on the loan release statement, and the <a href="#pg-rpt-loan_releases">Loan Releases</a> report has an <strong>Advance interest</strong> column. Voiding or deleting the release takes it back with the loan.</p>
 <p>The net proceeds, the total charges and the due date are worked out again on every change. A charge listed twice is refused ("... is listed twice in the deductions."), and so are deductions larger than the loan. Deductions changed from the product's own are written in the audit trail of the release, for example "Deductions changed on the release form: Share Capital Build-up: 750.00 to 600.00; Filing Fee: added 100.00".</p>
 <p>How the deductions are taken depends on the product's <strong>Charges are</strong> setting:</p>
 <div class="table-responsive man-table"><table class="table table-sm">
@@ -5151,6 +5208,7 @@
 <li>"Choose the cash account the loan is released from (Cash/bank Account)." and "Choose the bank account the cheque is drawn on (Cash/bank Account)."; "Enter the cheque no."; "Cheque no. ... of ... is already used (Banking &gt; Write Checks). Enter the number of the cheque issued."</li>
 <li>"The start of payment must be on or after the release date."</li>
 <li>"The charges and the previous loan payoff (...) exceed the approved amount." The net proceeds would be negative.</li>
+<li>"Advance Interest: the loan has only 12 amortization(s)."; "Advance Interest (...) cannot be more than the whole interest of the loan (...)."; "Advance Interest is listed twice in the deductions."</li>
 <li>The member must be active and not on hold: "Member ... is on hold: ..."</li>
 <li>The release date cannot be in the future or in a closed period, and back-dating beyond the days the policy allows needs the special permission "Cooperative: can record back-dated member transactions".</li>
 <li>A user who releases loans does not need rights on the Banking pages: the voucher is posted by the release, printed from the form and from Loan Release Vouchers.</li>
@@ -5437,7 +5495,7 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 <h2 id="pg-loan-accounts">Loan Accounts Center<a class="man-hash" href="#pg-loan-accounts" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
 <p>The Loan Accounts Center is laid out like the Loan Accounts Center of the cooperative's former program: a toolbar over the grid of the released loans. From the selected loan you collect a payment, open its <strong>Loan Ledger Form</strong> (printable, in the passbook format), its <strong>Internal Ledger</strong> (with the additional interest and penalty it has earned when it is past due), its amortization schedule and its passbook. Double-click a loan to open it: its summary, schedule, ledger, penalty computation, co-makers and collateral, and the notices and documents printed.</p>
 <p><strong>Where to find it:</strong> Loans &gt; Loan Accounts Center. A loan number on <a href="#pg-loan-release">Loan Release</a> or <a href="#pg-loan-collection">Loan Collection</a>, and <strong>Loan account</strong> on a released application, open that loan. <strong>Import Loans</strong> on its title bar brings the loans of the former system in from a CSV file (<a href="#s-loan-accounts-import">Importing loans</a>).</p>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_accounts__main.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_accounts__main.jpg" alt="The Loan Accounts Center with the open loans of the sample cooperative; the past-due loan 01-6-0000007 is selected; Import Loans on the title bar" width="1094" height="649" loading="lazy" decoding="async"></a><figcaption>The Loan Accounts Center with the open loans of the sample cooperative, grouped by loan</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_accounts__main.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_accounts__main.jpg" alt="The Loan Accounts Center with the open loans of the sample cooperative; the past-due loan 01-6-0000007 is selected; Export to Excel and Import Loans on the title bar, Export in the toolbar" width="1094" height="944" loading="lazy" decoding="async"></a><figcaption>The Loan Accounts Center with the open loans of the sample cooperative, grouped by loan</figcaption></figure>
 <p>When the page opens, the program brings the status of every open loan up to date (Current or Past due by its schedule).</p>
 <h4 id="s-loan-accounts-list">The grid<a class="man-hash" href="#s-loan-accounts-list" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <p>The open loans (current, past due and restructured), grouped by loan product and then by account number:</p>
@@ -5519,11 +5577,16 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 <td>Prints the grid as shown, with its totals.</td>
 </tr>
 <tr>
+<td>Export (and Export to Excel at the top)</td>
+<td>An Excel file of every loan the search and the filters find (all of them, not only the first 1,000 the grid shows): <strong>Account No.</strong>, <strong>PN No.</strong>, <strong>Member No.</strong>, <strong>Member name</strong>, <strong>Loan Name</strong>, <strong>Status</strong>, <strong>Branch</strong>, <strong>Officer</strong>, <strong>Release Date</strong>, <strong>Due Date</strong>, <strong>Rate %</strong>, <strong>Term</strong>, <strong>Mode of payment</strong>, <strong>Last payment</strong>, <strong>Principal Loan</strong>, <strong>Principal Balance</strong>, <strong>Interest Balance</strong>, <strong>Penalty Balance</strong> and <strong>Current Balance</strong>, with a total line. The heading of the sheet says the date and the filters. It takes the Print/Export right on the page and is written in the audit trail.</td>
+</tr>
+<tr>
 <td>Search</td>
 <td>Type every word of the member's name, part of the account number, or the member or PN number: the grid follows as you type.</td>
 </tr>
 </tbody>
 </table></div>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_accounts__export.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_accounts__export.jpg" alt="The title bar of the Loan Accounts Center with Export to Excel beside Import Loans, and the toolbar with Export beside Print" width="1054" height="158" loading="lazy" decoding="async"></a><figcaption>Export to Excel, at the top and in the toolbar</figcaption></figure>
 <h4 id="s-loan-accounts-ledgerform">Loan Ledger Form<a class="man-hash" href="#s-loan-accounts-ledgerform" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_accounts__ledger.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_accounts__ledger.jpg" alt="The Loan Ledger Form of loan 01-6-0000007 in the passbook view" width="1140" height="522" loading="lazy" decoding="async"></a><figcaption>The Loan Ledger Form of loan 01-6-0000007 in the passbook view</figcaption></figure>
 <p>The account number, the <strong>Member Name</strong>, the <strong>Loan Name</strong>, the <strong>Due Date</strong> and the <strong>Loan Term</strong>, over the ledger in the format of the loan passbook: <strong>Date</strong>, <strong>Reference No</strong> (the promissory note number for the release, the OR number of a payment, EC and the number for an error correction), <strong>Release</strong>, <strong>Prin. Payments</strong>, <strong>Prin. Balance</strong>, <strong>Int. Payments</strong> and <strong>Fines/Surc.</strong> (the penalties paid), with the <strong>Totals</strong>. An error correction is negative, as in the passbook.</p>
@@ -6356,7 +6419,7 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 <p><strong>Where to find it:</strong> Loans &gt; Loan Products. The <a href="#pg-rpt-loan_products">Loan Product List</a> report prints the same list.</p>
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_products__main.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_products__main.jpg" alt="The Loan Products list of the sample cooperative, with Import loan products and the Delete of a product with no loan" width="1094" height="381" loading="lazy" decoding="async"></a><figcaption>The Loan Products list: Import loan products beside New loan product; Delete only on a product no loan was released with</figcaption></figure>
 <p>The list shows each product's <strong>Code</strong>, <strong>Product</strong> (with its loan type), <strong>Interest</strong> (the method, and the amortization for diminishing balance), <strong>Rate</strong> (the default rate), <strong>Payment</strong> (the mode of payment), <strong>Term</strong>, <strong>Amount</strong> (smallest to largest, or "no limit"), <strong>Released</strong> (the loans ever released with it, open or closed), <strong>Open loans</strong> and <strong>Balance</strong> (their principal balance). Inactive products are greyed. Click a product name to open it; click <strong>New loan product</strong> to add one, or <strong>Import loan products</strong> to bring several in from a file (<a href="#s-loan-products-import">Import loan products</a>). A product no loan was released with has a box and a <strong>Delete</strong> button (<a href="#s-loan-products-delete">Delete a loan product</a>). On a phone each product is a card of its own.</p>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_products__edit.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_products__edit.jpg" alt="The Regular Loan product of the sample cooperative" width="1094" height="1257" loading="lazy" decoding="async"></a><figcaption>The Regular Loan product of the sample cooperative</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_products__edit.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_products__edit.jpg" alt="The Regular Loan product of the sample cooperative, with Advance interest on release (amortizations)" width="1094" height="1389" loading="lazy" decoding="async"></a><figcaption>The Regular Loan product of the sample cooperative</figcaption></figure>
 <h4 id="s-loan-products-product">Product<a class="man-hash" href="#s-loan-products-product" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>
@@ -6445,6 +6508,10 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 <li><strong>Collected separately</strong>: the loan is the approved amount, the net proceeds are not reduced, and the charges are not part of the release voucher; collect them on an official receipt.</li>
 <li><strong>Added to the loan (capitalized)</strong>: the charges are added to the principal, so the member receives the approved amount and repays the charges with the loan.</li>
 </ul></td>
+</tr>
+<tr>
+<td>Advance interest on release (amortizations)</td>
+<td>The number of first amortizations whose interest is collected from the proceeds on every release of the product and applied to them as payment of interest (0, the default: none). The Loan Release Form opens with the <a href="#s-loan-release-advance">Advance Interest</a> row, which can be changed or deleted for a loan.</td>
 </tr>
 </tbody>
 </table></div>
@@ -6723,6 +6790,18 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 <li>"Choose the savings or share capital product the charge is credited to."</li>
 <li>"Enter the ranges of the charge." and "The ranges overlap (12.00 and 12.00)." Start each range above the end of the one before.</li>
 </ul>
+<h2 id="pg-loan-purposes">Loan Purposes<a class="man-hash" href="#pg-loan-purposes" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
+<p>The purposes offered in the <strong>Purpose</strong> box of the loan application (Business capital, Education, Appliance / vehicle ...). They are added, renamed, put in order, switched off or deleted here, and added or renamed from the application itself with <strong>New</strong> and <strong>Edit</strong> beside the box (see <a href="#s-loan-purpose-box">Adding or renaming a loan purpose</a>).</p>
+<p><strong>Where to find it:</strong> Loans &gt; Setup &gt; Loan Purposes. The roles that make loan applications may add and rename purposes; the roles that set up the loan products (by default the General Manager) may also delete them.</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_purposes.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_purposes.jpg" alt="Loans > Setup > Loan Purposes: New loan purpose and Add purpose at the top, then the list with the order, whether each purpose is offered, how many loan applications have it, and Rename, Switch off and Delete" width="1094" height="944" loading="lazy" decoding="async"></a><figcaption>Loan Purposes</figcaption></figure>
+<ul>
+<li><strong>To add one</strong>, type it in <strong>New loan purpose</strong> and click <strong>Add purpose</strong>. It is offered at once, at the end of the list. A name already on the list (in any capitals) is refused.</li>
+<li><strong>Rename</strong> opens the purpose above the list: type the new name and click <strong>Save</strong>. The loan applications that have it take the new name, so each purpose is counted under one name.</li>
+<li>The arrows of <strong>Order</strong> move a purpose up or down: the Purpose box offers them in this order.</li>
+<li><strong>Switch off</strong> stops offering a purpose on a new application; the applications that have it keep it (the box shows it with "(no longer offered)"). <strong>Switch on</strong> offers it again.</li>
+<li><strong>Delete</strong> is offered for a purpose no loan application has. One in use is switched off instead: "... cannot be deleted: 3 loan application(s) have it. Switch it off instead, so it is no longer offered."</li>
+<li>Every change is in the audit trail. The same list is also on <a href="#pg-coop-lists">Member Types, Clusters &amp; Other Lists</a> (Loan purposes).</li>
+</ul>
 <h2 id="pg-loan-approval_matrix">Loan Approval Matrix<a class="man-hash" href="#pg-loan-approval_matrix" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
 <p>The approval matrix says who must approve a loan application, by amount and by product. Each row is one approval level. A loan needs every active level whose amount range covers the amount applied for, in the order of the level numbers, each by a different person.</p>
 <p>When no active level covers the amount and product of an application (for example when the matrix is empty), one approval by anyone with the Approve right on the <a href="#pg-loan-applications">Loan Application Center</a> approves it.</p>
@@ -6843,6 +6922,7 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 <p><strong>Where to find it:</strong> Loans &gt; Reports &gt; Loan Releases.</p>
 <p><strong>Filters:</strong> <strong>Dates</strong> (with <strong>From</strong> and <strong>To</strong>), <strong>Product</strong>, <strong>Branch</strong> and <strong>Officer</strong>.</p>
 <p><strong>The columns:</strong> <strong>Released</strong>, <strong>Loan</strong>, <strong>Member</strong>, <strong>Product</strong>, <strong>Term</strong>, <strong>Rate %</strong>, <strong>Principal</strong>, <strong>Charges</strong>, <strong>Previous loan paid off</strong> (on a renewal or restructuring), <strong>Net proceeds</strong>, <strong>Released by</strong> (cash, cheque or savings), <strong>Officer</strong> and <strong>Voucher</strong> (click it to open the release). The total line adds the principal, charges, payoffs and net proceeds. Voided releases are left out.</p>
+<p><strong>Version 79:</strong> a release deleted or cancelled is not listed: a release deleted on <a href="#s-loan-release-delete">Loan Release</a> (its voucher voided) and an imported loan deleted on <a href="#pg-coop-imported_records">Imported Records</a>. When a release of the period collected <a href="#s-loan-release-advance">advance interest</a>, the report has an <strong>Advance interest</strong> column, totalled.</p>
 <h3 id="pg-rpt-loan_due_vs_coll">Loan Due vs. Collection<a class="man-hash" href="#pg-rpt-loan_due_vs_coll" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h3>
 <p>Compares, loan by loan, what fell due in a period with what was collected in it, and gives the collection efficiency.</p>
 <p><strong>Where to find it:</strong> Loans &gt; Reports &gt; Loan Due vs. Collection.</p>
@@ -6859,6 +6939,7 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 <p><strong>Where to find it:</strong> Loans &gt; Reports &gt; Loan Collection List.</p>
 <p><strong>Filters:</strong> <strong>Dates</strong>, <strong>Teller</strong>, <strong>Product</strong> and <strong>Branch</strong>.</p>
 <p><strong>The columns:</strong> <strong>Date</strong>, <strong>OR / voucher</strong> (the receipt number, or the voucher number; click it to open it), <strong>Loan</strong> (click it to open the loan ledger), <strong>Member</strong>, <strong>Product</strong> (add it with <strong>Columns</strong>), <strong>Penalty</strong>, <strong>Interest</strong>, <strong>Principal</strong>, <strong>Total</strong>, a column that says "Renewal payoff" when the old loan was paid by a renewal or restructuring, and <strong>Teller</strong>. The total line adds the amounts.</p>
+<p>The advance interest collected on a release is listed on the release date with the voucher of the release, marked "Advance interest on release".</p>
 <h3 id="pg-rpt-loan_no_payments">Loans With No Payments<a class="man-hash" href="#pg-rpt-loan_no_payments" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h3>
 <p>Lists the loans whose first amortization has fallen due without any payment. A loan that is never paid from the start is an early sign of a bad loan.</p>
 <p><strong>Where to find it:</strong> Loans &gt; Reports &gt; Loans With No Payments.</p>

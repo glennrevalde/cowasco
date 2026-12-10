@@ -142,9 +142,9 @@ final class CoopMetrics
                 $out = Dec::of(self::metric('loans_outstanding', $from, $to));
                 return Dec::isPos($out) ? Dec::fix(Dec::div(Dec::mul(self::pastDue($to), '100', 6), $out, 6), 2) : '0.00';
             case 'loans_released_count':
-                return (string)DB::value('SELECT COUNT(*) FROM loan_accounts l JOIN transactions t ON t.id = l.release_txn_id WHERE t.is_voided = 0 AND l.release_date BETWEEN :f AND :t', ['f' => $from, 't' => $to]);
+                return (string)DB::value('SELECT COUNT(*) FROM loan_accounts l JOIN transactions t ON t.id = l.release_txn_id WHERE t.is_voided = 0 AND l.status <> \'cancelled\' AND l.release_date BETWEEN :f AND :t', ['f' => $from, 't' => $to]);
             case 'loans_released_amount':
-                return Dec::fix(DB::value('SELECT COALESCE(SUM(l.principal),0) FROM loan_accounts l JOIN transactions t ON t.id = l.release_txn_id WHERE t.is_voided = 0 AND l.release_date BETWEEN :f AND :t', ['f' => $from, 't' => $to]));
+                return Dec::fix(DB::value('SELECT COALESCE(SUM(l.principal),0) FROM loan_accounts l JOIN transactions t ON t.id = l.release_txn_id WHERE t.is_voided = 0 AND l.status <> \'cancelled\' AND l.release_date BETWEEN :f AND :t', ['f' => $from, 't' => $to]));
             case 'loans_borrowers':
                 return (string)DB::value("SELECT COUNT(DISTINCT member_id) FROM loan_accounts WHERE status IN ('current','past_due','restructured')");
             case 'gross_revenue':

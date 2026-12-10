@@ -520,16 +520,50 @@
       else { list.style.top = 'auto'; list.style.bottom = (window.innerHeight - from + 2) + 'px'; }
     }
 
+    // A box over a list too long to send with the page (every member: data-combo-remote="api url") asks the server
+    // as you type (version 79): the answer of the last letters typed is the list, the names that begin with them
+    // first; until it comes, the list already shown narrows with the letters typed.
+    const REMOTE_LIMIT = 40;
+    function remoteFetch(c, q) {
+      clearTimeout(c.rTimer);
+      c.rTimer = setTimeout(() => {
+        const mine = ++c.rSeq;
+        const url = c.sel.dataset.comboRemote + (c.sel.dataset.comboRemote.indexOf('?') >= 0 ? '&' : '?') + 'limit=' + REMOTE_LIMIT + '&q=' + encodeURIComponent(q);
+        fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'fetch' } })
+          .then((r) => r.json())
+          .then((d) => {
+            if (mine !== c.rSeq) return;   // a later search already answered
+            c.rItems = d.options ? d.options.map((o) => ({ value: String(o.value), text: String(o.text) }))
+              : (d.members || []).map((m) => ({ value: String(m.id), text: m.name + ' - ' + m.no + (m.status && m.status !== 'Active' ? ' (' + m.status + ')' : '') }));
+            c.rQ = q;
+            if (open === c) render(c);
+          })
+          .catch(() => { if (mine === c.rSeq) { c.rQ = q; c.rItems = []; if (open === c) render(c); } });
+      }, 110);
+    }
+
     function render(c) {
       const q = norm(c.input.value.trim());
-      const words = c.typed && q ? q.split(/\s+/) : [];
+      const words = c.typed && q ? q.split(/[\s,]+/).filter(Boolean) : [];
       const starts = [], rest = [];
-      Array.prototype.forEach.call(c.sel.options, (o) => {
-        if (o.value === '' || o.disabled) return;
-        const t = norm(o.text);
-        if (!words.every((w) => t.indexOf(w) >= 0)) return;
-        (words.length && t.indexOf(words[0]) === 0 ? starts : rest).push(o);
-      });
+      let pending = false;
+      if (c.remote && words.length) {
+        // the server's answer for what is typed; before it comes, the last answer narrowed by the letters typed
+        const raw = c.input.value.trim();
+        if (c.rQ !== raw) { remoteFetch(c, raw); pending = true; }
+        (c.rItems || []).forEach((o) => {
+          const t = norm(o.text);
+          if (c.rQ !== raw && !words.every((w) => t.indexOf(w) >= 0)) return;
+          rest.push(o);
+        });
+      } else {
+        Array.prototype.forEach.call(c.sel.options, (o) => {
+          if (o.value === '' || o.disabled) return;
+          const t = norm(o.text);
+          if (!words.every((w) => t.indexOf(w) >= 0)) return;
+          (words.length && t.indexOf(words[0]) === 0 ? starts : rest).push(o);
+        });
+      }
       c.items = starts.concat(rest).slice(0, 200);
       const mark = (text) => {
         if (!words.length) return esc(text);
@@ -549,7 +583,9 @@
         html += '<div class="combo-opt' + (o.value === c.sel.value ? ' is-current' : '') + '" role="option" data-i="' + i + '"><span>' + mark(main) + '</span>'
           + (tail ? '<span class="combo-tail">' + mark(tail) + '</span>' : '') + '</div>';
       });
-      if (!c.items.length) html += '<div class="combo-none">Nothing matches "' + esc(c.input.value.trim()) + '"</div>';
+      if (!c.items.length) html += pending ? '<div class="combo-none">Searching...</div>' : '<div class="combo-none">Nothing matches "' + esc(c.input.value.trim()) + '"</div>';
+      if (c.remote && !words.length) html += '<div class="combo-more">' + esc(c.sel.dataset.comboHint || 'Type a name or number: every record is searched.') + '</div>';
+      else if (c.remote && !pending && c.items.length >= REMOTE_LIMIT) html += '<div class="combo-more">The first ' + REMOTE_LIMIT + ' shown: type more to narrow the list.</div>';
       // v37: "Add new customer / supplier / account / item" at the foot of the list (QuickAdd)
       c.adds = window.AppQuickAdd ? window.AppQuickAdd.entries(c.sel) : [];
       if (c.adds.length) {
@@ -600,6 +636,9 @@
       }
       const val = i < 0 ? '' : (c.items[i] ? c.items[i].value : null);
       if (val === null) return;
+      if (val !== '' && !Array.prototype.some.call(c.sel.options, (o) => o.value === val)) {
+        const o = document.createElement('option'); o.value = val; o.textContent = c.items[i].text; c.sel.appendChild(o);
+      }
       const changed = c.sel.value !== val;
       c.sel.value = val;
       hide(true);
@@ -624,7 +663,8 @@
       if (sel.dataset.comboReady === '1' || sel.closest('template')) return;
       sel.dataset.comboReady = '1';
       const first = sel.options[0];
-      const c = { sel, items: [], hi: -1, typed: false, blank: !!(first && first.value === ''), blankText: first && first.value === '' ? first.text.trim() : '' };
+      const c = { sel, items: [], hi: -1, typed: false, blank: !!(first && first.value === ''), blankText: first && first.value === '' ? first.text.trim() : '',
+        remote: !!sel.dataset.comboRemote, rSeq: 0, rQ: null, rItems: [], rTimer: null };
       const wrap = document.createElement('div');
       wrap.className = 'combo';
       const input = document.createElement('input');
@@ -691,7 +731,7 @@
     const AUTO_MIN = 4;
     function auto(sel) {
       if (sel.multiple || sel.hasAttribute('data-no-combo') || sel.closest('[data-no-combo]')) return false;
-      if (sel.hasAttribute('data-combo')) return true;
+      if (sel.hasAttribute('data-combo') || sel.dataset.comboRemote) return true;
       // a box with "Add new" lines is always a searchable box, however short its list (QuickAdd)
       if (sel.dataset.add && window.AppQuickAdd && window.AppQuickAdd.entries(sel).length) return true;
       let n = 0;

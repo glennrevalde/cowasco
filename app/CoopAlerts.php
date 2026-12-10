@@ -160,7 +160,7 @@ final class CoopAlerts
             'loans_count' => (int)DB::value("SELECT COUNT(*) FROM loan_accounts WHERE status IN ('current','past_due','restructured')"),
             'par' => Dec::isPos($loans) ? Dec::fix(Dec::div(Dec::mul($pd, '100', 6), $loans, 6), 2) : '0.00',
             'collections_today' => Dec::of(DB::value("SELECT COALESCE(SUM(principal_cr + interest_cr + penalty_cr),0) FROM loan_txns WHERE kind = 'payment' AND is_voided = 0 AND txn_id IS NOT NULL AND txn_date = :d", ['d' => $today])),
-            'releases_month' => Dec::of(DB::value('SELECT COALESCE(SUM(l.principal),0) FROM loan_accounts l JOIN transactions t ON t.id = l.release_txn_id WHERE t.is_voided = 0 AND l.release_date BETWEEN :a AND :b', ['a' => date('Y-m-01'), 'b' => $today])),
+            'releases_month' => Dec::of(DB::value('SELECT COALESCE(SUM(l.principal),0) FROM loan_accounts l JOIN transactions t ON t.id = l.release_txn_id WHERE t.is_voided = 0 AND l.status <> \'cancelled\' AND l.release_date BETWEEN :a AND :b', ['a' => date('Y-m-01'), 'b' => $today])),
         ];
     }
 }

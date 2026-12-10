@@ -1,8 +1,8 @@
 -- =====================================================================
 --  G-SMaRT Integrated Cooperative System - clean database (set-up lists and users, no transactions)
---  Generated 2026-12-10 14:48:49 +08:00
+--  Generated 2026-12-11 00:08:30 +08:00
 --  245 tables (157 cooperative, 88 water billing) and 2 views,
---  3,005 rows (0 ledger documents, 0 water-service accounts)
+--  3,013 rows (0 ledger documents, 0 water-service accounts)
 --
 --  Import:  phpMyAdmin > Import > choose this file > Go
 --      or:  mysql -u root -p < accounting_system_clean.sql
@@ -2339,6 +2339,7 @@ CREATE TABLE loan_products (
   amount_min            DECIMAL(15,2) NOT NULL DEFAULT 0,
   amount_max            DECIMAL(15,2) NOT NULL DEFAULT 0,
   charge_method         VARCHAR(12)  NOT NULL DEFAULT 'deducted',  -- deducted / separate / capitalized
+  advance_interest_terms SMALLINT UNSIGNED NOT NULL DEFAULT 0,     -- version 79: the interest of the first N amortizations collected on release
   interest_method       VARCHAR(12)  NOT NULL DEFAULT 'diminishing',   -- diminishing / straight
   amort_type            VARCHAR(20)  NOT NULL DEFAULT 'equal_amortization',   -- equal_amortization ("Equal Loan") / equal_principal ("Fixed Principal")
   diminishing_by        VARCHAR(10)  NOT NULL DEFAULT 'same',      -- same (as mode of payment) / daily
@@ -2611,6 +2612,7 @@ CREATE TABLE loan_accounts (
   penalty_base       VARCHAR(20)  NOT NULL DEFAULT 'arrears',
   total_interest     DECIMAL(15,2) NOT NULL DEFAULT 0,     -- scheduled interest
   total_charges      DECIMAL(15,2) NOT NULL DEFAULT 0,
+  advance_interest   DECIMAL(15,2) NOT NULL DEFAULT 0.00,   -- version 79: interest collected on release, applied to the first amortizations
   net_proceeds       DECIMAL(15,2) NOT NULL DEFAULT 0,
   previous_loan_payoff DECIMAL(15,2) NOT NULL DEFAULT 0,
   status             VARCHAR(14)  NOT NULL DEFAULT 'current',   -- current / past_due / paid / restructured / written_off / cancelled
@@ -5233,7 +5235,7 @@ INSERT INTO `modules` (`id`,`code`,`name`,`icon`,`sort_order`) VALUES
 (18,'cda','CDA Compliance','clipboard2-check',18),
 (19,'water','Water Billing','droplet-half',7);
 
--- pages (387 rows)
+-- pages (388 rows)
 INSERT INTO `pages` (`id`,`page_key`,`module_id`,`name`,`page_type`,`menu_group`,`sort_order`,`show_in_menu`,`description`) VALUES
 (1,'home.dashboard',1,'Home Dashboard','center','Home',10,1,NULL),
 (2,'home.reports',2,'Report Center','center','Reporting',77,1,NULL),
@@ -5624,9 +5626,10 @@ INSERT INTO `pages` (`id`,`page_key`,`module_id`,`name`,`page_type`,`menu_group`
 (384,'rpt.coop_sop_class',13,'Statement of Operations by Class','report','Reports',2105,1,NULL),
 (385,'rpt.coop_sce_class',13,'Statement of Changes in Equity by Class','report','Reports',2115,1,NULL),
 (386,'coop.imported_records',13,'Imported Records','transaction','Transactions',1983,1,'The savings balances, loans, time deposits and water bill balances brought over by the imports, corrected or deleted after the import.'),
-(387,'coop.member_batch',13,'Batch Member Edit','transaction','Transactions',1945,1,'The details of many members edited at once: the members found by filters, the details chosen, edited in a grid or one value for every member found.');
+(387,'coop.member_batch',13,'Batch Member Edit','transaction','Transactions',1945,1,'The details of many members edited at once: the members found by filters, the details chosen, edited in a grid or one value for every member found.'),
+(388,'loan.purposes',15,'Loan Purposes','setup','Setup',2565,1,'The purposes offered on the loan application: added, renamed, put in order or switched off.');
 
--- role_page_access (1511 rows)
+-- role_page_access (1517 rows)
 INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
 (2,1,1,0,0,0,1,0),
 (2,2,1,0,0,0,1,0),
@@ -6485,6 +6488,7 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (9,385,1,0,0,0,1,0),
 (9,386,1,0,0,0,1,0),
 (9,387,1,0,0,0,1,0),
+(9,388,1,0,0,0,1,0),
 (10,1,1,1,1,1,1,1),
 (10,2,1,1,1,1,1,1),
 (10,3,1,1,1,1,1,1),
@@ -6534,9 +6538,9 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (10,219,1,1,1,0,1,1),
 (10,220,1,1,1,0,1,1),
 (10,221,1,1,1,0,1,1),
-(10,222,1,1,1,0,1,1),
-(10,223,1,1,1,1,1,1);
+(10,222,1,1,1,0,1,1);
 INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(10,223,1,1,1,1,1,1),
 (10,224,1,1,1,1,1,1),
 (10,225,1,1,1,1,1,1),
 (10,226,1,1,1,1,1,1),
@@ -6635,9 +6639,9 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (10,319,1,1,1,1,1,1),
 (10,320,1,1,1,1,1,1),
 (10,321,1,1,1,1,1,1),
-(10,322,1,1,1,1,1,1),
-(10,323,1,1,1,1,1,1);
+(10,322,1,1,1,1,1,1);
 INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(10,323,1,1,1,1,1,1),
 (10,324,1,1,1,1,1,1),
 (10,325,1,1,1,1,1,1),
 (10,326,1,1,1,1,1,1),
@@ -6694,6 +6698,7 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (10,385,1,0,0,0,1,0),
 (10,386,1,1,1,1,1,1),
 (10,387,1,1,1,1,1,1),
+(10,388,1,1,1,1,1,1),
 (11,1,1,1,1,0,1,0),
 (11,2,1,1,1,0,1,0),
 (11,3,1,1,1,0,1,0),
@@ -6735,10 +6740,10 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (11,217,1,1,1,0,1,0),
 (11,218,1,0,0,0,1,0),
 (11,219,1,0,0,0,1,0),
-(11,220,1,0,0,0,1,0),
-(11,221,1,0,0,0,1,0),
-(11,222,1,0,0,0,1,0);
+(11,220,1,0,0,0,1,0);
 INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(11,221,1,0,0,0,1,0),
+(11,222,1,0,0,0,1,0),
 (11,223,1,1,1,0,1,0),
 (11,224,1,1,1,0,1,0),
 (11,225,1,1,1,0,1,0),
@@ -6836,10 +6841,10 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (11,331,1,0,0,0,1,0),
 (11,332,1,0,0,0,1,0),
 (11,333,1,0,0,0,1,0),
-(11,334,1,0,0,0,1,0),
-(11,335,1,0,0,0,1,0),
-(11,336,1,0,0,0,1,0);
+(11,334,1,0,0,0,1,0);
 INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(11,335,1,0,0,0,1,0),
+(11,336,1,0,0,0,1,0),
 (11,337,1,0,0,0,1,0),
 (11,338,1,0,0,0,1,0),
 (11,339,1,0,0,0,1,0),
@@ -6883,6 +6888,7 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (11,385,1,0,0,0,1,0),
 (11,386,1,1,1,0,1,0),
 (11,387,1,1,1,0,1,0),
+(11,388,1,1,1,0,1,0),
 (12,1,1,1,1,0,1,0),
 (12,2,1,1,1,0,1,0),
 (12,3,1,1,1,0,1,0),
@@ -6931,16 +6937,17 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (12,382,1,0,0,0,1,0),
 (12,386,1,1,1,0,1,0),
 (12,387,1,1,1,0,1,0),
+(12,388,1,1,1,0,1,0),
 (13,1,1,0,0,0,1,1),
 (13,2,1,0,0,0,1,1),
 (13,217,1,0,0,0,1,0),
 (13,219,1,0,0,0,1,0),
-(13,244,1,0,0,0,1,1),
+(13,244,1,0,0,0,1,1);
+INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
 (13,245,1,0,0,0,1,1),
 (13,246,1,0,0,0,1,1),
 (13,249,1,0,0,0,1,1),
-(13,251,1,0,0,0,1,1);
-INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(13,251,1,0,0,0,1,1),
 (13,253,1,0,0,0,1,1),
 (13,258,1,0,0,0,1,0),
 (13,259,1,0,0,0,1,0),
@@ -6959,6 +6966,7 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (13,272,1,0,0,0,1,0),
 (13,273,1,0,0,0,1,0),
 (13,274,1,0,0,0,1,0),
+(13,388,1,0,0,0,1,0),
 (14,1,1,1,0,0,1,0),
 (14,194,1,1,0,0,1,0),
 (14,217,1,0,0,0,1,0),
@@ -7035,13 +7043,13 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (16,217,1,0,0,0,1,0),
 (16,219,1,0,0,0,1,0),
 (16,248,1,1,0,0,1,0),
-(16,249,1,1,0,0,1,0),
+(16,249,1,1,0,0,1,0);
+INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
 (16,261,1,1,0,0,1,0),
 (16,262,1,1,0,0,1,0),
 (16,263,1,1,0,0,1,0),
 (16,264,1,1,0,0,1,0),
-(16,265,1,1,0,0,1,0);
-INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(16,265,1,1,0,0,1,0),
 (16,266,1,1,0,0,1,0),
 (16,267,1,1,0,0,1,0),
 (16,268,1,1,0,0,1,0),
@@ -7136,13 +7144,13 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (17,284,1,1,1,1,1,1),
 (17,285,1,1,1,1,1,1),
 (17,286,1,1,1,1,1,1),
-(17,287,1,1,1,1,1,1),
+(17,287,1,1,1,1,1,1);
+INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
 (17,288,1,1,1,1,1,1),
 (17,289,1,1,1,1,1,1),
 (17,290,1,1,1,1,1,1),
 (17,292,1,1,1,1,1,1),
-(17,293,1,1,1,1,1,1);
-INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(17,293,1,1,1,1,1,1),
 (17,294,1,1,1,1,1,1),
 (17,296,1,1,1,1,1,1),
 (17,297,1,1,1,1,1,1),
@@ -7153,7 +7161,8 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (17,384,1,0,0,0,1,0),
 (17,385,1,0,0,0,1,0),
 (17,386,1,1,1,1,1,1),
-(17,387,1,1,1,1,1,1);
+(17,387,1,1,1,1,1,1),
+(17,388,1,1,1,0,1,0);
 
 -- role_special_permissions (75 rows)
 INSERT INTO `role_special_permissions` (`role_id`,`perm_key`,`perm_value`) VALUES
@@ -7233,7 +7242,7 @@ INSERT INTO `role_special_permissions` (`role_id`,`perm_key`,`perm_value`) VALUE
 (17,'max_amount',''),
 (17,'party_merge','1');
 
--- audit_trail (14 rows)
+-- audit_trail (15 rows)
 INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`ip_address`,`workstation`,`site_id`,`terminal_id`,`module`,`page_key`,`action`,`record_type`,`record_id`,`record_ref`,`amount`,`changes`,`snapshot`,`reason`,`approved_by`) VALUES
 (1,'2026-10-19 00:49:43',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Cooperative Management modules',NULL,NULL,NULL,'Migration 2026_11_01: Cooperative, Savings & Deposits, Loans, Teller, Year-end Distribution and CDA Compliance modules added with their tables, accounts, roles and settings',NULL),
 (2,'2026-11-07 21:26:48',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Accounting update (version 53)',NULL,NULL,NULL,'Migration 2027_04_04: item groups, Receive Items lists, settle ticks, average cost on the books; 14 reports (POS ending inventory, item group sales, comparative statements, average cost changes, class reports)',NULL),
@@ -7248,7 +7257,8 @@ INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`
 (11,'2026-12-06 18:42:45',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Water Bill Collection',NULL,NULL,NULL,'Migration 2027_06_06 (version 68): Collection Management, Collections (Cashier), Payment History and Disconnection Management (and the pages opened from them) moved from Water Billing to Teller > Water Bill Collection; the rights are unchanged',NULL),
 (12,'2026-12-06 22:11:56',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Financial > Reporting',NULL,NULL,NULL,'Migration 2027_06_13 (version 69): Report Center, Memorized Reports and Saved Report Layouts moved from Home to Financial > Reporting; the rights are unchanged',NULL),
 (13,'2026-12-08 23:44:43',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Batch Member Edit',NULL,NULL,NULL,'Migration 2027_06_20 (version 74): the page Batch Member Edit, given to the roles that have Member Information',NULL),
-(14,'2026-12-10 14:48:49',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'water','water.reading_entry','edit','table',NULL,'bill_readings',NULL,NULL,NULL,'Migration 2027_06_27 (version 78): the Previous Reading can be typed for an account at most twice (bill_readings.prev_reading_typed)',NULL);
+(14,'2026-12-10 14:48:49',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'water','water.reading_entry','edit','table',NULL,'bill_readings',NULL,NULL,NULL,'Migration 2027_06_27 (version 78): the Previous Reading can be typed for an account at most twice (bill_readings.prev_reading_typed)',NULL),
+(15,'2026-12-11 00:08:30',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'loan','loan.purposes','edit','table',NULL,'loan_accounts, loan_products, pages',NULL,NULL,NULL,'Migration 2027_07_04 (version 79): advance interest on loan releases, and the page Loan Purposes (add and change: the roles that make loan applications; every right: the roles that have Loan Products)',NULL);
 
 -- sequences (43 rows)
 INSERT INTO `sequences` (`seq_key`,`prefix`,`next_no`,`pad`) VALUES

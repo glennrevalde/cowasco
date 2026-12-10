@@ -138,6 +138,22 @@
   });
 
   // ------------------------------------------------------------------ member picker
+  // Incremental search (version 79): the list narrows with every letter typed, each word on its own ("cagigas ant"
+  // finds "Cagigas, Antonino"), the names that begin with what is typed first, the letters typed marked; an answer
+  // that comes back after a later one is dropped, so the list always matches what is in the box.
+  const MP_LIMIT = 30;
+  function markWords(text, q) {
+    const words = String(q || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
+    if (!words.length) return esc(text);
+    const low = String(text).toLowerCase();
+    const hits = [];
+    words.forEach((w) => { let at = low.indexOf(w); while (at >= 0) { hits.push([at, at + w.length]); at = low.indexOf(w, at + w.length); } });
+    hits.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    let out = '', i = 0;
+    hits.forEach(([a, b]) => { if (a < i) return; out += esc(text.slice(i, a)) + '<mark>' + esc(text.slice(a, b)) + '</mark>'; i = b; });
+    return out + esc(text.slice(i));
+  }
+  window.CoopMarkWords = markWords;
   document.querySelectorAll('[data-member-pick]').forEach((box) => {
     const input = box.querySelector('input[type="search"]');
     const hidden = box.querySelector('input[type="hidden"]');
@@ -145,26 +161,38 @@
     let items = [];
     let hi = -1;
     let lastQ = null;
+    let seq = 0;
+    list.setAttribute('role', 'listbox');
     function render() {
-      if (!items.length) { list.innerHTML = '<div class="mp-none">No member matches "' + esc(input.value) + '"</div>'; list.hidden = false; return; }
-      list.innerHTML = items.map((m, i) => '<div class="mp-opt' + (i === hi ? ' is-hi' : '') + '" data-i="' + i + '"><div><strong>' + esc(m.name) + '</strong>'
-        + (m.hold ? ' <span class="text-danger small">on hold</span>' : '') + '<div class="small text-muted">' + esc(m.no) + (m.type ? ', ' + esc(m.type) : '') + (m.city ? ', ' + esc(m.city) : '') + '</div></div>'
-        + '<span class="small ' + (m.status === 'Active' ? 'text-success' : 'text-muted') + '">' + esc(m.status) + '</span></div>').join('');
+      const q = input.value.trim();
+      if (!items.length) { list.innerHTML = '<div class="mp-none">No member matches "' + esc(q) + '"</div>'; list.hidden = false; return; }
+      list.innerHTML = items.map((m, i) => '<div class="mp-opt' + (i === hi ? ' is-hi' : '') + '" role="option" data-i="' + i + '"><div><strong>' + markWords(m.name, q) + '</strong>'
+        + (m.hold ? ' <span class="text-danger small">on hold</span>' : '') + '<div class="small text-muted">' + markWords(m.no, q) + (m.type ? ', ' + esc(m.type) : '') + (m.city ? ', ' + esc(m.city) : '') + '</div></div>'
+        + '<span class="small ' + (m.status === 'Active' ? 'text-success' : 'text-muted') + '">' + esc(m.status) + '</span></div>').join('')
+        + (items.length >= MP_LIMIT ? '<div class="mp-more">The first ' + MP_LIMIT + ' shown: type more of the name to narrow the list.</div>' : '');
       list.hidden = false;
+      const el = list.querySelector('.mp-opt.is-hi');
+      if (el) { const top = el.offsetTop, bot = top + el.offsetHeight; if (top < list.scrollTop) list.scrollTop = top; else if (bot > list.scrollTop + list.clientHeight) list.scrollTop = bot - list.clientHeight; }
     }
     const search = debounce(() => {
       const q = input.value.trim();
       if (q === lastQ) return;
       lastQ = q;
-      if (q.length < 1) { list.hidden = true; return; }
-      let url = box.dataset.api + '&q=' + encodeURIComponent(q);
+      if (q.length < 1) { list.hidden = true; items = []; return; }
+      let url = box.dataset.api + '&limit=' + MP_LIMIT + '&q=' + encodeURIComponent(q);
       if (box.dataset.status) url += '&status=' + encodeURIComponent(box.dataset.status);
-      getJSON(url).then((d) => { items = d.members || []; hi = items.length ? 0 : -1; render(); }).catch(() => {});
-    }, 180);
+      const mine = ++seq;
+      box.classList.add('is-searching');
+      getJSON(url).then((d) => {
+        if (mine !== seq) return;   // a later search already answered
+        items = d.members || []; hi = items.length ? 0 : -1; list.scrollTop = 0; render();
+      }).catch(() => {}).finally(() => { if (mine === seq) box.classList.remove('is-searching'); });
+    }, 120);
     function pick(m) {
       hidden.value = m.id;
       input.value = m.name + ' (' + m.no + ')';
       list.hidden = true;
+      lastQ = input.value.trim();
       box.dispatchEvent(new CustomEvent('member:picked', { bubbles: true, detail: m }));
       // the address may carry the placeholder as typed or URL-encoded ({id} or %7Bid%7D)
       if (box.dataset.href) { window.location.href = box.dataset.href.replace(/\{id\}|%7Bid%7D/gi, encodeURIComponent(m.id)); return; }
@@ -173,7 +201,7 @@
     input.addEventListener('input', () => { if (hidden.value) { hidden.value = ''; box.dispatchEvent(new CustomEvent('member:cleared', { bubbles: true })); } search(); });
     input.addEventListener('focus', () => { if (!hidden.value && input.value.trim()) { lastQ = null; search(); } });
     input.addEventListener('keydown', (e) => {
-      if (list.hidden) return;
+      if (list.hidden) { if (e.key === 'ArrowDown' && input.value.trim()) { e.preventDefault(); lastQ = null; search(); } return; }
       if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(items.length - 1, hi + 1); render(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); hi = Math.max(0, hi - 1); render(); }
       else if (e.key === 'Enter') { if (items[hi]) { e.preventDefault(); pick(items[hi]); } }

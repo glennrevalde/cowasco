@@ -138,7 +138,7 @@ if ($editing) {
     }
     $coll = is_post() ? coop_grid_posted('collaterals') : ($app ? DB::all('SELECT * FROM loan_collaterals WHERE application_id = :a', ['a' => $app['id']]) : []);
     $com = is_post() ? coop_grid_posted('comakers') : ($app ? DB::all('SELECT * FROM loan_comakers WHERE application_id = :a', ['a' => $app['id']]) : []);
-    coop_layout($app ? 'Edit application ' . $app['application_no'] : 'New loan application', ['actions' => btn_link($app ? url($pageKey, ['id' => $app['id']]) : url($centerKey), 'Back', 'btn-outline-secondary', 'arrow-left')]);
+    coop_layout($app ? 'Edit application ' . $app['application_no'] : 'New loan application', ['actions' => btn_link($app ? url($pageKey, ['id' => $app['id']]) : url($centerKey), 'Back', 'btn-outline-secondary', 'arrow-left'), 'js' => ['js/loan_purposes.js']]);
     ?>
     <form method="post" data-once>
       <?= csrf_field() ?><input type="hidden" name="action" value="save">
@@ -155,7 +155,25 @@ if ($editing) {
             <div class="col-md-4"><label class="form-label">Rate</label><select class="form-select form-select-sm" name="rate_choice" id="lRate" data-no-combo><option value="">By the product (term / amount)</option>
               <?php foreach ($prodRates[(int)fv('product_id', $rec, 0)]['rates'] ?? [] as $rt): ?><option value="<?= h($rt) ?>" <?= Dec::cmp((string)fv('rate_choice', null, $app['rate'] ?? '-1'), $rt) === 0 ? 'selected' : '' ?>><?= h(Dec::fix($rt, 2)) ?> %</option><?php endforeach; ?></select></div>
             <?= select_field('amort_type', 'Amortization', Loans::AMORT_TYPES, fv('amort_type', $rec, 'equal_amortization'), ['class' => 'col-md-4', 'extra' => 'id="lAmort" data-no-combo']) ?>
-            <?= select_field('purpose', 'Purpose', array_combine(Members::listNames('loan_purpose'), Members::listNames('loan_purpose')) ?: [], fv('purpose', $rec), ['class' => 'col-md-4', 'blank' => '', 'extra' => 'data-no-combo']) ?>
+            <?php
+            // the Purpose box with New and Edit beside it (version 79, workbook v36: a loan purpose added or renamed
+            // without leaving the application; Loans > Setup > Loan Purposes keeps the same list)
+            $purpose = (string)fv('purpose', $rec);
+            $purposes = LoanPurposes::names();
+            $lpCan = LoanPurposes::rights();
+            ?>
+            <div class="col-md-8 lp-pick" data-lp-pick data-api="<?= h(url(LoanPurposes::PAGE, ['format' => 'json'])) ?>"<?= $lpCan['view'] ? ' data-manage="' . h(url(LoanPurposes::PAGE)) . '"' : '' ?>>
+              <label class="form-label" for="lPurpose">Purpose</label>
+              <div class="input-group input-group-sm">
+                <select class="form-select form-select-sm" name="purpose" id="lPurpose" data-no-combo><option value=""></option>
+                  <?php foreach ($purposes as $n): ?><option value="<?= h($n) ?>"<?= $n === $purpose ? ' selected' : '' ?>><?= h($n) ?></option><?php endforeach; ?>
+                  <?php if ($purpose !== '' && !in_array($purpose, $purposes, true)): ?><option value="<?= h($purpose) ?>" selected><?= h($purpose) ?> (no longer offered)</option><?php endif; ?>
+                </select>
+                <?php if ($lpCan['create']): ?><button type="button" class="btn btn-outline-secondary" data-lp-new title="Add a loan purpose" aria-label="Add a loan purpose"><i class="bi bi-plus-lg"></i><span class="lp-btn-t"> New</span></button><?php endif; ?>
+                <?php if ($lpCan['edit']): ?><button type="button" class="btn btn-outline-secondary" data-lp-edit title="Rename the purpose chosen" aria-label="Rename the purpose chosen"><i class="bi bi-pencil"></i><span class="lp-btn-t"> Edit</span></button><?php endif; ?>
+              </div>
+              <div class="lp-msg" data-lp-msg role="status" hidden></div>
+            </div>
             <?= input_field('purpose_detail', 'Details of the purpose', fv('purpose_detail', $rec), ['class' => 'col-12']) ?>
             <?php if ($m && ($openLoans = DB::all("SELECT l.id, l.loan_no, l.principal_balance, p.name FROM loan_accounts l JOIN loan_products p ON p.id = l.product_id WHERE l.member_id = :m AND l.status IN ('current','past_due','restructured') ORDER BY l.release_date", ['m' => $m['id']]))): ?>
               <?= select_field('previous_loan_id', 'Renewal or restructuring of', array_column(array_map(fn($l) => ['id' => $l['id'], 't' => $l['loan_no'] . ' ' . $l['name'] . ' (balance ' . Dec::money($l['principal_balance']) . ')'], $openLoans), 't', 'id'), fv('previous_loan_id', $rec), ['class' => 'col-md-8', 'blank' => 'No, a new loan', 'extra' => 'data-no-combo']) ?>
@@ -174,7 +192,7 @@ if ($editing) {
             <div class="col-12 small text-muted"><span data-cap-note><?= h($capNote) ?></span> The eligibility check of the net disposable income uses the member's Financial Information tab.</div>
           </div></div>
           <div class="card mb-3"><div class="card-header">Co-makers</div><div class="card-body">
-            <?= coop_grid('gCom', 'comakers', ['comaker_member_id' => ['Member', 'select', Coop::memberOptions()], 'name' => ['or name (non-member)', 'text'], 'address' => ['Address', 'text'], 'amount_guaranteed' => ['Guaranteed', 'money']], $com, 0, 'Add a co-maker') ?>
+            <?= coop_grid('gCom', 'comakers', ['comaker_member_id' => coop_member_col('Member', $com, 'comaker_member_id'), 'name' => ['or name (non-member)', 'text'], 'address' => ['Address', 'text'], 'amount_guaranteed' => ['Guaranteed', 'money']], $com, 0, 'Add a co-maker') ?>
           </div></div>
           <div class="card mb-3"><div class="card-header">Collateral</div><div class="card-body">
             <?= coop_grid('gColl', 'collaterals', ['collateral_type' => ['Type', 'select', array_combine(Members::listNames('collateral_type'), Members::listNames('collateral_type')) ?: []], 'description' => ['Description', 'text'],

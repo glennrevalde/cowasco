@@ -17,17 +17,18 @@ if ($td && g('a') === 'certificate') {
     }
     DB::run('UPDATE td_placements SET reprint_count = :n WHERE id = :id', ['n' => $copy - 1, 'id' => $td['id']]);
     $m = Coop::member((int)$td['member_id']);
-    layout_start('Certificate ' . $td['certificate_no'], ['bare' => true]);
-    echo '<div class="doc coop-doc"><div class="cert-frame">' . coop_copy_mark($copy) . coop_print_head('TIME DEPOSIT CERTIFICATE', $td['certificate_no'], $td['placement_date'])
-        . ((int)DB::value("SELECT COUNT(*) FROM td_placements WHERE id = :id AND status = 'active'", ['id' => $td['id']]) ? '' : '<div class="void-mark" style="font-size:3rem">' . h(strtoupper(str_replace('_', ' ', $td['status']))) . '</div>')
-        . '<div class="doc-clause mt-4">' . CoopDocs::render('td_certificate', $td['placement_date'], ['coop' => Coop::coopName(), 'member' => $td['member_name'], 'member_no' => $td['member_no'],
-            'certificate_no' => $td['certificate_no'], 'principal' => Dec::money($td['principal']), 'principal_words' => amount_in_words((float)$td['principal']), 'rate' => Dec::fix($td['rate'], 2),
-            'term' => $td['term_label'] ?: $td['term_days'] . ' days', 'placement_date' => fdate($td['placement_date']), 'maturity_date' => fdate($td['maturity_date']), 'maturity_value' => Dec::money($td['maturity_value']),
-            'maturity_action' => TimeDeposits::ACTIONS[$td['maturity_action']] ?? $td['maturity_action']]) . '</div>'
-        . '<div class="row text-center my-3"><div class="col"><div class="small text-muted">Principal</div><div class="cert-amount">' . cm($td['principal']) . '</div></div>'
-        . '<div class="col"><div class="small text-muted">Maturity value on ' . h(fdate($td['maturity_date'])) . '</div><div class="cert-amount">' . cm($td['maturity_value']) . '</div></div></div>'
-        . coop_signatures(['Treasurer' => Coop::setting('signatory_treasurer'), 'General Manager' => Coop::setting('signatory_gm')]) . '</div></div>';
-    echo '<script>window.addEventListener("load", function () { window.print(); });</script>';
+    // version 79 (workbook v36): the certificate in the cooperative's design (TdCertificate), one landscape letter page
+    $active = (int)DB::value("SELECT COUNT(*) FROM td_placements WHERE id = :id AND status = 'active'", ['id' => $td['id']]) === 1;
+    layout_start('Certificate ' . $td['certificate_no'], ['bare' => true, 'no_title' => true]);
+    echo '<style>' . TdCertificate::fontCss() . '@page{size:11in 8.5in;margin:0}</style>';
+    echo '<div class="tdc-bar no-print"><div class="tdc-bar-in"><strong>Certificate of Time Deposit ' . h($td['certificate_no']) . '</strong>'
+        . '<span class="tdc-bar-hint">Landscape, letter size (8.5 x 11 in). Turn off the headers and footers of the browser for a clean page.</span>'
+        . '<button type="button" class="btn btn-sm btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button></div></div>';
+    echo '<div class="tdc-sheet"><div class="tdc-page">' . TdCertificate::svg($td, $m)
+        . ($copy > 1 ? '<div class="tdc-copy">COPY ' . ($copy - 1) . ' (reprint)</div>' : '')
+        . ($active ? '' : '<div class="tdc-void">' . h(strtoupper(str_replace('_', ' ', $td['status']))) . '</div>') . '</div></div>';
+    // printed once the fonts of the design are loaded, so the first print already has them
+    echo '<script>window.addEventListener("load", function () { (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { setTimeout(function () { window.print(); }, 150); }); });</script>';
     layout_end();
     exit;
 }

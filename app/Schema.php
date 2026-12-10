@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class Schema
 {
-    private const FLAG = 'schema_ok_2027_06_27';
+    private const FLAG = 'schema_ok_2027_07_04';
 
     /**
      * file => one cheap probe.
@@ -247,6 +247,11 @@ final class Schema
         // fails without the column)
         'database/migrations/2027_06_27_typed_previous_reading.sql' =>
             'SELECT COUNT(prev_reading_typed) FROM bill_readings WHERE 1 = 0',
+        // version 79: advance interest on loan releases, and Loans > Setup > Loan Purposes (the page is added last)
+        'database/migrations/2027_07_04_loans_advance_interest_purposes.sql' => [
+            "SELECT (SELECT COUNT(*) FROM pages WHERE page_key = 'loan.purposes')
+                    + 0 * (SELECT COUNT(advance_interest) FROM loan_accounts WHERE 1 = 0)
+                    + 0 * (SELECT COUNT(advance_interest_terms) FROM loan_products WHERE 1 = 0)", 1],
     ];
 
     private static ?array $pending = null;

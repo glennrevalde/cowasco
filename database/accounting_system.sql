@@ -1,8 +1,8 @@
 -- =====================================================================
 --  G-SMaRT Integrated Cooperative System - sample database (company, cooperative and water utility)
---  Generated 2026-12-10 14:48:48 +08:00
+--  Generated 2026-12-11 00:08:29 +08:00
 --  245 tables (157 cooperative, 88 water billing) and 2 views,
---  8,924 rows (420 ledger documents, 33 water-service accounts)
+--  8,932 rows (420 ledger documents, 33 water-service accounts)
 --
 --  Import:  phpMyAdmin > Import > choose this file > Go
 --      or:  mysql -u root -p < accounting_system.sql
@@ -2351,6 +2351,7 @@ CREATE TABLE loan_products (
   amount_min            DECIMAL(15,2) NOT NULL DEFAULT 0,
   amount_max            DECIMAL(15,2) NOT NULL DEFAULT 0,
   charge_method         VARCHAR(12)  NOT NULL DEFAULT 'deducted',  -- deducted / separate / capitalized
+  advance_interest_terms SMALLINT UNSIGNED NOT NULL DEFAULT 0,     -- version 79: the interest of the first N amortizations collected on release
   interest_method       VARCHAR(12)  NOT NULL DEFAULT 'diminishing',   -- diminishing / straight
   amort_type            VARCHAR(20)  NOT NULL DEFAULT 'equal_amortization',   -- equal_amortization ("Equal Loan") / equal_principal ("Fixed Principal")
   diminishing_by        VARCHAR(10)  NOT NULL DEFAULT 'same',      -- same (as mode of payment) / daily
@@ -2623,6 +2624,7 @@ CREATE TABLE loan_accounts (
   penalty_base       VARCHAR(20)  NOT NULL DEFAULT 'arrears',
   total_interest     DECIMAL(15,2) NOT NULL DEFAULT 0,     -- scheduled interest
   total_charges      DECIMAL(15,2) NOT NULL DEFAULT 0,
+  advance_interest   DECIMAL(15,2) NOT NULL DEFAULT 0.00,   -- version 79: interest collected on release, applied to the first amortizations
   net_proceeds       DECIMAL(15,2) NOT NULL DEFAULT 0,
   previous_loan_payoff DECIMAL(15,2) NOT NULL DEFAULT 0,
   status             VARCHAR(14)  NOT NULL DEFAULT 'current',   -- current / past_due / paid / restructured / written_off / cancelled
@@ -5263,7 +5265,7 @@ INSERT INTO `modules` (`id`,`code`,`name`,`icon`,`sort_order`) VALUES
 (18,'cda','CDA Compliance','clipboard2-check',18),
 (19,'water','Water Billing','droplet-half',7);
 
--- pages (387 rows)
+-- pages (388 rows)
 INSERT INTO `pages` (`id`,`page_key`,`module_id`,`name`,`page_type`,`menu_group`,`sort_order`,`show_in_menu`,`description`) VALUES
 (1,'home.dashboard',1,'Home Dashboard','center','Home',10,1,NULL),
 (2,'home.reports',2,'Report Center','center','Reporting',77,1,NULL),
@@ -5654,9 +5656,10 @@ INSERT INTO `pages` (`id`,`page_key`,`module_id`,`name`,`page_type`,`menu_group`
 (384,'rpt.coop_sop_class',13,'Statement of Operations by Class','report','Reports',2105,1,NULL),
 (385,'rpt.coop_sce_class',13,'Statement of Changes in Equity by Class','report','Reports',2115,1,NULL),
 (386,'coop.imported_records',13,'Imported Records','transaction','Transactions',1983,1,'The savings balances, loans, time deposits and water bill balances brought over by the imports, corrected or deleted after the import.'),
-(387,'coop.member_batch',13,'Batch Member Edit','transaction','Transactions',1945,1,'The details of many members edited at once: the members found by filters, the details chosen, edited in a grid or one value for every member found.');
+(387,'coop.member_batch',13,'Batch Member Edit','transaction','Transactions',1945,1,'The details of many members edited at once: the members found by filters, the details chosen, edited in a grid or one value for every member found.'),
+(388,'loan.purposes',15,'Loan Purposes','setup','Setup',2565,1,'The purposes offered on the loan application: added, renamed, put in order or switched off.');
 
--- role_page_access (1511 rows)
+-- role_page_access (1517 rows)
 INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
 (2,1,1,0,0,0,1,0),
 (2,2,1,0,0,0,1,0),
@@ -6515,6 +6518,7 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (9,385,1,0,0,0,1,0),
 (9,386,1,0,0,0,1,0),
 (9,387,1,0,0,0,1,0),
+(9,388,1,0,0,0,1,0),
 (10,1,1,1,1,1,1,1),
 (10,2,1,1,1,1,1,1),
 (10,3,1,1,1,1,1,1),
@@ -6564,9 +6568,9 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (10,219,1,1,1,0,1,1),
 (10,220,1,1,1,0,1,1),
 (10,221,1,1,1,0,1,1),
-(10,222,1,1,1,0,1,1),
-(10,223,1,1,1,1,1,1);
+(10,222,1,1,1,0,1,1);
 INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(10,223,1,1,1,1,1,1),
 (10,224,1,1,1,1,1,1),
 (10,225,1,1,1,1,1,1),
 (10,226,1,1,1,1,1,1),
@@ -6665,9 +6669,9 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (10,319,1,1,1,1,1,1),
 (10,320,1,1,1,1,1,1),
 (10,321,1,1,1,1,1,1),
-(10,322,1,1,1,1,1,1),
-(10,323,1,1,1,1,1,1);
+(10,322,1,1,1,1,1,1);
 INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(10,323,1,1,1,1,1,1),
 (10,324,1,1,1,1,1,1),
 (10,325,1,1,1,1,1,1),
 (10,326,1,1,1,1,1,1),
@@ -6724,6 +6728,7 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (10,385,1,0,0,0,1,0),
 (10,386,1,1,1,1,1,1),
 (10,387,1,1,1,1,1,1),
+(10,388,1,1,1,1,1,1),
 (11,1,1,1,1,0,1,0),
 (11,2,1,1,1,0,1,0),
 (11,3,1,1,1,0,1,0),
@@ -6765,10 +6770,10 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (11,217,1,1,1,0,1,0),
 (11,218,1,0,0,0,1,0),
 (11,219,1,0,0,0,1,0),
-(11,220,1,0,0,0,1,0),
-(11,221,1,0,0,0,1,0),
-(11,222,1,0,0,0,1,0);
+(11,220,1,0,0,0,1,0);
 INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(11,221,1,0,0,0,1,0),
+(11,222,1,0,0,0,1,0),
 (11,223,1,1,1,0,1,0),
 (11,224,1,1,1,0,1,0),
 (11,225,1,1,1,0,1,0),
@@ -6866,10 +6871,10 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (11,331,1,0,0,0,1,0),
 (11,332,1,0,0,0,1,0),
 (11,333,1,0,0,0,1,0),
-(11,334,1,0,0,0,1,0),
-(11,335,1,0,0,0,1,0),
-(11,336,1,0,0,0,1,0);
+(11,334,1,0,0,0,1,0);
 INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(11,335,1,0,0,0,1,0),
+(11,336,1,0,0,0,1,0),
 (11,337,1,0,0,0,1,0),
 (11,338,1,0,0,0,1,0),
 (11,339,1,0,0,0,1,0),
@@ -6913,6 +6918,7 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (11,385,1,0,0,0,1,0),
 (11,386,1,1,1,0,1,0),
 (11,387,1,1,1,0,1,0),
+(11,388,1,1,1,0,1,0),
 (12,1,1,1,1,0,1,0),
 (12,2,1,1,1,0,1,0),
 (12,3,1,1,1,0,1,0),
@@ -6961,16 +6967,17 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (12,382,1,0,0,0,1,0),
 (12,386,1,1,1,0,1,0),
 (12,387,1,1,1,0,1,0),
+(12,388,1,1,1,0,1,0),
 (13,1,1,0,0,0,1,1),
 (13,2,1,0,0,0,1,1),
 (13,217,1,0,0,0,1,0),
 (13,219,1,0,0,0,1,0),
-(13,244,1,0,0,0,1,1),
+(13,244,1,0,0,0,1,1);
+INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
 (13,245,1,0,0,0,1,1),
 (13,246,1,0,0,0,1,1),
 (13,249,1,0,0,0,1,1),
-(13,251,1,0,0,0,1,1);
-INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(13,251,1,0,0,0,1,1),
 (13,253,1,0,0,0,1,1),
 (13,258,1,0,0,0,1,0),
 (13,259,1,0,0,0,1,0),
@@ -6989,6 +6996,7 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (13,272,1,0,0,0,1,0),
 (13,273,1,0,0,0,1,0),
 (13,274,1,0,0,0,1,0),
+(13,388,1,0,0,0,1,0),
 (14,1,1,1,0,0,1,0),
 (14,194,1,1,0,0,1,0),
 (14,217,1,0,0,0,1,0),
@@ -7065,13 +7073,13 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (16,217,1,0,0,0,1,0),
 (16,219,1,0,0,0,1,0),
 (16,248,1,1,0,0,1,0),
-(16,249,1,1,0,0,1,0),
+(16,249,1,1,0,0,1,0);
+INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
 (16,261,1,1,0,0,1,0),
 (16,262,1,1,0,0,1,0),
 (16,263,1,1,0,0,1,0),
 (16,264,1,1,0,0,1,0),
-(16,265,1,1,0,0,1,0);
-INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(16,265,1,1,0,0,1,0),
 (16,266,1,1,0,0,1,0),
 (16,267,1,1,0,0,1,0),
 (16,268,1,1,0,0,1,0),
@@ -7166,13 +7174,13 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (17,284,1,1,1,1,1,1),
 (17,285,1,1,1,1,1,1),
 (17,286,1,1,1,1,1,1),
-(17,287,1,1,1,1,1,1),
+(17,287,1,1,1,1,1,1);
+INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
 (17,288,1,1,1,1,1,1),
 (17,289,1,1,1,1,1,1),
 (17,290,1,1,1,1,1,1),
 (17,292,1,1,1,1,1,1),
-(17,293,1,1,1,1,1,1);
-INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`) VALUES
+(17,293,1,1,1,1,1,1),
 (17,294,1,1,1,1,1,1),
 (17,296,1,1,1,1,1,1),
 (17,297,1,1,1,1,1,1),
@@ -7183,7 +7191,8 @@ INSERT INTO `role_page_access` (`role_id`,`page_id`,`allowed`,`can_create`,`can_
 (17,384,1,0,0,0,1,0),
 (17,385,1,0,0,0,1,0),
 (17,386,1,1,1,1,1,1),
-(17,387,1,1,1,1,1,1);
+(17,387,1,1,1,1,1,1),
+(17,388,1,1,1,0,1,0);
 
 -- user_page_overrides (2 rows)
 INSERT INTO `user_page_overrides` (`user_id`,`page_id`,`allowed`,`can_create`,`can_edit`,`can_delete`,`can_print`,`can_approve`,`reason`,`created_by`,`created_at`) VALUES
@@ -7268,7 +7277,7 @@ INSERT INTO `role_special_permissions` (`role_id`,`perm_key`,`perm_value`) VALUE
 (17,'max_amount',''),
 (17,'party_merge','1');
 
--- audit_trail (705 rows)
+-- audit_trail (706 rows)
 INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`ip_address`,`workstation`,`site_id`,`terminal_id`,`module`,`page_key`,`action`,`record_type`,`record_id`,`record_ref`,`amount`,`changes`,`snapshot`,`reason`,`approved_by`) VALUES
 (1,'2026-10-19 01:06:32',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Cooperative Management modules',NULL,NULL,NULL,'Migration 2026_11_01: Cooperative, Savings & Deposits, Loans, Teller, Year-end Distribution and CDA Compliance modules added with their tables, accounts, roles and settings',NULL),
 (2,'2026-10-19 01:06:32',1,'admin','Administrator','cli','CLI',NULL,NULL,'coa','coa.journal','create','transaction',1,'Opening Balance OB-0001','3320000.00',NULL,'{\"txn_type\":\"opening_balance\",\"txn_no\":\"OB-0001\",\"txn_date\":\"2026-07-31\",\"due_date\":null,\"ref_no\":null,\"payee_name\":null,\"site_id\":null,\"site2_id\":null,\"terms_id\":null,\"sales_rep_id\":null,\"memo\":\"Opening balances\",\"subtotal\":\"0.00\",\"tax_total\":\"0.00\",\"discount_amount\":\"0.00\",\"withholding_amount\":\"0.00\",\"total\":\"3320000.00\",\"status\":\"open\",\"is_pending\":0,\"is_voided\":0,\"receipt_no\":null,\"process_type\":null,\"alloc_method\":null,\"process_formula_id\":null,\"process_batches\":null,\"customer\":null,\"vendor\":null,\"account\":null,\"class\":null,\"other_name\":null,\"lines\":[{\"line_kind\":\"journal\",\"item\":null,\"account\":\"1010\",\"description\":\"BDO checking opening balance\",\"qty\":\"0.0000\",\"rate\":\"0.0000\",\"discount_amount\":\"0.00\",\"amount\":\"2500000.00\",\"tax_amount\":\"0.00\",\"site_id\":null,\"is_billable\":0,\"output_role\":null,\"alloc_basis\":\"0.0000\",\"class\":null},{\"line_kind\":\"journal\",\"item\":null,\"account\":\"1020\",\"description\":\"BPI savings opening balance\",\"qty\":\"0.0000\",\"rate\":\"0.0000\",\"discount_amount\":\"0.00\",\"amount\":\"800000.00\",\"tax_amount\":\"0.00\",\"site_id\":null,\"is_billable\":0,\"output_role\":null,\"alloc_basis\":\"0.0000\",\"class\":null},{\"line_kind\":\"journal\",\"item\":null,\"account\":\"1005\",\"description\":\"Petty cash fund\",\"qty\":\"0.0000\",\"rate\":\"0.0000\",\"discount_amount\":\"0.00\",\"amount\":\"10000.00\",\"tax_amount\":\"0.00\",\"site_id\":null,\"is_billable\":0,\"output_role\":null,\"alloc_basis\":\"0.0000\",\"class\":null},{\"line_kind\":\"journal\",\"item\":null,\"account\":\"1001\",\"description\":\"Register cash funds\",\"qty\":\"0.0000\",\"rate\":\"0.0000\",\"discount_amount\":\"0.00\",\"amount\":\"10000.00\",\"tax_amount\":\"0.00\",\"site_id\":null,\"is_billable\":0,\"output_role\":null,\"alloc_basis\":\"0.0000\",\"class\":null},{\"line_kind\":\"journal\",\"item\":null,\"account\":\"3000\",\"description\":\"Owner\'s capital\",\"qty\":\"0.0000\",\"rate\":\"0.0000\",\"discount_amount\":\"0.00\",\"amount\":\"-3320000.00\",\"tax_amount\":\"0.00\",\"site_id\":null,\"is_billable\":0,\"output_role\":null,\"alloc_basis\":\"0.0000\",\"class\":null}]}',NULL,NULL),
@@ -7981,7 +7990,8 @@ INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`
 (702,'2026-12-06 18:42:43',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Water Bill Collection',NULL,NULL,NULL,'Migration 2027_06_06 (version 68): Collection Management, Collections (Cashier), Payment History and Disconnection Management (and the pages opened from them) moved from Water Billing to Teller > Water Bill Collection; the rights are unchanged',NULL),
 (703,'2026-12-06 22:11:55',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Financial > Reporting',NULL,NULL,NULL,'Migration 2027_06_13 (version 69): Report Center, Memorized Reports and Saved Report Layouts moved from Home to Financial > Reporting; the rights are unchanged',NULL),
 (704,'2026-12-08 23:44:42',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Batch Member Edit',NULL,NULL,NULL,'Migration 2027_06_20 (version 74): the page Batch Member Edit, given to the roles that have Member Information',NULL),
-(705,'2026-12-10 14:48:48',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'water','water.reading_entry','edit','table',NULL,'bill_readings',NULL,NULL,NULL,'Migration 2027_06_27 (version 78): the Previous Reading can be typed for an account at most twice (bill_readings.prev_reading_typed)',NULL);
+(705,'2026-12-10 14:48:48',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'water','water.reading_entry','edit','table',NULL,'bill_readings',NULL,NULL,NULL,'Migration 2027_06_27 (version 78): the Previous Reading can be typed for an account at most twice (bill_readings.prev_reading_typed)',NULL),
+(706,'2026-12-11 00:08:29',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'loan','loan.purposes','edit','table',NULL,'loan_accounts, loan_products, pages',NULL,NULL,NULL,'Migration 2027_07_04 (version 79): advance interest on loan releases, and the page Loan Purposes (add and change: the roles that make loan applications; every right: the roles that have Loan Products)',NULL);
 
 -- sequences (43 rows)
 INSERT INTO `sequences` (`seq_key`,`prefix`,`next_no`,`pad`) VALUES
@@ -11907,10 +11917,10 @@ INSERT INTO `td_placements` (`id`,`account_id`,`certificate_no`,`principal`,`rat
 (2,26,'TD-000002','50000.00','4.5000',365,'365 days','2026-01-20','2027-01-20','52250.00','simple','maturity','maturity','payout',NULL,365,'active','0.00','0.00',NULL,NULL,251,NULL,NULL,NULL,NULL,0,NULL,1,'2026-10-19 01:06:35','0.00');
 
 -- loan_products (3 rows)
-INSERT INTO `loan_products` (`id`,`code`,`name`,`loan_type`,`description`,`receivable_account_id`,`past_due_account_id`,`passbook_type_id`,`mode_of_payment`,`max_loans`,`term_unit`,`term_min`,`term_max`,`amount_min`,`amount_max`,`charge_method`,`interest_method`,`amort_type`,`diminishing_by`,`past_due_basis`,`rate_default`,`rate_opt1`,`rate_opt2`,`rate_opt3`,`calendar_days`,`interest_account_id`,`interest_posting`,`accrued_int_account_id`,`penalty_grace_days`,`penalty_rate`,`penalty_base`,`penalty_account_id`,`addl_interest`,`req_member_months`,`req_comakers`,`req_ndi`,`req_segment_id`,`req_capital_mode`,`req_capital_value`,`req_savings_mode`,`req_savings_value`,`req_age_min`,`req_age_max`,`requirements_json`,`needs_ci`,`needs_collateral`,`patronage_eligible`,`is_active`,`sort_order`,`created_at`,`updated_at`) VALUES
-(1,'6','Regular Loan','Provident',NULL,73,NULL,2,'monthly',1,'months','1.00','36.00','1000.00','500000.00','deducted','diminishing','equal_amortization','same','balance_due_date','18.0000','16.0000',NULL,NULL,365,96,'monthly',NULL,3,'36.0000','arrears',99,'auto',0,0,'0.00',NULL,'min','1000.00','min','0.00',0,0,NULL,0,0,1,1,1,'2026-10-19 01:06:33',NULL),
-(2,'2','Emergency Loan','Emergency',NULL,73,NULL,2,'semi_monthly',1,'months','1.00','6.00','1000.00','20000.00','deducted','straight','equal_amortization','same','balance_due_date','12.0000',NULL,NULL,NULL,365,96,'monthly',NULL,0,'24.0000','principal_arrears',99,'auto',0,0,'0.00',NULL,'min','0.00','min','0.00',0,0,NULL,0,0,1,1,2,'2026-10-19 01:06:33',NULL),
-(3,'3','Productive Loan','Productive',NULL,73,NULL,2,'monthly',1,'months','6.00','36.00','20000.00','1000000.00','deducted','diminishing','equal_principal','same','balance_due_date','15.0000',NULL,NULL,NULL,365,96,'monthly',NULL,5,'24.0000','arrears',99,'auto',0,1,'0.00',NULL,'min','0.00','min','0.00',0,0,'[\"Signed promissory note\",\"Valid government ID\",\"Business permit or proof of income\"]',1,1,1,1,3,'2026-10-19 01:06:33',NULL);
+INSERT INTO `loan_products` (`id`,`code`,`name`,`loan_type`,`description`,`receivable_account_id`,`past_due_account_id`,`passbook_type_id`,`mode_of_payment`,`max_loans`,`term_unit`,`term_min`,`term_max`,`amount_min`,`amount_max`,`charge_method`,`advance_interest_terms`,`interest_method`,`amort_type`,`diminishing_by`,`past_due_basis`,`rate_default`,`rate_opt1`,`rate_opt2`,`rate_opt3`,`calendar_days`,`interest_account_id`,`interest_posting`,`accrued_int_account_id`,`penalty_grace_days`,`penalty_rate`,`penalty_base`,`penalty_account_id`,`addl_interest`,`req_member_months`,`req_comakers`,`req_ndi`,`req_segment_id`,`req_capital_mode`,`req_capital_value`,`req_savings_mode`,`req_savings_value`,`req_age_min`,`req_age_max`,`requirements_json`,`needs_ci`,`needs_collateral`,`patronage_eligible`,`is_active`,`sort_order`,`created_at`,`updated_at`) VALUES
+(1,'6','Regular Loan','Provident',NULL,73,NULL,2,'monthly',1,'months','1.00','36.00','1000.00','500000.00','deducted',0,'diminishing','equal_amortization','same','balance_due_date','18.0000','16.0000',NULL,NULL,365,96,'monthly',NULL,3,'36.0000','arrears',99,'auto',0,0,'0.00',NULL,'min','1000.00','min','0.00',0,0,NULL,0,0,1,1,1,'2026-10-19 01:06:33',NULL),
+(2,'2','Emergency Loan','Emergency',NULL,73,NULL,2,'semi_monthly',1,'months','1.00','6.00','1000.00','20000.00','deducted',0,'straight','equal_amortization','same','balance_due_date','12.0000',NULL,NULL,NULL,365,96,'monthly',NULL,0,'24.0000','principal_arrears',99,'auto',0,0,'0.00',NULL,'min','0.00','min','0.00',0,0,NULL,0,0,1,1,2,'2026-10-19 01:06:33',NULL),
+(3,'3','Productive Loan','Productive',NULL,73,NULL,2,'monthly',1,'months','6.00','36.00','20000.00','1000000.00','deducted',0,'diminishing','equal_principal','same','balance_due_date','15.0000',NULL,NULL,NULL,365,96,'monthly',NULL,5,'24.0000','arrears',99,'auto',0,1,'0.00',NULL,'min','0.00','min','0.00',0,0,'[\"Signed promissory note\",\"Valid government ID\",\"Business permit or proof of income\"]',1,1,1,1,3,'2026-10-19 01:06:33',NULL);
 
 -- loan_product_rates (1 rows)
 INSERT INTO `loan_product_rates` (`id`,`product_id`,`term_from`,`term_to`,`amount_from`,`amount_to`,`effective_date`,`rate`) VALUES
@@ -12001,16 +12011,16 @@ INSERT INTO `loan_ci_lines` (`id`,`ci_id`,`kind`,`name`,`detail1`,`detail2`,`det
 (7,1,'reference','Pedro Bautista','Tricycle driver','0917 555 0144',NULL,NULL,NULL);
 
 -- loan_accounts (9 rows)
-INSERT INTO `loan_accounts` (`id`,`loan_no`,`application_id`,`member_id`,`product_id`,`branch_id`,`pn_no`,`principal`,`rate`,`interest_method`,`amort_type`,`term`,`term_unit`,`mode_of_payment`,`calendar_days`,`release_date`,`start_date`,`due_date`,`release_mode`,`cheque_no`,`cash_account_id`,`credit_account_id`,`receivable_account_id`,`interest_account_id`,`penalty_account_id`,`penalty_rate`,`penalty_grace_days`,`penalty_base`,`total_interest`,`total_charges`,`net_proceeds`,`previous_loan_payoff`,`status`,`principal_balance`,`interest_balance`,`interest_accrued`,`penalty_balance`,`penalty_waived`,`interest_waived`,`last_payment_date`,`last_penalty_date`,`officer_id`,`release_txn_id`,`voucher_no`,`closed_on`,`restructured_to_id`,`restructured_from_id`,`written_off_on`,`written_off_txn_id`,`recovered_amount`,`pb_last_line`,`pb_page`,`pb_last_txn_id`,`notes`,`created_by`,`created_at`,`updated_at`) VALUES
-(1,'01-6-0000001',1,1,1,1,'00001','50000.00','18.0000','diminishing','equal_amortization','12.00','months','monthly',365,'2025-03-01','2025-04-01','2026-03-01','cash',NULL,137,NULL,73,96,99,'36.0000',3,'arrears','5008.00','4000.00','46000.00','0.00','paid','0.00','0.00','0.00','0.00','0.00','0.00','2026-03-01','2026-03-01',1,183,'LR-000001','2026-03-01',NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:34',NULL),
-(2,'01-6-0000002',2,2,1,1,'00002','30000.00','18.0000','diminishing','equal_amortization','24.00','months','monthly',365,'2025-06-15','2025-07-15','2027-06-15','cash',NULL,137,NULL,73,96,99,'36.0000',3,'arrears','5945.38','2400.00','27600.00','0.00','current','11211.90','769.96','0.00','0.00','0.00','0.00','2026-10-16','2026-10-16',1,184,'LR-000002',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
-(3,'01-2-0000003',3,3,2,1,'00003','10000.00','12.0000','straight','equal_amortization','6.00','months','semi_monthly',365,'2025-09-01','2025-09-16','2026-02-28','cash',NULL,137,NULL,73,96,99,'24.0000',0,'principal_arrears','600.00','100.00','9900.00','0.00','paid','0.00','0.00','0.00','0.00','0.00','0.00','2026-02-28','2026-02-28',1,185,'LR-000003','2026-02-28',NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
-(4,'01-3-0000004',4,5,3,1,'00004','120000.00','15.0000','diminishing','equal_principal','24.00','months','monthly',365,'2026-02-01','2026-03-01','2028-02-01','cash',NULL,137,NULL,73,96,99,'24.0000',5,'arrears','18750.00','5400.00','114600.00','0.00','current','80000.00','8500.00','0.00','0.00','0.00','0.00','2026-10-02','2026-10-02',1,186,'LR-000004',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
-(5,'02-6-0000005',5,6,1,2,'00005','20000.00','18.0000','diminishing','equal_amortization','12.00','months','monthly',365,'2026-01-15','2026-02-15','2027-01-15','cash',NULL,137,NULL,73,96,99,'36.0000',3,'arrears','2003.20','1600.00','18400.00','0.00','current','5339.82','160.98','0.00','0.00','0.00','0.00','2026-10-15','2026-10-15',1,187,'LR-000005',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
-(6,'02-6-0000006',6,8,1,2,'00006','40000.00','18.0000','diminishing','equal_amortization','12.00','months','monthly',365,'2026-03-10','2026-04-10','2027-03-10','cash',NULL,137,NULL,73,96,99,'36.0000',3,'arrears','4006.40','3200.00','36800.00','0.00','past_due','33819.59','1064.09','0.00','0.00','0.00','0.00','2026-10-19','2026-10-19',1,188,'LR-000006',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
-(7,'01-6-0000007',7,10,1,1,'00007','25000.00','18.0000','diminishing','equal_amortization','12.00','months','monthly',365,'2026-05-05','2026-06-05','2027-05-05','cash',NULL,137,NULL,73,96,99,'36.0000',3,'arrears','2504.00','2000.00','23000.00','0.00','past_due','23083.00','1142.15','0.00','0.00','0.00','0.00','2026-10-19','2026-10-19',1,189,'LR-000007',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
-(8,'01-2-0000008',9,4,2,1,'00008','5000.00','12.0000','straight','equal_amortization','6.00','months','semi_monthly',365,'2026-10-21','2026-11-05','2027-04-19','cash',NULL,4,NULL,73,96,99,'24.0000',0,'principal_arrears','300.00','100.00','4900.00','0.00','current','5000.00','300.00','0.00','0.00','0.00','0.00',NULL,NULL,1,420,'LR-000008',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-21 01:23:05',NULL),
-(9,'01-6-0000009',10,3,1,1,'00009','15000.00','18.0000','diminishing','equal_amortization','12.00','months','monthly',365,'2026-10-21','2026-11-21','2027-10-21','cheque','546345435',5,NULL,73,96,99,'36.0000',3,'arrears','1502.40','1150.00','13850.00','0.00','current','15000.00','1502.40','0.00','0.00','0.00','0.00',NULL,NULL,1,421,'LR-000009',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-21 01:23:05',NULL);
+INSERT INTO `loan_accounts` (`id`,`loan_no`,`application_id`,`member_id`,`product_id`,`branch_id`,`pn_no`,`principal`,`rate`,`interest_method`,`amort_type`,`term`,`term_unit`,`mode_of_payment`,`calendar_days`,`release_date`,`start_date`,`due_date`,`release_mode`,`cheque_no`,`cash_account_id`,`credit_account_id`,`receivable_account_id`,`interest_account_id`,`penalty_account_id`,`penalty_rate`,`penalty_grace_days`,`penalty_base`,`total_interest`,`total_charges`,`advance_interest`,`net_proceeds`,`previous_loan_payoff`,`status`,`principal_balance`,`interest_balance`,`interest_accrued`,`penalty_balance`,`penalty_waived`,`interest_waived`,`last_payment_date`,`last_penalty_date`,`officer_id`,`release_txn_id`,`voucher_no`,`closed_on`,`restructured_to_id`,`restructured_from_id`,`written_off_on`,`written_off_txn_id`,`recovered_amount`,`pb_last_line`,`pb_page`,`pb_last_txn_id`,`notes`,`created_by`,`created_at`,`updated_at`) VALUES
+(1,'01-6-0000001',1,1,1,1,'00001','50000.00','18.0000','diminishing','equal_amortization','12.00','months','monthly',365,'2025-03-01','2025-04-01','2026-03-01','cash',NULL,137,NULL,73,96,99,'36.0000',3,'arrears','5008.00','4000.00','0.00','46000.00','0.00','paid','0.00','0.00','0.00','0.00','0.00','0.00','2026-03-01','2026-03-01',1,183,'LR-000001','2026-03-01',NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:34',NULL),
+(2,'01-6-0000002',2,2,1,1,'00002','30000.00','18.0000','diminishing','equal_amortization','24.00','months','monthly',365,'2025-06-15','2025-07-15','2027-06-15','cash',NULL,137,NULL,73,96,99,'36.0000',3,'arrears','5945.38','2400.00','0.00','27600.00','0.00','current','11211.90','769.96','0.00','0.00','0.00','0.00','2026-10-16','2026-10-16',1,184,'LR-000002',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
+(3,'01-2-0000003',3,3,2,1,'00003','10000.00','12.0000','straight','equal_amortization','6.00','months','semi_monthly',365,'2025-09-01','2025-09-16','2026-02-28','cash',NULL,137,NULL,73,96,99,'24.0000',0,'principal_arrears','600.00','100.00','0.00','9900.00','0.00','paid','0.00','0.00','0.00','0.00','0.00','0.00','2026-02-28','2026-02-28',1,185,'LR-000003','2026-02-28',NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
+(4,'01-3-0000004',4,5,3,1,'00004','120000.00','15.0000','diminishing','equal_principal','24.00','months','monthly',365,'2026-02-01','2026-03-01','2028-02-01','cash',NULL,137,NULL,73,96,99,'24.0000',5,'arrears','18750.00','5400.00','0.00','114600.00','0.00','current','80000.00','8500.00','0.00','0.00','0.00','0.00','2026-10-02','2026-10-02',1,186,'LR-000004',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
+(5,'02-6-0000005',5,6,1,2,'00005','20000.00','18.0000','diminishing','equal_amortization','12.00','months','monthly',365,'2026-01-15','2026-02-15','2027-01-15','cash',NULL,137,NULL,73,96,99,'36.0000',3,'arrears','2003.20','1600.00','0.00','18400.00','0.00','current','5339.82','160.98','0.00','0.00','0.00','0.00','2026-10-15','2026-10-15',1,187,'LR-000005',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
+(6,'02-6-0000006',6,8,1,2,'00006','40000.00','18.0000','diminishing','equal_amortization','12.00','months','monthly',365,'2026-03-10','2026-04-10','2027-03-10','cash',NULL,137,NULL,73,96,99,'36.0000',3,'arrears','4006.40','3200.00','0.00','36800.00','0.00','past_due','33819.59','1064.09','0.00','0.00','0.00','0.00','2026-10-19','2026-10-19',1,188,'LR-000006',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
+(7,'01-6-0000007',7,10,1,1,'00007','25000.00','18.0000','diminishing','equal_amortization','12.00','months','monthly',365,'2026-05-05','2026-06-05','2027-05-05','cash',NULL,137,NULL,73,96,99,'36.0000',3,'arrears','2504.00','2000.00','0.00','23000.00','0.00','past_due','23083.00','1142.15','0.00','0.00','0.00','0.00','2026-10-19','2026-10-19',1,189,'LR-000007',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-19 01:06:35',NULL),
+(8,'01-2-0000008',9,4,2,1,'00008','5000.00','12.0000','straight','equal_amortization','6.00','months','semi_monthly',365,'2026-10-21','2026-11-05','2027-04-19','cash',NULL,4,NULL,73,96,99,'24.0000',0,'principal_arrears','300.00','100.00','0.00','4900.00','0.00','current','5000.00','300.00','0.00','0.00','0.00','0.00',NULL,NULL,1,420,'LR-000008',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-21 01:23:05',NULL),
+(9,'01-6-0000009',10,3,1,1,'00009','15000.00','18.0000','diminishing','equal_amortization','12.00','months','monthly',365,'2026-10-21','2026-11-21','2027-10-21','cheque','546345435',5,NULL,73,96,99,'36.0000',3,'arrears','1502.40','1150.00','0.00','13850.00','0.00','current','15000.00','1502.40','0.00','0.00','0.00','0.00',NULL,NULL,1,421,'LR-000009',NULL,NULL,NULL,NULL,NULL,'0.00',0,1,NULL,NULL,1,'2026-10-21 01:23:05',NULL);
 
 -- loan_schedule (132 rows)
 INSERT INTO `loan_schedule` (`id`,`loan_id`,`inst_no`,`due_date`,`principal`,`interest`,`total`,`principal_paid`,`interest_paid`,`balance_after`,`is_paid`,`paid_on`) VALUES

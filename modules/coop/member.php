@@ -416,7 +416,6 @@ if ($tab === 'profile'):
             . '</div><input type="hidden" name="' . h($prefix) . 'passbook_series" value="' . h((string)fv($prefix . 'passbook_series', null)) . '">'
             . '<input type="hidden" name="' . h($prefix) . 'passbook_peek" value="' . h((string)fv($prefix . 'passbook_peek', null)) . '"></div>';
     };
-    $relOpts = Coop::memberOptions();
     $typeNames = Members::typeOptions(false);
     $plaqueType = mb_strtoupper((string)($typeNames[(int)$jv('member_type_id')] ?? ''));
 ?>
@@ -574,8 +573,9 @@ if ($tab === 'profile'):
         </div>
         <div class="jbox-sub mt-3">Authorized representatives</div>
         <input type="hidden" name="representatives_sent" value="1">
-        <?= coop_grid('gReps', 'representatives', ['name' => ['Authorized representative name', 'text'], 'position' => ['Position / relation', 'text'], 'rep_member_id' => ['Member (if a member)', 'select', $relOpts]],
-            $grid('representatives', $load('member_representatives')), 1, 'Add a representative') ?>
+        <?php $repRows = $grid('representatives', $load('member_representatives')); ?>
+        <?= coop_grid('gReps', 'representatives', ['name' => ['Authorized representative name', 'text'], 'position' => ['Position / relation', 'text'], 'rep_member_id' => coop_member_col('Member (if a member)', $repRows, 'rep_member_id')],
+            $repRows, 1, 'Add a representative') ?>
         <div class="jbox-hint" data-text-joint="The holders of the joint account and how they are related (wife, husband, son ...)." data-text-institutional="The officers who act for the institution (president, vice president, treasurer, secretary ...)."><?= $kind === 'institutional' ? 'The officers who act for the institution (president, vice president, treasurer, secretary ...).' : 'The holders of the joint account and how they are related (wife, husband, son ...).' ?></div>
       </section>
       <div class="row g-3">
@@ -642,7 +642,7 @@ if ($tab === 'profile'):
     <?= coop_grid('gBeneficiaries', 'beneficiaries', ['name' => ['Name', 'text'], 'relationship' => ['Relationship', 'text'], 'birth_date' => ['Birth date', 'date'], 'contact_no' => ['Contact', 'text'],
         'address' => ['Address', 'text'], 'share_pct' => ['Share %', 'number', [], 'style="max-width:90px"'], 'is_primary' => ['Primary', 'check']], $grid('beneficiaries', $load('member_beneficiaries')), 0, 'Add a beneficiary') ?>
     <div class="fw-semibold small mt-3 mb-1">Relatives who are members</div>
-    <?= coop_grid('gRelatives', 'relatives', ['relative_member_id' => ['Member', 'select', $relOpts], 'relationship' => ['Relationship', 'text']], $grid('relatives', $load('member_relatives')), 0, 'Add a relative') ?>
+    <?= coop_grid('gRelatives', 'relatives', ['relative_member_id' => coop_member_col('Member', $relRows = $grid('relatives', $load('member_relatives')), 'relative_member_id'), 'relationship' => ['Relationship', 'text']], $relRows, 0, 'Add a relative') ?>
   </div>
 
   <div class="<?= $pane('financial') ?>" id="tFinancial"<?= $only('financial') ?>>

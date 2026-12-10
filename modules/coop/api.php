@@ -26,7 +26,8 @@ $a = (string)g('a');
 try {
     switch ($a) {
         case 'members':
-            $rows = Coop::searchMembers((string)g('q'), 15, g('status') ?: null);
+            // the member boxes search as you type (version 79: every word narrows, the names that begin with it first)
+            $rows = Coop::searchMembers((string)g('q'), max(1, min(50, (int)(g('limit') ?: 15))), g('status') ?: null);
             $types = Members::types();
             json_out(['members' => array_map(fn($r) => [
                 'id' => (int)$r['id'], 'no' => $r['member_no'], 'name' => $r['full_name'], 'status' => Coop::MEMBER_STATUSES[$r['status']] ?? $r['status'],
@@ -69,8 +70,11 @@ try {
             if ($q === '') {
                 json_out(['accounts' => []]);
             }
+            // format=options (version 79): every open account, time deposits too, as the options of a box that searches
+            // as you type (the member lines of Teller > Cooperative Vouchers)
+            $asOptions = g('format') === 'options';
             [$bf, $bp] = Coop::branchFilter('a.branch_id', 'ab');
-            $where = "a.status <> 'closed' AND p.product_type <> 'time_deposit'" . $bf;
+            $where = "a.status <> 'closed'" . ($asOptions ? '' : " AND p.product_type <> 'time_deposit'") . $bf;
             $prm = $bp;
             $words = array_slice(array_values(array_filter(preg_split('/[\s,]+/u', $q) ?: [], fn($w) => $w !== '')), 0, 5);
             $nameCond = [];
@@ -80,10 +84,13 @@ try {
             }
             $where .= ' AND ((' . ($nameCond ? implode(' AND ', $nameCond) : '1 = 0') . ') OR a.account_no LIKE :an OR m.member_no LIKE :mn OR a.passbook_no = :pb1 OR m.passbook_no = :pb2)';
             $prm += ['an' => $q . '%', 'mn' => $q . '%', 'pb1' => $q, 'pb2' => $q];
-            $rows = DB::all("SELECT a.account_no, a.status, a.balance, a.uncleared, a.hold_amount, p.name AS product, p.product_type, m.full_name, m.member_no, m.status AS member_status,
+            $rows = DB::all("SELECT a.id, a.account_no, a.status, a.balance, a.uncleared, a.hold_amount, p.name AS product, p.product_type, m.full_name, m.member_no, m.status AS member_status,
                                     CASE WHEN m.full_name LIKE :first THEN 0 ELSE 1 END AS starts
                                FROM sav_accounts a JOIN sav_products p ON p.id = a.product_id JOIN members m ON m.id = a.member_id
-                              WHERE $where ORDER BY starts, m.full_name, p.sort_order, a.account_no LIMIT 30", $prm + ['first' => ($words[0] ?? $q) . '%']);
+                              WHERE $where ORDER BY starts, m.full_name, p.sort_order, a.account_no LIMIT " . ($asOptions ? max(1, min(50, (int)(g('limit') ?: 40))) : 30), $prm + ['first' => ($words[0] ?? $q) . '%']);
+            if ($asOptions) {
+                json_out(['options' => array_map(fn($r) => ['value' => (string)$r['id'], 'text' => $r['account_no'] . ' ' . $r['full_name'] . ' (' . $r['product'] . ')'], $rows)]);
+            }
             json_out(['accounts' => array_map(fn($r) => ['no' => $r['account_no'], 'name' => $r['full_name'], 'member_no' => $r['member_no'], 'product' => $r['product'],
                 'status' => ['active' => 'Active', 'pending' => 'Waiting for approval', 'dormant' => 'Dormant'][$r['status']] ?? ucfirst((string)$r['status']), 'balance' => Dec::money($r['balance']),
                 'available' => Dec::money(Savings::available($r))], $rows)]);

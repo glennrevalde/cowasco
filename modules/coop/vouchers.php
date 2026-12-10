@@ -83,11 +83,18 @@ if (g('a') === 'new') {
         redirect(url($pageKey, ['a' => 'view', 'id' => $id]));
     });
     $accounts = Accts::all();
-    $sacc = [];
-    [$bf, $bp] = Coop::branchFilter('a.branch_id');
-    foreach (DB::all("SELECT a.id, a.account_no, p.name, m.full_name FROM sav_accounts a JOIN sav_products p ON p.id = a.product_id JOIN members m ON m.id = a.member_id WHERE a.status <> 'closed'" . $bf . ' ORDER BY m.full_name LIMIT 2000', $bp) as $r) {
-        $sacc[$r['id']] = $r['account_no'] . ' ' . $r['full_name'] . ' (' . $r['name'] . ')';
-    }
+    // the accounts already on the lines; the box finds every other open account as you type (version 79: the list of the
+    // first 2,000 accounts left the members further down the alphabet out)
+    $sacc = function (array $rows): array {
+        $ids = array_values(array_filter(array_map(fn($r) => (int)($r['sav_account_id'] ?? 0), $rows)));
+        $out = [];
+        if ($ids) {
+            foreach (DB::all('SELECT a.id, a.account_no, p.name, m.full_name FROM sav_accounts a JOIN sav_products p ON p.id = a.product_id JOIN members m ON m.id = a.member_id WHERE a.id IN (' . implode(',', $ids) . ')') as $r) {
+                $out[$r['id']] = $r['account_no'] . ' ' . $r['full_name'] . ' (' . $r['name'] . ')';
+            }
+        }
+        return $out;
+    };
     coop_layout('New cooperative journal voucher', ['actions' => btn_link(url($pageKey), 'Vouchers', 'btn-outline-secondary', 'arrow-left')]);
     ?>
     <form method="post" data-once data-confirm="Post this journal voucher?" data-confirm-ok="Post voucher">
@@ -99,9 +106,11 @@ if (g('a') === 'new') {
         <?= input_field('memo', 'Explanation', fv('memo', null), ['class' => 'col-md-5', 'required' => true]) ?>
       </div></div>
       <div class="card mb-3"><div class="card-body">
-        <?= coop_grid('gLines', 'lines', ['sav_account_id' => ['Member savings / share capital account', 'select', $sacc], 'account_id' => ['or GL account', 'select', $accounts],
-            'member_id' => ['Member (for a member ledger account)', 'select', Coop::memberOptions()], 'memo' => ['Memo', 'text'], 'debit' => ['Debit', 'money', [], 'data-jv-dr'], 'credit' => ['Credit', 'money', [], 'data-jv-cr']],
-            coop_grid_posted('lines'), 2, 'Add a line') ?>
+        <?php $jvRows = coop_grid_posted('lines'); ?>
+        <?= coop_grid('gLines', 'lines', ['sav_account_id' => ['Member savings / share capital account', 'select', $sacc($jvRows), 'data-combo-remote="' . h(url('api.coop', ['a' => 'accounts', 'format' => 'options'])) . '" data-combo-placeholder="Type a name or account no." data-combo-hint="Type the member\'s name or the account no.: every open account is searched."'],
+            'account_id' => ['or GL account', 'select', $accounts],
+            'member_id' => coop_member_col('Member (for a member ledger account)', $jvRows, 'member_id'), 'memo' => ['Memo', 'text'], 'debit' => ['Debit', 'money', [], 'data-jv-dr'], 'credit' => ['Credit', 'money', [], 'data-jv-cr']],
+            $jvRows, 2, 'Add a line') ?>
         <div class="d-flex justify-content-end gap-4 mt-2"><div>Debits <strong data-total-of="[data-jv-dr]">0.00</strong></div><div>Credits <strong data-total-of="[data-jv-cr]">0.00</strong></div></div>
         <div class="small text-muted mt-2">A line on a member's savings or share capital account updates that account's ledger as a credit memo (CM) or debit memo (DM). Loan balances are adjusted on Loans &gt; Loan Adjustments.</div>
       </div></div>

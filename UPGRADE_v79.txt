@@ -1,0 +1,167 @@
+G-SMaRT Integrated Cooperative System - version 79 (2026-12-11)
+=================================================================
+
+The requests of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v36.xlsx (the file of 10 December 2026):
+  - Reports > Loan Releases: "if the loan release is deleted or cancelled, please do not include it in the loan
+    releases report be it in the imported records or in the actual loan release";
+  - Loans > Loan Release: "a facility that the administrator can delete a erroneous loan release if the loan has no
+    recorded payment after the Loan Release"; "put filter by Member Name"; "put filter by Loan Product";
+  - the loan application: "a facility that the user can add a Loan Purpose or Edit a Loan purpose";
+  - the Loan Release Form: "a facility for the User to be able to collect Advance Interest of the Loan that he/she will
+    Release ... This payment will be applied to the Loan Amortization as payment of interest";
+  - Time Deposit: "please make this the design of the Certificate of Time Deposit" (the picture of the certificate);
+  - the loan application: "please make this incremental searching" (the member) and, for the co-makers, "make this
+    incremental searching and review why only the last name "A" of the members are displayed in the Co-maker";
+  - Loans > Loan Accounts Center: "provide facility to export to excel";
+  - Members & Others > Member Center: "when the Per Account selected a product type and the Display Account Details is
+    checked, the system will display the Breakdown of that particular product per member".
+
+This package holds only the files changed or added since version 78. Copy the folder over your installation, keeping
+the folder structure. config/config.php is not included and is never changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 78 must be in place first.
+
+What to run on the database
+---------------------------
+database/migrations/2027_07_04_loans_advance_interest_purposes.sql (back up the database first)
+    phpMyAdmin: click the database > Import > choose the file > Go
+    Navicat:    right-click the database > Execute SQL File
+    or:         mysql -u root -p your_database < database/migrations/2027_07_04_loans_advance_interest_purposes.sql
+It adds two columns, loan_accounts.advance_interest (the advance interest collected on a release) and
+loan_products.advance_interest_terms (the first amortizations whose interest a product collects on every release, 0 =
+none), and the page Loans > Setup > Loan Purposes: the roles that make loan applications may add and rename purposes,
+the roles that have Loan Products have every right on it (Delete too). Nothing is deleted and no amount changes: the
+loans on file have no advance interest, the products collect none. It can be run again safely. Until it is run, the
+program asks for it. Then press Ctrl+F5 once in the browser.
+A company of the platform: Platform > Companies > Update databases runs it.
+The bundled databases (database/accounting_system.sql and database/accounting_system_clean.sql, from which a new company
+is made) already have it.
+
+What changed
+------------
+Reports > Loan Releases (and the dashboard figures of releases)
+- A release deleted or cancelled is no longer listed: a release whose voucher was voided (Delete on Loan Release, or
+  Void on the voucher) and an imported loan deleted on Imported Records (cancelled with its import voucher standing). The
+  report says so under the list. "Loans released" on the dashboard and the alerts leave them out too.
+- When a release of the period collected advance interest, the report has an Advance interest column, totalled.
+
+Loans > Loan Release: the list of releases
+- Loan product and Member name beside Released from and To. A loan product chosen shows its releases at once. The
+  member name narrows the rows on the page with every letter typed (each word on its own); Show looks in the whole
+  period by the name, the member no. or the loan no. Clear takes them off.
+- A deleted release is no longer listed (nor added in the totals). "Show the N deleted releases" shows them, greyed and
+  marked Deleted.
+- On a phone each release is a card: the date and the loan, the member, the amounts, the voucher and Delete; each
+  application of Approved, waiting for release is a card with its Release button across.
+
+Loans > Loan Release: Delete (a release made in error)
+- Each release has Delete, for a user with the Delete right on Loan Release (by default the General Manager and the
+  Branch Manager, and the administrator); a user without the Approve right there needs a supervisor's approval, as the
+  void of a voucher does.
+- Only a loan with nothing recorded after its release can be deleted: no payment, adjustment, waiver, penalty or interest
+  accrual. Otherwise its Delete is grey and its window says why ("Loan ... already has 1 payment recorded after its
+  release. Only a loan with no payment (or any other entry) after the release can be deleted: void those first."), and
+  so for a release on or before the closing date, a cleared cheque or a closed teller shift.
+- The window shows the loan, the member, the principal, the release date and the voucher; it asks for the reason (at
+  least 5 characters) and a tick before Delete the release.
+- The voucher of the release (Cash Voucher, check or loan release voucher) is voided with the reason, as its own Void
+  does: the journal entry reversed, the charges credited to savings or share capital taken back, a loan it paid off by
+  renewal open again, the loan cancelled. The application goes back to Approved, waiting for release, to be released
+  again correctly (or cancelled). The deletion is in the audit trail with the reason.
+
+Loan purposes: added and renamed (Loans > Setup > Loan Purposes, new; and from the loan application)
+- New and Edit beside the Purpose box of the loan application: New adds a purpose (it is chosen for the application),
+  Edit renames the purpose chosen, in a small window, without leaving the application. A name already on the list is
+  refused in the window.
+- Loans > Setup > Loan Purposes: add a purpose, rename it, put the list in order (the arrows), switch a purpose off (no
+  longer offered; the applications that have it keep it) or on, delete a purpose no application has.
+- A purpose renamed is renamed on the loan applications that have it, so each purpose is counted under one name.
+- The Purpose box is wider; a purpose switched off still shows on an application that has it ("no longer offered").
+
+Advance Interest on the Loan Release Form
+- "Advance Interest" is the last choice of Add deduction. Its Rate/Amount is the number of first amortizations whose
+  interest is collected (1 at first); its Calculated Amount is their interest (for example 300.00, the first
+  amortization of 20,000.00 at 18 % a year, monthly). An amount typed is taken as typed, up to the loan's whole interest.
+- It is taken from the proceeds (whatever the product does with its charges) and included in Total Charges, with a note
+  that it is applied to the first amortizations.
+- Loans > Loan Products: "Advance interest on release (amortizations)": a product can collect it on every release (0 =
+  none, the default). The form then opens with the Advance Interest row, which can be changed or deleted for the loan.
+- On release it is a payment of interest on the loan's ledger, on the release date and on the voucher of the release,
+  applied to the interest of the amortizations oldest first: on the first due date only the principal of the first
+  amortization is due, and no interest to date is charged for the period paid ahead. In the general ledger it is the
+  interest income of the product (the voucher has the line). The interest balance of the loan is less by it.
+- Shown on the released form (the Advance Interest row), the Loan Accounts Center (Charges, advance interest ...), the
+  list of releases (+ adv. interest), the disclosure statement (less: advance interest; the payments and the effective
+  interest rate count it as paid at the release), the loan release statement (Less: Advance Interest), Loan Release
+  Vouchers (in the deductions), Reports > Loan Releases (its column) and the Loan Collection List ("Advance interest on
+  release").
+- Voiding or deleting the release takes it back with the loan.
+- Refused: "Advance Interest: the loan has only 12 amortization(s)."; "Advance Interest (...) cannot be more than the
+  whole interest of the loan (...)."; "Advance Interest is listed twice in the deductions."
+
+The Certificate of Time Deposit in the design of the workbook
+- Time Deposit > Certificate prints the design of the picture on one landscape letter page (11 x 8.5 in): the gold frame
+  with its guilloche border and corner rosettes, the inner border with its corner curls and diamonds, the rosette
+  watermark; the company logo (left) and the coop mark (right); the cooperative's name (COWASCO large, Multi-Purpose
+  Cooperative under it) and address; CERTIFICATE OF TIME DEPOSIT in red; Account No. and Certificate No.; "This is to
+  certify that ... has placed with the Cooperative a time deposit in the amount of ... (PHP ...)"; Term, Rate per Annum,
+  Date of Deposit, Maturity Date; the Treasurer and the General Manager with the gold seal of the cooperative between
+  them.
+- The values are written on the lines: the member's name as it is said (Ma. Nilda V. Abac), the amount in words and in
+  figures, the dates in full (January 24, 2026). The signatories come from Cooperative Profile & Policies.
+- The design is drawn (SVG), so it is sharp on every printer and fits the screen, a tablet and a phone; its fonts
+  (Cinzel and Cormorant Garamond, SIL Open Font License) come with the program in assets/fonts/certificate, so it prints
+  the same without internet. The coop mark is in assets/img/certificate.
+- The left logo is the company logo of System Administration > Company, Security & Closing Date: upload COWASCO's
+  logo there if it is not yet. Without one, the cooperative's initials are drawn in a ring in its place.
+- The reprint rules are unchanged: the first print is the original; a reprint asks for the reason and is marked
+  "COPY 1 (reprint)"; a placement no longer active prints with its status across the certificate.
+- Its wording is part of the design: the time deposit certificate is no longer on Document Templates.
+
+Incremental searching of the member and of the co-makers
+- The member box of the loan application (and every member box of the system that searches as you type): the list
+  narrows with every letter typed, each word on its own ("cagigas an" finds Cagigas, Antonino and Cagigas, Antonio R.;
+  the words in any order; the records' comma not needed), the names that begin with what is typed first, then a name
+  with a word that begins with it; the letters typed are marked; up to 30 names, with "type more" when there are more.
+  An answer that comes back after a later one is dropped, so the list always matches the box.
+- The co-makers: the Member box of the co-makers listed only the first 400 members in name order, which ended in the
+  "A"s of a cooperative of 5,752 members: the others could not be chosen. It now searches every member on the server
+  as you type, with the same order and marks.
+- The same was fixed in the member boxes of the relatives and the authorized representatives (Member Information) and
+  of Teller > Cooperative Vouchers (the member and the savings account of a line, which stopped at the first 2,000
+  accounts).
+
+Loans > Loan Accounts Center: Export to Excel
+- Export to Excel beside Import Loans, and Export in the toolbar beside Print. The file has every loan the search and
+  the filters find (all of them, not only the first 1,000 the grid shows): Account No., PN No., Member No., Member
+  name, Loan Name, Status, Branch, Officer, Release Date, Due Date, Rate %, Term, Mode of payment, Last payment,
+  Principal Loan, Principal Balance, Interest Balance, Penalty Balance and Current Balance, with a total line; the
+  heading says the date and the filters. It takes the Print/Export right and is in the audit trail.
+
+Members & Others > Member Center: Display Account Details
+- A tick box beside Per account. With a kind chosen and the box ticked, the kind is shown per product: one column for
+  each product of that kind under a heading with its name, and a Total column. Share Capital: Paid Up Share Capital -
+  Main, Paid Up Share Capital - Credit, Preferred Share Capital (every savings product of the type Share Capital);
+  Savings and Time Deposit: their products; Loans: the principal balance per loan product; Water Bill: the bills still
+  owed per bill code.
+- The foot of the list has the totals of every member found (all the pages). The member's type, branch and membership
+  date go under the name so the amounts fit; the other kinds keep their column. Without a Per account the box cannot be
+  ticked. On a phone each member is a card of label / amount pairs.
+
+Help
+- The User's Manual: Member Center (Display Account Details), the loan application (the member box, the co-makers,
+  Adding or renaming a loan purpose), Loan Purposes (new page), Loan Release (the filters, Deleting a release made in
+  error, Advance Interest), Loan Products (the new setting), Loan Accounts Center (Export to Excel), Time Deposit Center
+  (the certificate), Reports > Loan Releases and Loan Collection List; 15 pictures (9 new, 6 taken again); the search
+  index.
+
+Tested
+------
+MariaDB 10.11 and MySQL 8: the cooperative tests (with 9 new ones, cases_v79: advance interest on release, by the
+product, typed and its limits; Delete of a release and what stops it; the report without deleted releases; the member
+search; loan purposes; Display Account Details; the certificate; the update script and the rights it gives), the
+end-to-end tests over HTTP (section v79), the platform tests. In a browser, on a computer, a tablet and a phone: the
+loan application (the member found by "cagigas an", a co-maker found in V, a purpose added and renamed), the release
+with Advance Interest (1 and 2 amortizations, 99 refused) and released, the list of releases (filters, Delete and its
+window, the deleted shown), Export to Excel (the file opened: every loan of the filter), Member Center (each kind with
+Display Account Details), Loan Purposes, the certificate (on the screen and printed to a one-page PDF).

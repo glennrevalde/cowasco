@@ -127,10 +127,14 @@
       $('[data-ch-acct]', tr).textContent = r.account || '';
       $('[data-ch-basis]', tr).textContent = r.error ? r.error : (r.basis || '');
       tr.classList.toggle('is-bad', !!r.error);
+      tr.classList.toggle('is-adv', !!r.is_adv);
       rate.disabled = !r.is_rate;
-      rate.placeholder = r.is_rate ? '' : 'amount';
+      // Advance Interest (version 79): its Rate/Amount is the number of first amortizations whose interest is collected
+      rate.placeholder = r.is_adv ? 'no.' : (r.is_rate ? '' : 'amount');
+      rate.setAttribute('aria-label', r.is_adv ? 'Number of first amortizations' : 'Rate (%)');
+      rate.title = r.is_adv ? 'The number of first amortizations whose interest is collected in advance' : '';
       if (!r.is_rate) rate.value = '';
-      else if (rate.value === '' && r.rate !== null && r.rate !== undefined) rate.value = Number(r.rate).toFixed(2);
+      else if (rate.value === '' && r.rate !== null && r.rate !== undefined) rate.value = r.is_adv ? String(parseInt(r.rate, 10)) : Number(r.rate).toFixed(2);
       if (r.amount !== null && r.amount !== undefined && (tr.dataset.auto === '1' || amt.value === '')) amt.value = Number(r.amount).toFixed(2);
     });
     const set = (sel, v) => { const n = $(sel); if (n && v !== undefined && v !== null) n.textContent = fmt(v); };
@@ -138,6 +142,8 @@
     set('#lrTotal', d.total_charges);
     set('#lrPayoff', d.payoff);
     set('#lrPrincipal', d.principal);
+    const advNote = $('#lrAdvNote');
+    if (advNote) advNote.hidden = !(window.AppFmt.num(d.advance || 0) > 0);
     const net = $('#lrNetText');
     if (net) net.value = d.net_proceeds || '';
     $('#lrNet').classList.toggle('is-bad', window.AppFmt.num(d.net_proceeds) < 0);

@@ -19,6 +19,19 @@ $charges = DB::all('SELECT * FROM loan_charges_applied WHERE loan_id = :l ORDER 
 $coopAddress = (string)(Settings::all()['company_address'] ?? '');
 $amort = $schedule[0]['total'] ?? '0';
 $open = in_array($loan['status'], Loans::OPEN_STATUSES, true);
+// the advance interest collected on the release (version 79): taken from the proceeds, applied to the interest of the
+// first amortizations (in the order they fall due)
+$advance = Loans::advanceReady() ? Dec::of($loan['advance_interest'] ?? '0') : '0';
+$advanceLeft = $advance;
+$advanceOn = [];        // schedule row index => interest paid in advance
+foreach ($schedule as $i => $r) {
+    if (!Dec::isPos($advanceLeft)) {
+        break;
+    }
+    $take = Dec::min($advanceLeft, $r['interest']);
+    $advanceOn[$i] = $take;
+    $advanceLeft = Dec::sub($advanceLeft, $take, 2);
+}
 
 const LOAN_DOCS = [
     'promissory_note' => ['Promissory note', 'Signed by the borrower and the co-makers at release.'],
@@ -201,13 +214,19 @@ case 'disclosure':
     $totalFinance = Dec::add($loan['total_interest'], $finCharges, 2);
     // the amount financed for the EIR: what the borrower actually gets the use of (net of every deduction except a payoff of their own older loan)
     $financed = Dec::add($loan['net_proceeds'], $payoff, 2);
-    $eir = Loans::eir($financed, array_column($schedule, 'total'), Loans::periodsPerYear($loan['mode_of_payment'], $loan['term'], $loan['term_unit']));
+    // the amortizations the borrower still pays: less the interest paid in advance from the proceeds
+    $pays = [];
+    foreach ($schedule as $i => $r) {
+        $pays[] = Dec::sub($r['total'], $advanceOn[$i] ?? '0', 2);
+    }
+    $eir = Loans::eir($financed, $pays, Loans::periodsPerYear($loan['mode_of_payment'], $loan['term'], $loan['term_unit']));
     $vars['eir'] = $eir ? $eir['annual'] . '%' : 'n/a'; ?>
   <?= coop_print_head('DISCLOSURE STATEMENT ON LOAN / CREDIT TRANSACTION', $loan['loan_no'], $loan['release_date'], ['Under' => 'R.A. 3765, Truth in Lending Act']) ?>
   <?= $loanFacts ?>
   <table class="table table-sm doc-table"><tbody>
     <tr><th>1. Loan granted (amount to be financed)</th><td class="num"><?= cm($loan['principal']) ?></td></tr>
     <?php foreach ($charges as $c): ?><tr><td class="ps-4">Less: <?= h($c['name']) ?> (<?= h((string)$c['basis_text']) ?><?= $c['charge_type'] === 'savings' ? ', credited to your savings / share capital' : ($c['charge_type'] === 'non_financial' ? ', collected for a third party' : '') ?>)<?= $c['how'] !== 'deducted' ? ' <em>' . h(mb_strtolower(Loans::CHARGE_METHODS[$c['how']] ?? '')) . '</em>' : '' ?></td><td class="num"><?= cm($c['amount']) ?></td></tr><?php endforeach; ?>
+    <?php if (Dec::isPos($advance)): ?><tr><td class="ps-4">Less: advance interest (paid ahead on the first amortizations, part of the interest below)</td><td class="num"><?= cm($advance) ?></td></tr><?php endif; ?>
     <?php if (Dec::isPos($payoff)): ?><tr><td class="ps-4">Less: payoff of previous loan</td><td class="num"><?= cm($payoff) ?></td></tr><?php endif; ?>
     <tr><th>2. Net proceeds of the loan</th><td class="num fw-bold"><?= cm($loan['net_proceeds']) ?></td></tr>
     <tr><th>3. Finance charges</th><td></td></tr>
@@ -218,7 +237,7 @@ case 'disclosure':
     <tr><th>5. Percentage of finance charges to the amount financed</th><td class="num"><?= Dec::isPos($financed) ? h(Dec::fix(Dec::div(Dec::mul($totalFinance, '100', 6), $financed, 6), 2)) . ' %' : '' ?></td></tr>
     <tr><th>6. Effective interest rate</th><td class="num fw-bold"><?= $eir ? h($eir['period']) . ' % a ' . h(['daily' => 'day', 'weekly' => 'week', 'semi_monthly' => 'half-month', 'monthly' => 'month', 'quarterly' => 'quarter', 'semi_annual' => 'half-year', 'annual' => 'year'][$loan['mode_of_payment']] ?? 'term') . ', ' . h($eir['annual']) . ' % a year' : 'n/a' ?></td></tr>
     <?php $tots = array_column($schedule, 'total'); usort($tots, fn($a, $b) => Dec::cmp($a, $b)); ?>
-    <tr><th>7. Payments</th><td class="num"><?= count($schedule) ?> <?= h($vars['mode']) ?> amortizations <?= $tots && Dec::cmp($tots[0], end($tots)) !== 0 ? 'from ' . cm(end($tots)) . ' down to ' . cm($tots[0]) : 'of ' . cm($amort) ?>, total <?= cm(Dec::sum($tots)) ?></td></tr>
+    <tr><th>7. Payments</th><td class="num"><?= count($schedule) ?> <?= h($vars['mode']) ?> amortizations <?= $tots && Dec::cmp($tots[0], end($tots)) !== 0 ? 'from ' . cm(end($tots)) . ' down to ' . cm($tots[0]) : 'of ' . cm($amort) ?>, total <?= cm(Dec::sum($tots)) ?><?= Dec::isPos($advance) ? '<div class="small">less the advance interest of ' . cm($advance) . ' already paid: ' . cm(Dec::sub(Dec::sum($tots), $advance, 2)) . ' still to pay</div>' : '' ?></td></tr>
     <tr><th>8. Penalty on late payment</th><td class="num"><?= Dec::isPos($loan['penalty_rate']) ? h(Dec::fix($loan['penalty_rate'], 2)) . ' % a year on ' . h(mb_strtolower(Loans::PENALTY_BASES[$loan['penalty_base']] ?? '')) . ' after ' . (int)$loan['penalty_grace_days'] . ' day(s)' : 'none' ?></td></tr>
   </tbody></table>
   <div class="doc-clause"><?= CoopDocs::render('disclosure', $loan['release_date'], $vars) ?></div>
@@ -270,8 +289,9 @@ case 'release':
         <thead><tr><th></th><th class="num">Amount</th></tr></thead>
         <tbody>
           <tr class="lrs-strong"><td>Loan Release:</td><td class="num"><?= $peso($loan['principal']) ?></td></tr>
-          <?php if ($less || Dec::isPos($loan['previous_loan_payoff'])): ?><tr><td class="lrs-less">Less:</td><td></td></tr><?php endif; ?>
+          <?php if ($less || Dec::isPos($loan['previous_loan_payoff']) || Dec::isPos($advance)): ?><tr><td class="lrs-less">Less:</td><td></td></tr><?php endif; ?>
           <?php foreach ($less as $c): ?><tr><td class="lrs-item"><?= h($c['name']) ?></td><td class="num"><?= cm($c['amount']) ?></td></tr><?php endforeach; ?>
+          <?php if (Dec::isPos($advance)): ?><tr><td class="lrs-item">Advance Interest</td><td class="num"><?= cm($advance) ?></td></tr><?php endif; ?>
           <?php if (Dec::isPos($loan['previous_loan_payoff'])): ?><tr><td class="lrs-item">Payoff of the previous loan<?= $loan['restructured_from_id'] ? ' ' . h((string)DB::value('SELECT loan_no FROM loan_accounts WHERE id = :l', ['l' => $loan['restructured_from_id']])) : '' ?></td><td class="num"><?= cm($loan['previous_loan_payoff']) ?></td></tr><?php endif; ?>
           <tr class="lrs-strong lrs-net"><td>Net Loan Proceeds:</td><td class="num"><span><?= $peso($loan['net_proceeds']) ?></span></td></tr>
         </tbody>

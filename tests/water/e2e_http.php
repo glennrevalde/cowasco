@@ -3413,6 +3413,93 @@ Checks::true('...a refusal of the server comes back in the window, with the box 
 [$st78, , $app78] = $fetch77('assets/js/app.js');
 Checks::true('...the window itself (app.js): the boxes missing on a hidden tab no longer stop the save without a word', $st78 === 200 && str_contains($app78, 'window.SaveProblems') && str_contains($app78, "document.addEventListener('invalid'"));
 
+// ======================================================================================== v79 (workbook v36)
+Checks::section('v79 Loans: the Loan Releases report without deleted releases; Loan Release > Delete and its filters; Loan Purposes; Advance Interest; the Certificate of Time Deposit; incremental member search; Export to Excel; Display Account Details');
+// incremental member search: every word narrows, the names that begin with what is typed first
+$m79 = $row("SELECT id, member_no, full_name, last_name, first_name FROM members WHERE last_name <> '' AND first_name <> '' AND status = 'active' ORDER BY id LIMIT 1");
+$pre79 = mb_strtolower(mb_substr((string)$m79['last_name'], 0, 3));
+$admin->get('index.php?p=api.coop&a=members&limit=30&q=' . rawurlencode($pre79));
+$names79 = array_column((array)($admin->json['members'] ?? []), 'name');
+Checks::true('Member search: the names that begin with "' . $pre79 . '" come first, up to the 30 asked for', $admin->status === 200 && $names79 && str_starts_with(mb_strtolower($names79[0]), $pre79) && count($names79) <= 30, implode('; ', array_slice($names79, 0, 5)));
+$admin->get('index.php?p=api.coop&a=members&q=' . rawurlencode(mb_strtolower($m79['last_name'] . ' ' . mb_substr((string)$m79['first_name'], 0, 3))));
+Checks::true('...the last name and the start of the first name, as words, find the member', in_array((int)$m79['id'], array_column((array)($admin->json['members'] ?? []), 'id'), true), substr($admin->body, 0, 300));
+$admin->get('index.php?p=loan.application');
+Checks::true('New loan application: the co-makers search every member (data-combo-remote); the Purpose box has New and Edit', $admin->status === 200 && str_contains($admin->body, 'data-combo-remote=')
+    && str_contains($admin->body, 'data-lp-new') && str_contains($admin->body, 'data-lp-edit') && str_contains($admin->body, 'js/loan_purposes.js') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+// Loan Purposes: the page, and the window beside the Purpose box (format=json)
+$admin->get('index.php?p=loan.purposes');
+Checks::true('Loans > Setup > Loan Purposes opens, with Add purpose', $admin->status === 200 && str_contains($admin->body, 'Add purpose') && str_contains($admin->body, 'lp-table') && !$bad64($admin->body));
+$admin->post('index.php?p=loan.purposes', ['_csrf' => $admin->csrf(), 'format' => 'json', 'name' => 'E2E79 purpose'], $fetch64);
+$lp79 = (int)($admin->json['saved']['id'] ?? 0);
+Checks::true('New beside the Purpose box: added, the list sent back', ($admin->json['ok'] ?? false) === true && $lp79 > 0 && in_array('E2E79 purpose', array_column((array)$admin->json['rows'], 'name'), true), substr($admin->body, 0, 300));
+$admin->post('index.php?p=loan.purposes', ['_csrf' => $admin->csrf(), 'format' => 'json', 'name' => 'e2e79 PURPOSE'], $fetch64);
+Checks::true('...the same name again: refused in words', ($admin->json['ok'] ?? null) === false && str_contains((string)($admin->json['error'] ?? ''), 'already on the list'));
+$admin->post('index.php?p=loan.purposes', ['_csrf' => $admin->csrf(), 'format' => 'json', 'id' => (string)$lp79, 'name' => 'E2E79 purpose renamed'], $fetch64);
+Checks::true('Edit beside the Purpose box: renamed', ($admin->json['ok'] ?? false) === true && (string)$q('SELECT name FROM coop_lists WHERE id = :i', ['i' => $lp79]) === 'E2E79 purpose renamed');
+// Advance Interest on the Loan Release Form, then Delete on the list of releases
+$prod79 = (int)$q("SELECT id FROM loan_products WHERE is_active = 1 AND interest_method = 'diminishing' ORDER BY id LIMIT 1");
+$p79 = Loans::product($prod79);
+$app79 = Loans::saveApplication(['member_id' => (int)$m79['id'], 'product_id' => $prod79, 'application_date' => $today, 'purpose' => 'E2E79 purpose renamed', 'term' => '6', 'term_unit' => 'months',
+    'mode_of_payment' => 'monthly', 'applied_amount' => '12000'], [], [], null, 'loan.application');
+DB::update('loan_applications', ['status' => 'approved', 'approved_amount' => '12000.00'], 'id = :id', ['id' => $app79]);
+// the product's pre-release requirements, marked complete
+foreach ((array)json_decode((string)($p79['requirements_json'] ?? ''), true) as $req79) {
+    if (!$q('SELECT id FROM loan_application_docs WHERE application_id = :a AND requirement = :r', ['a' => $app79, 'r' => $req79])) {
+        DB::insert('loan_application_docs', ['application_id' => $app79, 'requirement' => $req79, 'is_complete' => 1]);
+    } else {
+        DB::run('UPDATE loan_application_docs SET is_complete = 1 WHERE application_id = :a AND requirement = :r', ['a' => $app79, 'r' => $req79]);
+    }
+}
+$admin->get('index.php?p=loan.release&app=' . $app79);
+preg_match('/name="_once" value="([^"]+)"/', $admin->body, $once79);
+preg_match('/<select[^>]*name="class_id"[^>]*>.*?<option value="(\d+)"/s', $admin->body, $cls79);
+preg_match('/data-cash=\'\[\[(\d+),/', html_entity_decode($admin->body), $cash79);
+Checks::true('Loan Release Form: Advance Interest among the deductions it can add', $admin->status === 200 && str_contains($admin->body, '<option value="adv">Advance Interest</option>') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+$admin->get('index.php?p=api.coop&a=release_plan&app=' . $app79 . '&term=6&term_unit=months&mode=monthly&rate=' . $p79['rate_default'] . '&amort=' . $p79['amort_type'] . '&release=' . $today
+    . '&start=' . date('Y-m-d', strtotime($today . ' +1 month')) . '&charges=' . rawurlencode(json_encode([['charge_id' => 'adv', 'rate' => '1', 'amount' => '']])));
+$plan79 = (array)$admin->json;
+Checks::true('...the plan: the interest of the first amortization, in Total Charges, taken from the net proceeds', Dec::isPos($plan79['advance'] ?? '0') && ($plan79['rows'][0]['is_adv'] ?? false) === true
+    && Dec::cmp((string)$plan79['net_proceeds'], Dec::sub(Dec::sub('12000', (string)$plan79['charges_only'], 2), (string)$plan79['advance'], 2)) === 0, substr($admin->body, 0, 400));
+$admin->post('index.php?p=loan.release&app=' . $app79, ['_csrf' => $admin->csrf(), '_once' => $once79[1] ?? '', 'release_date' => $today, 'start_date' => date('Y-m-d', strtotime($today . ' +1 month')),
+    'term' => '6', 'term_unit' => 'months', 'mode_of_payment' => 'monthly', 'rate' => (string)$p79['rate_default'], 'amort_type' => (string)$p79['amort_type'], 'release_mode' => 'cash',
+    'cash_account_id' => $cash79[1] ?? '', 'class_id' => $cls79[1] ?? '', 'ch' => [['charge_id' => 'adv', 'rate' => '1', 'amount' => '']]]);
+$l79 = $row('SELECT * FROM loan_accounts WHERE application_id = :a ORDER BY id DESC LIMIT 1', ['a' => $app79]);
+Checks::true('Release Loan with Advance Interest: the loan has it, its proceeds are less by it, its voucher balanced', $l79 && Dec::cmp((string)$l79['advance_interest'], (string)$plan79['advance']) === 0
+    && Dec::cmp((string)$l79['net_proceeds'], (string)$plan79['net_proceeds']) === 0 && $txnBalanced((int)$l79['release_txn_id']), substr(strip_tags($admin->body), 0, 300));
+Checks::true('...applied to the interest of the first amortization', $l79 && Dec::cmp((string)$q('SELECT interest_paid FROM loan_schedule WHERE loan_id = :l ORDER BY inst_no LIMIT 1', ['l' => $l79['id']]), (string)$l79['advance_interest']) === 0);
+$admin->get('index.php?p=loan.release&from=' . $today . '&to=' . $today . '&product=' . $prod79 . '&q=' . rawurlencode((string)$m79['last_name']));
+Checks::true('Loan Release: the releases by loan product and member name, each with Delete', $admin->status === 200 && str_contains($admin->body, 'id="lrlFilters"') && str_contains($admin->body, (string)$l79['loan_no'])
+    && str_contains($admin->body, 'data-loan="' . (int)$l79['id'] . '"') && str_contains($admin->body, 'id="lrlDelete"') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+$admin->get('index.php?p=loan.release&from=' . $today . '&to=' . $today . '&product=' . $prod79 . '&q=zzzz-no-such-member');
+Checks::true('...a name no release has: none listed', !str_contains($admin->body, 'data-loan="' . (int)$l79['id'] . '"'));
+$admin->post('index.php?p=loan.release', ['_csrf' => $admin->csrf(), 'action' => 'delete_release', 'loan_id' => (string)$l79['id'], 'reason' => 'E2E: released by mistake', 'from' => $today, 'to' => $today]);
+Checks::true('Delete: the release made in error is deleted (its voucher voided, the loan cancelled, the application waiting again)', (string)$q('SELECT status FROM loan_accounts WHERE id = :l', ['l' => $l79['id']]) === 'cancelled'
+    && (int)$q('SELECT is_voided FROM transactions WHERE id = :t', ['t' => $l79['release_txn_id']]) === 1 && (string)$q('SELECT status FROM loan_applications WHERE id = :a', ['a' => $app79]) === 'approved'
+    && str_contains($admin->body, 'is deleted'), substr(strip_tags($admin->body), 0, 400));
+$admin->get('index.php?p=loan.release&from=' . $today . '&to=' . $today);
+Checks::true('...no longer listed; a link shows the deleted releases', !str_contains($admin->body, 'data-loan="' . (int)$l79['id'] . '"') && str_contains($admin->body, 'deleted release'));
+$admin->get('index.php?p=rpt.loan_releases&from=' . $today . '&to=' . $today);
+Checks::true('Reports > Loan Releases: the deleted release is not listed, and the report says so', $admin->status === 200 && !str_contains($admin->body, (string)$l79['loan_no']) && str_contains($admin->body, 'deleted or cancelled') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+// Loan Accounts Center: Export to Excel
+$admin->get('index.php?p=loan.accounts');
+Checks::true('Loan Accounts Center: Export to Excel next to Import Loans and in the toolbar', substr_count($admin->body, 'data-export-link') === 2 && str_contains($admin->body, 'Export to Excel'));
+$admin->get('index.php?p=loan.accounts&a=export&status=all');
+Checks::true('...the file: an Excel workbook of every loan found', $admin->status === 200 && str_starts_with($admin->body, 'PK') && str_contains($admin->body, 'xl/worksheets/sheet1.xml'), substr($admin->body, 0, 80));
+// Member Center: Display Account Details
+$admin->get('index.php?p=coop.members&acct=share_capital&details=1');
+Checks::true('Member Center: Per account Share Capital with Display Account Details: the products of share capital as columns under one heading, with their total and the totals of the members found',
+    $admin->status === 200 && str_contains($admin->body, 'mc-band-h') && str_contains($admin->body, 'mc-bd-total') && str_contains($admin->body, 'id="mcDetails" checked') && str_contains($admin->body, 'Total of the') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+$admin->get('index.php?p=coop.members&details=1');
+Checks::true('...without a Per account: the box cannot be ticked, nothing broken down', str_contains($admin->body, 'id="mcDetails" disabled') && !str_contains($admin->body, 'mc-band-h'));
+// the Certificate of Time Deposit
+$td79 = (int)$q("SELECT id FROM td_placements WHERE status = 'active' ORDER BY id LIMIT 1");
+if ($td79) {
+    $admin->get('index.php?p=sav.td&id=' . $td79 . '&a=certificate&reason=' . rawurlencode('E2E check of the design'));
+    Checks::true('Time Deposit > Certificate: the design of the workbook (one SVG page, its fonts with the program, the coop mark)', $admin->status === 200 && str_contains($admin->body, '<svg class="tdc-svg"')
+        && str_contains($admin->body, 'Certificate of Time Deposit') && str_contains($admin->body, 'fonts/certificate/cinzel') && str_contains($admin->body, 'img/certificate/coop-mark.png') && str_contains($admin->body, '@page{size:11in 8.5in')
+        && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+}
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

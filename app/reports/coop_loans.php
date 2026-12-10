@@ -216,7 +216,8 @@ Report::define('loan_releases', [
         crpt_ready();
         $p = ['f' => $f['from'], 't' => $f['to']];
         $sql = "SELECT l.*, m.full_name, p.name AS product_name, u.full_name AS officer, x.txn_no, x.txn_type FROM loan_accounts l JOIN members m ON m.id = l.member_id JOIN loan_products p ON p.id = l.product_id
-                  LEFT JOIN users u ON u.id = l.officer_id JOIN transactions x ON x.id = l.release_txn_id WHERE x.is_voided = 0 AND l.release_date BETWEEN :f AND :t" . crpt_branch_sql($f, 'l.branch_id', $p);
+                  LEFT JOIN users u ON u.id = l.officer_id JOIN transactions x ON x.id = l.release_txn_id
+                 WHERE x.is_voided = 0 AND l.status <> 'cancelled' AND l.release_date BETWEEN :f AND :t" . crpt_branch_sql($f, 'l.branch_id', $p);
         if ($f['product'] !== '') {
             $sql .= ' AND l.product_id = :pr';
             $p['pr'] = (int)$f['product'];
@@ -226,18 +227,24 @@ Report::define('loan_releases', [
             $p['of'] = (int)$f['officer'];
         }
         $rows = [];
+        $anyAdv = false;
         foreach (DB::all($sql . ' ORDER BY l.release_date, l.id', $p) as $l) {
+            // the advance interest taken from the proceeds (version 79)
+            $adv = Dec::isPos($l['advance_interest'] ?? '0') ? Dec::fix($l['advance_interest']) : '';
+            $anyAdv = $anyAdv || $adv !== '';
             $rows[] = ['date' => $l['release_date'], 'loan' => $l['loan_no'], 'member' => $l['full_name'], 'product' => $l['product_name'], 'term' => Dec::fix($l['term'], 0) . ' ' . $l['term_unit'], 'rate' => Dec::fix($l['rate'], 2),
-                'principal' => Dec::fix($l['principal']), 'charges' => Dec::fix($l['total_charges']), 'payoff' => Dec::isPos($l['previous_loan_payoff']) ? Dec::fix($l['previous_loan_payoff']) : '', 'net' => Dec::fix($l['net_proceeds']),
+                'principal' => Dec::fix($l['principal']), 'charges' => Dec::fix($l['total_charges']), 'advance' => $adv, 'payoff' => Dec::isPos($l['previous_loan_payoff']) ? Dec::fix($l['previous_loan_payoff']) : '', 'net' => Dec::fix($l['net_proceeds']),
                 'mode' => ['cash' => 'Cash', 'cheque' => 'Cheque', 'savings' => 'Credit to savings'][$l['release_mode']] ?? $l['release_mode'], 'officer' => $l['officer'],
                 // the Cash Voucher or the Check Voucher of the release (Banking), or the loan release voucher of the older releases
                 'voucher' => LoanVouchers::label((string)$l['txn_type']) . ' ' . $l['txn_no'],
                 '_links' => ['loan' => Report::link('loan.accounts', ['id' => $l['id']]), 'voucher' => Report::link('loan.release', ['loan' => $l['id']])]];
         }
         return ['columns' => [['key' => 'date', 'label' => 'Released', 'type' => 'date'], ['key' => 'loan', 'label' => 'Loan'], ['key' => 'member', 'label' => 'Member'], ['key' => 'product', 'label' => 'Product'], ['key' => 'term', 'label' => 'Term'],
-            ['key' => 'rate', 'label' => 'Rate %', 'type' => 'qty'], ['key' => 'principal', 'label' => 'Principal', 'type' => 'money'], ['key' => 'charges', 'label' => 'Charges', 'type' => 'money'], ['key' => 'payoff', 'label' => 'Previous loan paid off', 'type' => 'money'],
+            ['key' => 'rate', 'label' => 'Rate %', 'type' => 'qty'], ['key' => 'principal', 'label' => 'Principal', 'type' => 'money'], ['key' => 'charges', 'label' => 'Charges', 'type' => 'money'],
+            ...($anyAdv ? [['key' => 'advance', 'label' => 'Advance interest', 'type' => 'money']] : []), ['key' => 'payoff', 'label' => 'Previous loan paid off', 'type' => 'money'],
             ['key' => 'net', 'label' => 'Net proceeds', 'type' => 'money'], ['key' => 'mode', 'label' => 'Released by'], ['key' => 'officer', 'label' => 'Officer'], ['key' => 'voucher', 'label' => 'Voucher']],
-            'rows' => $rows, 'totals' => crpt_totals($rows, ['principal', 'charges', 'payoff', 'net'], 'date')];
+            'rows' => $rows, 'totals' => crpt_totals($rows, $anyAdv ? ['principal', 'charges', 'advance', 'payoff', 'net'] : ['principal', 'charges', 'payoff', 'net'], 'date'),
+            'notes' => 'A release deleted or cancelled (its voucher voided, or an imported loan deleted on Imported Records) is not listed.'];
     },
 ]);
 
@@ -324,7 +331,7 @@ Report::define('loan_collections', [
     'run' => function (array $f): array {
         crpt_ready();
         $p = ['f' => $f['from'], 't' => $f['to']];
-        $sql = "SELECT x.*, l.loan_no, l.member_id, m.full_name, p.name AS product_name, u.username, t.txn_no, t.txn_type FROM loan_txns x JOIN loan_accounts l ON l.id = x.loan_id JOIN members m ON m.id = l.member_id
+        $sql = "SELECT x.*, l.loan_no, l.member_id, l.release_txn_id, m.full_name, p.name AS product_name, u.username, t.txn_no, t.txn_type FROM loan_txns x JOIN loan_accounts l ON l.id = x.loan_id JOIN members m ON m.id = l.member_id
                   JOIN loan_products p ON p.id = l.product_id LEFT JOIN users u ON u.id = x.teller_id LEFT JOIN transactions t ON t.id = x.txn_id
                  WHERE x.kind IN ('payment','restructure') AND x.is_voided = 0 AND x.txn_id IS NOT NULL AND x.txn_date BETWEEN :f AND :t" . crpt_branch_sql($f, 'l.branch_id', $p);
         if ($f['product'] !== '') {
@@ -339,7 +346,8 @@ Report::define('loan_collections', [
         foreach (DB::all($sql . ' ORDER BY x.txn_date, x.id', $p) as $x) {
             $rows[] = ['date' => $x['txn_date'], 'ref' => $x['or_no'] ?: $x['txn_no'], 'loan' => $x['loan_no'], 'member' => $x['full_name'], 'product' => $x['product_name'], 'penalty' => Dec::fix($x['penalty_cr']),
                 'interest' => Dec::fix($x['interest_cr']), 'principal' => Dec::fix($x['principal_cr']), 'total' => Dec::fix(Dec::sum([$x['penalty_cr'], $x['interest_cr'], $x['principal_cr']])),
-                'how' => $x['kind'] === 'restructure' ? 'Renewal payoff' : '', 'teller' => $x['username'],
+                // the advance interest taken from the proceeds of the release (version 79) is on the release voucher
+                'how' => $x['kind'] === 'restructure' ? 'Renewal payoff' : ((int)$x['txn_id'] === (int)$x['release_txn_id'] ? 'Advance interest on release' : ''), 'teller' => $x['username'],
                 '_links' => ['ref' => $x['txn_id'] ? Report::txnLink(['txn_type' => $x['txn_type'], 'txn_id' => $x['txn_id']]) : null, 'loan' => Report::link('loan.accounts', ['id' => $x['loan_id'], 'tab' => 'ledger'])]];
         }
         return ['columns' => [['key' => 'date', 'label' => 'Date', 'type' => 'date'], ['key' => 'ref', 'label' => 'OR / voucher'], ['key' => 'loan', 'label' => 'Loan'], ['key' => 'member', 'label' => 'Member'], ['key' => 'product', 'label' => 'Product', 'optional' => true],

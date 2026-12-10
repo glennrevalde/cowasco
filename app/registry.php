@@ -369,6 +369,7 @@ $registryOut = [
         'loan.penalties'          => ['loan', 'Post Loan Penalties & Interest Accrual', 'transaction', 'Transactions', 'coop/loan_penalties.php', [], 1],
         'loan.products'           => ['loan', 'Loan Products', 'setup', 'Setup', 'coop/loan_products.php', [], 1],
         'loan.charges'            => ['loan', 'Loan Charges', 'setup', 'Setup', 'coop/loan_charges.php', [], 1],
+        'loan.purposes'           => ['loan', 'Loan Purposes', 'setup', 'Setup', 'coop/loan_purposes.php', [], 1],
         'loan.approval_matrix'    => ['loan', 'Loan Approval Matrix', 'setup', 'Setup', 'coop/loan_approval_matrix.php', [], 1],
         'rpt.loan_products'       => ['loan', 'Loan Product List', 'report', 'Reports', 'reports/run.php', ['report' => 'loan_products'], 1],
         'rpt.loan_schedule_recv'  => ['loan', 'Schedule of Loans Receivable', 'report', 'Reports', 'reports/run.php', ['report' => 'loan_schedule_recv'], 1],

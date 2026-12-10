@@ -781,8 +781,12 @@ final class Loans
         $deducted = $p['charge_method'] === 'deducted' ? $totalCharges : '0';
         $net = Dec::sub(Dec::sub($approved, $deducted, 2), $payoff, 2);
         $sched = self::schedule($principal, $terms['rate'], $terms['term'], $terms['term_unit'], $terms['mode_of_payment'], $p['interest_method'], $terms['amort_type'], $terms['start_date'], (int)$p['calendar_days'] ?: 365, $p['diminishing_by']);
+        // advance interest (version 79): always taken from the proceeds, whatever the product does with its charges
+        $adv = self::advancePlan($p, $sched, array_key_exists('advance', $terms) ? $terms['advance'] : null);
+        $net = Dec::sub($net, $adv['amount'], 2);
         return ['product' => $p, 'approved' => $approved, 'principal' => $principal, 'charges' => $charges, 'total_charges' => $totalCharges, 'deducted' => $deducted,
-            'payoff' => $payoff, 'net_proceeds' => $net, 'schedule' => $sched, 'charge_method' => $p['charge_method']];
+            'payoff' => $payoff, 'net_proceeds' => $net, 'schedule' => $sched, 'charge_method' => $p['charge_method'],
+            'advance' => $adv['amount'], 'advance_terms' => $adv['terms'], 'advance_basis' => $adv['basis']];
     }
 
     /**
@@ -840,6 +844,10 @@ final class Loans
             if (isset($r['charges']) && is_array($r['charges'])) {
                 $terms['charges'] = $r['charges'];
             }
+            // advance interest as the form has it ([] none, [terms, amount]); left out, the product's own
+            if (array_key_exists('advance', $r)) {
+                $terms['advance'] = is_array($r['advance']) ? $r['advance'] : [];
+            }
             $prev = !empty($r['previous_loan_id']) ? self::loan((int)$r['previous_loan_id'], true) : null;
             if ($prev) {
                 if ((int)$prev['member_id'] !== (int)$m['id'] || !in_array($prev['status'], ['current', 'past_due', 'restructured'], true)) {
@@ -850,7 +858,7 @@ final class Loans
             }
             $plan = self::releasePlan($app + ['approved_amount' => $app['approved_amount']], $terms);
             if (Dec::isNeg($plan['net_proceeds'])) {
-                fail('The charges and the previous loan payoff (' . Dec::money(Dec::add($plan['deducted'], $plan['payoff'])) . ') exceed the approved amount.');
+                fail('The charges' . (Dec::isPos($plan['advance'] ?? '0') ? ', the advance interest' : '') . ' and the previous loan payoff (' . Dec::money(Dec::add(Dec::add($plan['deducted'], $plan['payoff']), $plan['advance'] ?? '0')) . ') exceed the approved amount.');
             }
             $limit = Access::limit('coop_max_release');
             $approver = Approval::check($pageKey, Approval::exceeds($limit, (float)$plan['approved']), 'loan release above your limit (' . Dec::money($plan['approved']) . ')');
@@ -910,6 +918,17 @@ final class Loans
                     $gl[] = ['account_id' => $acctId, 'credit' => $ch['amount'], 'memo' => $c['name'] . ' on loan release'];
                 }
             }
+            // advance interest (version 79): collected from the proceeds as a payment of the loan's interest, credited as
+            // a payment's interest is (paymentLines: the income account, nothing being accrued yet on a new loan)
+            $advance = Dec::of($plan['advance'] ?? '0');
+            if (Dec::isPos($advance)) {
+                $newLoan = ['receivable_account_id' => $recv, 'interest_account_id' => $intAcct, 'interest_accrued' => '0', 'interest_method' => $p['interest_method'],
+                    'principal_balance' => $plan['principal'], 'interest_balance' => $plan['schedule']['total_interest'], 'member_id' => $m['id'],
+                    'penalty_account_id' => $p['penalty_account_id'] ?: Accts::get('loan_penalty_income')];
+                foreach (self::paymentLines($newLoan, '0', $advance, '0', 'Advance interest (' . self::advanceBasis(max(1, (int)$plan['advance_terms'])) . ')') as $g) {
+                    $gl[] = $g;
+                }
+            }
             if ($prev) {
                 // the payoff of the previous loan, split exactly as applyPayment() will settle it
                 $due = self::dues($prev, $r['release_date']);
@@ -948,6 +967,9 @@ final class Loans
             if (LoanVouchers::ready()) {
                 $row['voucher_no'] = $voucherNo;
             }
+            if (self::advanceReady()) {
+                $row['advance_interest'] = Dec::fix($advance);
+            }
             $loanId = DB::insert('loan_accounts', $row);
             foreach ($plan['schedule']['rows'] as $row) {
                 DB::insert('loan_schedule', ['loan_id' => $loanId, 'inst_no' => $row['inst_no'], 'due_date' => $row['due_date'], 'principal' => Dec::fix($row['principal']),
@@ -963,6 +985,13 @@ final class Loans
                 'penalty_bal' => '0.00', 'txn_id' => $txnId, 'teller_id' => Auth::id(), 'shift_id' => $r['shift_id'] ?? null, 'created_by' => Auth::id()]);
             if ($creditAcct) {
                 Savings::move($creditAcct, 'LP', 'credit', $plan['net_proceeds'], $r['release_date'], ['txn_id' => $txnId, 'description' => 'Loan proceeds ' . $loanNo, 'ref_type' => 'loan', 'ref_id' => $loanId, 'is_system' => true, 'shift_id' => $r['shift_id'] ?? null]);
+            }
+            if (Dec::isPos($advance)) {
+                // the advance interest on the loan's ledger: a payment of interest on the release date, applied to the
+                // interest of the first amortizations (oldest first), on the voucher of the release
+                $newRow = self::loan($loanId);
+                self::applyPayment($newRow, self::dues($newRow, $r['release_date']), $r['release_date'], $advance, ['penalty' => '0', 'interest' => $advance, 'principal' => '0'], $txnId,
+                    ['memo' => 'Advance interest collected on release (' . ((int)$plan['advance_terms'] > 0 ? self::advanceBasis((int)$plan['advance_terms']) : 'as entered') . ')', 'kind' => 'payment', 'shift_id' => $r['shift_id'] ?? null]);
             }
             foreach ($savingsCharges as [$acct, $ch]) {
                 $acct = Savings::account((int)$acct['id'], true);
@@ -1008,7 +1037,7 @@ final class Loans
             }
             Audit::log('release', 'loan', 'loan_account', $loanId, $loanNo . ' ' . $m['full_name'], ['page_key' => $pageKey, 'amount' => (float)$plan['principal'], 'approved_by' => $approver['username'] ?? null,
                 'reason' => $changed !== '' ? mb_substr($changed, 0, 255) : null,
-                'snapshot' => ['principal' => $plan['principal'], 'net_proceeds' => $plan['net_proceeds'], 'charges' => $plan['total_charges'], 'rate' => $terms['rate'], 'term' => $terms['term'] . ' ' . $terms['term_unit'],
+                'snapshot' => ['principal' => $plan['principal'], 'net_proceeds' => $plan['net_proceeds'], 'charges' => $plan['total_charges'], 'advance_interest' => Dec::fix($plan['advance'] ?? '0'), 'rate' => $terms['rate'], 'term' => $terms['term'] . ' ' . $terms['term_unit'],
                     'txn_id' => $txnId, 'voucher' => LoanVouchers::label($txn['txn_type']) . ' ' . $txn['txn_no'], 'voucher_id' => $voucherNo]]);
             return ['loan_id' => $loanId, 'txn_id' => $txnId, 'loan_no' => $loanNo, 'voucher_no' => $voucherNo, 'txn_type' => $txn['txn_type']];
         });
@@ -1192,6 +1221,15 @@ final class Loans
         $interestToDate = '0';
         if ($loan['interest_method'] === 'diminishing' && $nextDate !== null && $daysSince > 0) {
             $interestToDate = Dec::round(Dec::div(Dec::mul(Dec::mul($loan['principal_balance'], $loan['rate'], 10), (string)$daysSince, 10), Dec::mul('100', $cal, 4), 10), 2);
+            // the interest of the period running already paid (advance interest, version 79) is not charged again
+            $paidAhead = '0';
+            foreach ($rows as $s) {
+                if ($s['due_date'] > $asOf) {
+                    $paidAhead = Dec::of($s['interest_paid']);
+                    break;
+                }
+            }
+            $interestToDate = Dec::max('0', Dec::sub($interestToDate, $paidAhead, 2));
             $interestToDate = Dec::min($interestToDate, Dec::sub($loan['interest_balance'], $iDue, 2));
             if (Dec::isNeg($interestToDate)) {
                 $interestToDate = '0';
@@ -1222,6 +1260,94 @@ final class Loans
     }
 
     /** True once a loan product carries its additional interest (upgrade 2027_01_10) */
+    /** Advance interest on releases is installed (upgrade 2027_07_04: loan_accounts.advance_interest, loan_products.advance_interest_terms) */
+    public static function advanceReady(): bool
+    {
+        static $ok = null;
+        if ($ok === null) {
+            try {
+                DB::value('SELECT COUNT(advance_interest) FROM loan_accounts WHERE 1 = 0');
+                DB::value('SELECT COUNT(advance_interest_terms) FROM loan_products WHERE 1 = 0');
+                $ok = true;
+            } catch (Throwable $e) {
+                $ok = false;
+            }
+        }
+        return $ok;
+    }
+
+    /** "the interest of the first 2 amortizations" */
+    public static function advanceBasis(int $n): string
+    {
+        return $n === 1 ? 'the interest of the first amortization' : 'the interest of the first ' . $n . ' amortizations';
+    }
+
+    /**
+     * The advance interest of a release (version 79, workbook v36): interest of the loan collected on its release,
+     * deducted from the proceeds and applied to the first amortizations as payment of their interest. $in: null = the
+     * product's own (the interest of its first advance_interest_terms amortizations, none when 0); [] = none; or
+     * ['terms' => N, 'amount' => typed] as the Loan Release Form has it (the amount typed is taken as it is, up to the
+     * loan's whole interest; left blank, the interest of the first N amortizations, N 1 when not given).
+     * Returns ['amount', 'terms' (N, 0 for an amount typed that is not exactly N amortizations), 'basis' text].
+     */
+    public static function advancePlan(array $p, array $schedule, ?array $in): array
+    {
+        $none = ['amount' => '0', 'terms' => 0, 'basis' => ''];
+        if (!self::advanceReady()) {
+            return $none;
+        }
+        $rows = $schedule['rows'] ?? [];
+        $count = count($rows);
+        $sumOf = function (int $n) use ($rows): string {
+            $sum = '0';
+            foreach (array_slice($rows, 0, $n) as $r) {
+                $sum = Dec::add($sum, $r['interest'], 2);
+            }
+            return $sum;
+        };
+        if ($in === null) {
+            $n = min((int)($p['advance_interest_terms'] ?? 0), $count);
+            if ($n <= 0) {
+                return $none;
+            }
+            $amt = $sumOf($n);
+            return Dec::isPos($amt) ? ['amount' => $amt, 'terms' => $n, 'basis' => self::advanceBasis($n)] : $none;
+        }
+        if ($in === []) {
+            return $none;
+        }
+        $t = trim((string)($in['terms'] ?? ''));
+        $a = trim(str_replace(',', '', (string)($in['amount'] ?? '')));
+        if ($t !== '' && is_numeric($t) && (float)$t === floor((float)$t)) {
+            $t = (string)(int)$t;       // "2.00" is 2 amortizations
+        }
+        if ($t !== '' && (!ctype_digit($t) || (int)$t < 1)) {
+            fail('Advance Interest: enter the number of amortizations whose interest is collected (1, 2, 3 ...).');
+        }
+        $n = $t === '' ? 1 : (int)$t;
+        if ($n > $count) {
+            fail('Advance Interest: the loan has only ' . $count . ' amortization(s).');
+        }
+        $std = $sumOf($n);
+        if ($a === '') {
+            if (!Dec::isPos($std)) {
+                fail('Advance Interest: the loan has no interest to collect in advance.');
+            }
+            return ['amount' => $std, 'terms' => $n, 'basis' => self::advanceBasis($n)];
+        }
+        if (!is_numeric($a) || Dec::isNeg($a)) {
+            fail('Advance Interest: enter the amount collected.');
+        }
+        $a = Dec::round($a, 2);
+        if (!Dec::isPos($a)) {
+            return $none;
+        }
+        if (Dec::cmp($a, $schedule['total_interest']) > 0) {
+            fail('Advance Interest (' . Dec::money($a) . ') cannot be more than the whole interest of the loan (' . Dec::money($schedule['total_interest']) . ').');
+        }
+        return Dec::cmp($a, $std) === 0 ? ['amount' => $a, 'terms' => $n, 'basis' => self::advanceBasis($n)] : ['amount' => $a, 'terms' => 0, 'basis' => 'as entered'];
+    }
+
     public static function addlInterestReady(): bool
     {
         static $ok = null;

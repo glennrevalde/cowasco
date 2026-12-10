@@ -165,6 +165,48 @@ if (!$loan) {
         $where .= ' AND l.branch_id = :br';
         $p['br'] = $branch;
     }
+    // Export to Excel (version 79, workbook v36): every loan the search and the filters find (not only the first 1,000
+    // the grid shows), with the columns of the grid and the details a list for the office needs
+    if (g('a') === 'export') {
+        Access::require($pageKey, 'print');
+        $xs = DB::all("SELECT l.loan_no, l.pn_no, l.status, l.release_date, l.due_date, l.principal, l.principal_balance, l.interest_balance, l.penalty_balance, l.rate, l.term, l.term_unit,
+                              l.mode_of_payment, l.last_payment_date, m.full_name, m.member_no, pr.name AS product_name, b.name AS branch_name, u.full_name AS officer
+                         FROM loan_accounts l JOIN members m ON m.id = l.member_id JOIN loan_products pr ON pr.id = l.product_id
+                         LEFT JOIN coop_branches b ON b.id = l.branch_id LEFT JOIN users u ON u.id = l.officer_id
+                        WHERE $where ORDER BY pr.sort_order, pr.name, l.loan_no", $p);
+        $statusWords = ['open' => 'Open loans (current, past due, restructured)', 'due_week' => 'Due in 7 days', 'matured' => 'Matured, unpaid', 'all' => 'Every loan'];
+        $filters = [$statusWords[$status] ?? (Loans::LOAN_STATUSES[$status] ?? $status)];
+        if ($product) {
+            $filters[] = 'Loan: ' . (Loans::productOptions(false)[$product] ?? $product);
+        }
+        if ($officer) {
+            $filters[] = 'Officer: ' . (string)DB::value('SELECT full_name FROM users WHERE id = :u', ['u' => $officer]);
+        }
+        if ($branch) {
+            $filters[] = 'Branch: ' . Coop::branchName($branch);
+        }
+        if ($q !== '') {
+            $filters[] = 'Search: ' . $q;
+        }
+        $head = ['Account No.', 'PN No.', 'Member No.', 'Member name', 'Loan Name', 'Status', 'Branch', 'Officer', 'Release Date', 'Due Date', 'Rate %', 'Term', 'Mode of payment',
+            'Last payment', 'Principal Loan', 'Principal Balance', 'Interest Balance', 'Penalty Balance', 'Current Balance'];
+        $sheet = [[Coop::coopName() . ': Loan Accounts'], ['As of ' . fdate(today()) . '. ' . implode('; ', $filters) . '.'], [], $head];
+        $sum = ['p' => '0', 'pb' => '0', 'ib' => '0', 'pn' => '0'];
+        $date = fn($d) => $d ? fdate((string)$d) : '';
+        foreach ($xs as $r) {
+            $cur = Dec::add($r['principal_balance'], $r['interest_balance'], 2);
+            $sheet[] = [$r['loan_no'], (string)$r['pn_no'], $r['member_no'], $r['full_name'], $r['product_name'], Loans::LOAN_STATUSES[$r['status']] ?? $r['status'], (string)$r['branch_name'], (string)$r['officer'],
+                $date($r['release_date']), $date($r['due_date']), (float)$r['rate'], rtrim(rtrim(Dec::fix($r['term'], 2), '0'), '.') . ' ' . $r['term_unit'], Coop::modeLabel((string)$r['mode_of_payment']),
+                $date($r['last_payment_date']), (float)$r['principal'], (float)$r['principal_balance'], (float)$r['interest_balance'], (float)$r['penalty_balance'], (float)$cur];
+            $sum['p'] = Dec::add($sum['p'], $r['principal'], 2);
+            $sum['pb'] = Dec::add($sum['pb'], $r['principal_balance'], 2);
+            $sum['ib'] = Dec::add($sum['ib'], $r['interest_balance'], 2);
+            $sum['pn'] = Dec::add($sum['pn'], $r['penalty_balance'], 2);
+        }
+        $sheet[] = ['Total: ' . number_format(count($xs)) . ' loan(s)', '', '', '', '', '', '', '', '', '', null, '', '', '', (float)$sum['p'], (float)$sum['pb'], (float)$sum['ib'], (float)$sum['pn'], (float)Dec::add($sum['pb'], $sum['ib'], 2)];
+        Audit::log('export', 'loan', 'list', null, 'Loan Accounts Center: ' . count($xs) . ' loan(s)', ['page_key' => $pageKey, 'reason' => implode('; ', $filters)]);
+        (new Xlsx())->sheet('Loan Accounts', $sheet, [0, 3, count($sheet) - 1], [14, 15, 16, 17, 18], [0, 1, 2])->download('loan_accounts_' . date('Ymd'));
+    }
     $limit = 1000;
     $rows = DB::all("SELECT l.id, l.loan_no, l.pn_no, l.status, l.release_date, l.due_date, l.principal, l.principal_balance, l.interest_balance, l.penalty_balance, l.release_mode,
                             m.full_name, m.member_no, pr.name AS product_name, pr.passbook_type_id,
@@ -215,7 +257,9 @@ if (!$loan) {
     $filterOn = $status !== 'open' || $product || $officer || $branch;
     $canCollect = Access::can('loan.collection', 'create');
     $canPb = Access::can('sav.passbook', 'print');
-    coop_layout('Loan Accounts Center', ['js' => ['js/savings.js'], 'actions' => (Access::can($pageKey, 'create') ? btn_link(url($pageKey, ['a' => 'import']), 'Import Loans', 'btn-outline-primary', 'filetype-csv') . ' ' : '')
+    $canExport = Access::can($pageKey, 'print');
+    $exportBtn = $canExport ? '<a class="btn btn-sm btn-outline-success" data-export-link href="' . h(current_url(['a' => 'export'])) . '" title="Every loan the search and the filters find, as an Excel file"><i class="bi bi-file-earmark-excel"></i> Export to Excel</a> ' : '';
+    coop_layout('Loan Accounts Center', ['js' => ['js/savings.js'], 'actions' => $exportBtn . (Access::can($pageKey, 'create') ? btn_link(url($pageKey, ['a' => 'import']), 'Import Loans', 'btn-outline-primary', 'filetype-csv') . ' ' : '')
         . page_link('loan.applications', [], 'Applications', 'btn-outline-secondary', 'inbox') . ' ' . page_link('loan.release', [], 'Release', 'btn-outline-secondary', 'cash-coin')]);
     ?>
     <form class="sv-toolbar" id="laBar" role="search" data-live-search data-live-target="#laRows" action="<?= h(url($pageKey)) ?>">
@@ -229,6 +273,7 @@ if (!$loan) {
         <a class="sv-tool" href="<?= h(current_url()) ?>"><i class="bi bi-arrow-clockwise"></i> Refresh</a>
         <button type="button" class="sv-tool <?= $filterOn ? 'is-primary' : '' ?>" data-bs-toggle="collapse" data-bs-target="#laFilter" aria-expanded="<?= $filterOn ? 'true' : 'false' ?>" aria-controls="laFilter"><i class="bi bi-funnel"></i> Filter</button>
         <?php if (Access::can($pageKey, 'print')): ?><a class="sv-tool" data-print-link target="_blank" rel="noopener" href="<?= h(current_url(['a' => 'print'])) ?>"><i class="bi bi-printer"></i> Print</a><?php endif; ?>
+        <?php if ($canExport): ?><a class="sv-tool" data-export-link href="<?= h(current_url(['a' => 'export'])) ?>" title="Every loan the search and the filters find, as an Excel file"><i class="bi bi-file-earmark-excel"></i> Export</a><?php endif; ?>
         <button type="button" class="sv-tool d-none" data-need-row data-grid-default data-href="<?= h(url($pageKey)) ?>&id={id}" aria-hidden="true" tabindex="-1">Open</button>
       </div>
       <div class="sv-tool-end">
@@ -349,7 +394,7 @@ $aging = $open ? Loans::aging($loan, $asOf, 'par') : null;
       'Released' => $loan['release_mode'] === 'opening' ? (($cut = Loans::importedThrough($loan)) !== $loan['release_date'] ? h(fdate($loan['release_date'])) . '; brought over from the previous system with its balances as of ' . h(fdate($cut))
           : 'Opening balance as of ' . h(fdate($loan['release_date'])) . ' (brought over from the previous system)') : h(fdate($loan['release_date'])) . ', ' . h($loan['release_mode'] === 'savings' ? 'credited to savings' : $loan['release_mode']) . ($loan['cheque_no'] ? ' ' . h($loan['cheque_no']) : ''),
       'First amortization' => h(fdate($loan['start_date'])), 'Maturity' => h(fdate($loan['due_date'])), 'Scheduled interest' => cm($loan['total_interest']),
-      'Charges' => cm($loan['total_charges']), 'Net proceeds' => cm($loan['net_proceeds']), 'Previous loan paid off' => Dec::isPos($loan['previous_loan_payoff']) ? cm($loan['previous_loan_payoff']) : '',
+      'Charges' => cm($loan['total_charges']) . (Loans::advanceReady() && Dec::isPos($loan['advance_interest'] ?? '0') ? ', advance interest ' . cm($loan['advance_interest']) . ' (applied to the first amortizations)' : ''), 'Net proceeds' => cm($loan['net_proceeds']), 'Previous loan paid off' => Dec::isPos($loan['previous_loan_payoff']) ? cm($loan['previous_loan_payoff']) : '',
       'Interest balance' => cm($loan['interest_balance']), 'Interest accrued (in income)' => Dec::isPos($loan['interest_accrued']) ? cm($loan['interest_accrued']) : '',
       'Penalty balance' => cm($loan['penalty_balance']), 'Waived' => Dec::isPos(Dec::add($loan['interest_waived'], $loan['penalty_waived'])) ? 'interest ' . cm($loan['interest_waived']) . ', penalty ' . cm($loan['penalty_waived']) : '',
       'Penalty terms' => Dec::isPos($loan['penalty_rate']) ? h(Dec::fix($loan['penalty_rate'], 2)) . ' % a year on ' . h(mb_strtolower(Loans::PENALTY_BASES[$loan['penalty_base']] ?? '')) . ', ' . (int)$loan['penalty_grace_days'] . ' grace days' : 'none',

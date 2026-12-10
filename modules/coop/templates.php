@@ -4,6 +4,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/_coop.php';
 $pageKey = 'coop.templates';
 $docs = CoopDocs::KEYS;
+// the time deposit certificate prints in the cooperative's certificate design since version 79 (TdCertificate), its
+// wording part of the design: it is not written here any more
+unset($docs['td_certificate']);
 $key = isset($docs[g('doc')]) ? (string)g('doc') : array_key_first($docs);
 $view = gint('id') ? DB::row('SELECT * FROM document_templates WHERE id = :id', ['id' => gint('id')]) : null;
 

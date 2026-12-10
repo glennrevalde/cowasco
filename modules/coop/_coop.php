@@ -801,6 +801,16 @@ function coop_grid(string $id, string $name, array $cols, array $rows, int $minR
     return $html;
 }
 
+/**
+ * A member column of a grid (version 79): a box that searches every member as you type (the names that begin with
+ * what is typed first), instead of a list of the first members only. $rows: the grid's rows; $field: their member id.
+ */
+function coop_member_col(string $label, array $rows, string $field): array
+{
+    return [$label, 'select', Coop::memberOptionsFor(array_column($rows, $field)),
+        'data-combo-remote="' . h(url('api.coop', ['a' => 'members'])) . '" data-combo-placeholder="Type a name or member no." data-combo-hint="Type the name or the member no.: every member is searched."'];
+}
+
 /** The rows of a grid as posted (the form after a failed save shows what was typed) */
 function coop_grid_posted(string $name): array
 {

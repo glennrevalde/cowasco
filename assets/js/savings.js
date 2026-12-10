@@ -30,6 +30,8 @@
           target.innerHTML = html;
           window.history.replaceState(null, '', url);
           $$('[data-print-link]', form).forEach((a) => { a.href = url + '&a=print'; });
+          // Export to Excel follows the search and the filters too, wherever its button is (version 79)
+          $$('[data-export-link]').forEach((a) => { a.href = url + '&a=export'; });
           document.dispatchEvent(new CustomEvent('sv:rows', { detail: { target } }));
         })
         .catch(() => {})

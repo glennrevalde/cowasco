@@ -39,6 +39,8 @@ $flag = in_array(g('flag'), ['hold', 'alert', 'no_capital', 'underpaid'], true) 
 // the members with an account of a kind (share capital, savings, time deposit, loans, water bill)
 $acctKinds = Members::accountKindOptions();
 $acct = isset($acctKinds[g('acct')]) ? (string)g('acct') : '';
+// Display Account Details (version 79, workbook v36): with a kind of account chosen, its breakdown per product
+$details = $acct !== '' && g('details') === '1';
 $water = MemberDefaults::waterReady();
 // account class, account group, address sub-group or savings group: "account_group:Market vendors"
 $grp = (string)g('grp');
@@ -105,6 +107,14 @@ $rows = DB::all("SELECT m.*, $sc AS share_capital,
                    FROM members m WHERE $where ORDER BY m.full_name LIMIT " . (($page - 1) * $per) . ", $per", $p);
 // the open balance of the water bills of the page's members, as their balances show it
 $waterBal = $water ? Members::waterBalances($rows) : [];
+$bd = $details ? Members::accountBreakdown($acct, $where, $p, array_column($rows, 'id')) : null;
+// the amount columns: the balances of each kind, the kind chosen with Display Account Details as its products
+$amountCols = ['share_capital' => 'Share capital', 'savings' => 'Savings', 'loans' => 'Loans'] + ($water ? ['water_bill' => 'Water Bill'] : []);
+if ($bd && $acct === 'time_deposit') {
+    $amountCols = ['share_capital' => 'Share capital', 'savings' => 'Savings', 'time_deposit' => 'Time deposits', 'loans' => 'Loans'] + ($water ? ['water_bill' => 'Water Bill'] : []);
+}
+// with the breakdown, the type, branch and membership date go under the name (the amounts need the room)
+$colspan = ($bd ? 2 : 5) + count($amountCols) + ($bd ? count($bd['cols']) : 0);
 // the amount opens the member's water bills, one row per bill date
 $canMember = Access::page('coop.member');
 $counts = DB::pairs('SELECT m.status, COUNT(*) FROM members m WHERE 1 = 1' . $bf . ' GROUP BY m.status', $bp);
@@ -148,25 +158,84 @@ $tile = fn(string $st, string $label, string $cls) => '<a class="coop-tile ' . $
   <?php if (Coop::userBranchId() === null && count(Coop::branches()) > 1): ?><?= select_field('branch', 'Branch', Coop::branchOptions(false), $branch, ['class' => 'col-6 col-md-2', 'blank' => 'All branches']) ?><?php endif; ?>
   <?php if ($grpOptions): ?><?= select_field('grp', 'Grouping', $grpOptions, $grpKey !== '' ? $grp : '', ['class' => 'col-6 col-md-2', 'blank' => 'Any grouping']) ?><?php endif; ?>
   <?= select_field('flag', 'Show only', ['hold' => 'On hold', 'alert' => 'With an alert', 'no_capital' => 'No share capital yet', 'underpaid' => 'Subscription not fully paid'], $flag, ['class' => 'col-6 col-md-2', 'blank' => 'Everyone']) ?>
-  <?= select_field('acct', 'Per account', $acctKinds, $acct, ['class' => 'col-6 col-md-2', 'blank' => 'Any account', 'extra' => 'data-no-combo title="The members with an open account of this kind (a water-service account for Water Bill)"']) ?>
+  <?= select_field('acct', 'Per account', $acctKinds, $acct, ['class' => 'col-6 col-md-2', 'blank' => 'Any account', 'extra' => 'id="mcAcct" data-no-combo title="The members with an open account of this kind (a water-service account for Water Bill)"']) ?>
+  <div class="col-12 col-sm-6 col-md-auto mc-details"><div class="form-check mc-details-box" title="The balance of each product of the account chosen in Per account, per member">
+    <input class="form-check-input" type="checkbox" name="details" value="1" id="mcDetails"<?= $details ? ' checked' : '' ?><?= $acct === '' ? ' disabled' : '' ?>>
+    <label class="form-check-label" for="mcDetails">Display Account Details</label></div>
+    <div class="mc-details-hint" id="mcDetailsHint"<?= $acct === '' ? '' : ' hidden' ?>>Choose a Per account first</div></div>
   <div class="col-auto"><button class="btn btn-sm btn-primary"><i class="bi bi-search"></i> Show</button> <a class="btn btn-sm btn-outline-secondary" href="<?= h(url($pageKey)) ?>">Clear</a></div>
 </form>
-<div class="card">
-  <table class="table table-sm table-hover"><thead><tr><th>Member</th><th>Type</th><th>Status</th><th>Branch</th><th>Member since</th><th class="num">Share capital</th><th class="num">Savings</th><th class="num">Loans</th><?= $water ? '<th class="num" title="The open balance of the water bills of the member\'s water-service accounts">Water Bill</th>' : '' ?></tr></thead><tbody>
+<?php
+// one amount cell of a kind: its balance, or (Display Account Details) its products and their total
+$amountCell = function (string $k, array $r) use ($bd, $acct, $waterBal, $canMember): string {
+    $mid = (int)$r['id'];
+    if ($bd && $k === $acct) {
+        $out = '';
+        $sum = '0';
+        foreach ($bd['cols'] as $ck => $label) {
+            $v = $bd['vals'][$mid][$ck] ?? null;
+            $sum = Dec::add($sum, $v ?? '0', 2);
+            $out .= '<td class="num mc-bd" data-label="' . h($label) . '">' . ($v === null ? '<span class="mc-none">&ndash;</span>' : cm($v)) . '</td>';
+        }
+        return $out . '<td class="num mc-bd-total" data-label="' . h('Total ' . mb_strtolower($bd['label'])) . '">' . cm($sum) . '</td>';
+    }
+    switch ($k) {
+        case 'share_capital':
+            return '<td class="num" data-label="Share capital">' . cm($r['share_capital']) . '</td>';
+        case 'savings':
+            return '<td class="num" data-label="Savings">' . cm($r['savings']) . '</td>';
+        case 'loans':
+            return '<td class="num" data-label="Loans">' . cm($r['loans'], true) . ((int)$r['past_due'] ? '<div class="small text-danger">past due</div>' : '') . '</td>';
+        case 'water_bill':
+            if (!isset($waterBal[$mid])) {
+                return '<td class="num" data-label="Water Bill"></td>';
+            }
+            return '<td class="num" data-label="Water Bill">' . ($canMember ? '<a href="' . h(url('coop.member', ['id' => $mid, 'drill' => 'water'])) . '" title="Each bill by its bill date">' . cm($waterBal[$mid]) . '</a>' : cm($waterBal[$mid])) . '</td>';
+    }
+    return '<td></td>';
+};
+?>
+<?php if ($bd): ?>
+<div class="mc-bd-note small text-muted mb-2"><i class="bi bi-layout-three-columns"></i> <?= h($bd['label']) ?> per product<?= $bd['cols'] ? ': ' . h(implode(', ', $bd['cols'])) : '' ?>.
+  <?= $acct === 'loans' ? 'The principal balance of the open loans.' : ($acct === 'water_bill' ? 'The bills still owed, per bill code.' : 'The balance of the accounts that are not closed.') ?> The totals at the foot are of the <?= number_format($total) ?> member(s) found.</div>
+<?php endif; ?>
+<div class="card<?= $bd ? ' mc-bd-card' : '' ?>">
+  <div class="table-responsive"><table class="table table-sm table-hover mb-0 mc-table<?= $bd ? ' mc-has-bd' : '' ?>"><thead>
+  <?php if ($bd): ?>
+    <tr class="mc-band"><th rowspan="2">Member</th><th rowspan="2">Status</th>
+      <?php foreach ($amountCols as $k => $label): ?><?php if ($k === $acct): ?><th class="mc-band-h" colspan="<?= count($bd['cols']) + 1 ?>"><?= h($bd['label']) ?></th><?php else: ?><th class="num" rowspan="2"<?= $k === 'water_bill' ? ' title="The open balance of the water bills of the member\'s water-service accounts"' : '' ?>><?= h($label) ?></th><?php endif; ?><?php endforeach; ?></tr>
+    <tr class="mc-band-cols"><?php foreach ($bd['cols'] as $label): ?><th class="num mc-bd"><?= h($label) ?></th><?php endforeach; ?><th class="num mc-bd-total">Total</th></tr>
+  <?php else: ?>
+    <tr><th>Member</th><th>Type</th><th>Status</th><th>Branch</th><th>Member since</th><?php foreach ($amountCols as $k => $label): ?><th class="num"<?= $k === 'water_bill' ? ' title="The open balance of the water bills of the member\'s water-service accounts"' : '' ?>><?= h($label) ?></th><?php endforeach; ?></tr>
+  <?php endif; ?>
+  </thead><tbody>
   <?php foreach ($rows as $r): ?>
-    <tr><td><a href="<?= h(url('coop.member', ['id' => $r['id']])) ?>"><?= h($r['full_name']) ?></a>
+    <tr><td class="mc-who"><a href="<?= h(url('coop.member', ['id' => $r['id']])) ?>"><?= h($r['full_name']) ?></a>
         <?= (int)$r['hold_flag'] ? ' <i class="bi bi-slash-circle text-danger" title="On hold: ' . h((string)$r['hold_reason']) . '"></i>' : '' ?><?= $r['alert_note'] ? ' <i class="bi bi-exclamation-triangle text-warning" title="' . h($r['alert_note']) . '"></i>' : '' ?>
-        <div class="small text-muted"><?= h($r['member_no']) ?><?= $r['res_city'] ? ', ' . h($r['res_city']) : '' ?></div></td>
-      <td class="small"><?= h($types[(int)$r['member_type_id']] ?? '') ?></td><td><?= coop_status($r['status']) ?></td><td class="small"><?= h(Coop::branchName($r['branch_id'] ? (int)$r['branch_id'] : null)) ?></td>
-      <td><?= h(fdate($r['membership_date'])) ?></td><td class="num"><?= cm($r['share_capital']) ?></td><td class="num"><?= cm($r['savings']) ?></td>
-      <td class="num"><?= cm($r['loans'], true) ?><?= (int)$r['past_due'] ? '<div class="small text-danger">past due</div>' : '' ?></td>
-      <?php if ($water): ?><td class="num"><?php if (isset($waterBal[(int)$r['id']])): ?><?= $canMember
-          ? '<a href="' . h(url('coop.member', ['id' => $r['id'], 'drill' => 'water'])) . '" title="Each bill by its bill date">' . cm($waterBal[(int)$r['id']]) . '</a>'
-          : cm($waterBal[(int)$r['id']]) ?><?php endif; ?></td><?php endif; ?></tr>
+        <div class="small text-muted"><?= h($r['member_no']) ?><?= $r['res_city'] ? ', ' . h($r['res_city']) : '' ?></div>
+        <?php if ($bd): ?><div class="small text-muted mc-who-more"><?= h(implode(', ', array_filter([$types[(int)$r['member_type_id']] ?? '', Coop::branchName($r['branch_id'] ? (int)$r['branch_id'] : null), $r['membership_date'] ? 'since ' . fdate($r['membership_date']) : '']))) ?></div><?php endif; ?></td>
+      <?php if (!$bd): ?><td class="small" data-label="Type"><?= h($types[(int)$r['member_type_id']] ?? '') ?></td><?php endif; ?><td data-label="Status"><?= coop_status($r['status']) ?></td>
+      <?php if (!$bd): ?><td class="small" data-label="Branch"><?= h(Coop::branchName($r['branch_id'] ? (int)$r['branch_id'] : null)) ?></td>
+      <td data-label="Member since"><?= h(fdate($r['membership_date'])) ?></td><?php endif; ?>
+      <?php foreach ($amountCols as $k => $label): ?><?= $amountCell($k, $r) ?><?php endforeach; ?></tr>
   <?php endforeach; ?>
-  <?php if (!$rows): ?><tr><td colspan="<?= $water ? 9 : 8 ?>" class="text-muted p-3">No member matches.<?= Access::can('coop.member', 'create') ? ' <a href="' . h(url('coop.member')) . '">Add a member</a>.' : '' ?></td></tr><?php endif; ?>
-  </tbody></table>
+  <?php if (!$rows): ?><tr><td colspan="<?= $colspan ?>" class="text-muted p-3">No member matches.<?= Access::can('coop.member', 'create') ? ' <a href="' . h(url('coop.member')) . '">Add a member</a>.' : '' ?></td></tr><?php endif; ?>
+  </tbody>
+  <?php if ($bd && $rows): ?><tfoot><tr class="mc-bd-foot"><td colspan="2" class="fw-semibold">Total of the <?= number_format($total) ?> member(s) found</td>
+    <?php foreach ($amountCols as $k => $label): ?><?php if ($k === $acct): ?><?php foreach ($bd['cols'] as $ck => $cl): ?><td class="num fw-semibold mc-bd" data-label="<?= h($cl) ?>"><?= cm($bd['totals'][$ck] ?? '0') ?></td><?php endforeach; ?><td class="num fw-bold mc-bd-total" data-label="<?= h('Total ' . mb_strtolower($bd['label'])) ?>"><?= cm($bd['total']) ?></td><?php else: ?><td class="mc-foot-skip"></td><?php endif; ?><?php endforeach; ?></tr></tfoot><?php endif; ?>
+  </table></div>
 </div>
+<?php if ($bd && !$bd['cols'] && $rows): ?><p class="small text-muted mt-2">None of the members found has <?= h(mb_strtolower($bd['label'])) ?> to break down.</p><?php endif; ?>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // Display Account Details needs a kind of account: it is ticked only with Per account chosen
+  const acct = document.getElementById('mcAcct'), box = document.getElementById('mcDetails'), hint = document.getElementById('mcDetailsHint');
+  if (!acct || !box) return;
+  const sync = () => { box.disabled = acct.value === ''; if (box.disabled) box.checked = false; if (hint) hint.hidden = !box.disabled; };
+  acct.addEventListener('change', sync);
+  sync();
+});
+</script>
 <?php if ($total > $per): $pages = (int)ceil($total / $per); ?>
 <nav class="mt-2 no-print"><ul class="pagination pagination-sm">
   <?php for ($i = max(1, $page - 4); $i <= min($pages, $page + 4); $i++): ?><li class="page-item<?= $i === $page ? ' active' : '' ?>"><a class="page-link" href="<?= h(current_url(['pg' => $i])) ?>"><?= $i ?></a></li><?php endfor; ?>

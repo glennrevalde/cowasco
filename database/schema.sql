@@ -2310,6 +2310,7 @@ CREATE TABLE loan_products (
   amount_min            DECIMAL(15,2) NOT NULL DEFAULT 0,
   amount_max            DECIMAL(15,2) NOT NULL DEFAULT 0,
   charge_method         VARCHAR(12)  NOT NULL DEFAULT 'deducted',  -- deducted / separate / capitalized
+  advance_interest_terms SMALLINT UNSIGNED NOT NULL DEFAULT 0,     -- version 79: the interest of the first N amortizations collected on release
   interest_method       VARCHAR(12)  NOT NULL DEFAULT 'diminishing',   -- diminishing / straight
   amort_type            VARCHAR(20)  NOT NULL DEFAULT 'equal_amortization',   -- equal_amortization ("Equal Loan") / equal_principal ("Fixed Principal")
   diminishing_by        VARCHAR(10)  NOT NULL DEFAULT 'same',      -- same (as mode of payment) / daily
@@ -2582,6 +2583,7 @@ CREATE TABLE loan_accounts (
   penalty_base       VARCHAR(20)  NOT NULL DEFAULT 'arrears',
   total_interest     DECIMAL(15,2) NOT NULL DEFAULT 0,     -- scheduled interest
   total_charges      DECIMAL(15,2) NOT NULL DEFAULT 0,
+  advance_interest   DECIMAL(15,2) NOT NULL DEFAULT 0.00,   -- version 79: interest collected on release, applied to the first amortizations
   net_proceeds       DECIMAL(15,2) NOT NULL DEFAULT 0,
   previous_loan_payoff DECIMAL(15,2) NOT NULL DEFAULT 0,
   status             VARCHAR(14)  NOT NULL DEFAULT 'current',   -- current / past_due / paid / restructured / written_off / cancelled

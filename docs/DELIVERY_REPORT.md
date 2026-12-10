@@ -953,3 +953,27 @@ found, the bar, the window, deleted a few at a time (`ImportedRecords::deleteMan
 ones not deleted listed. `SaveProblems` (app.js): the window of New member (and Member Information) with each problem,
 its tab and box, Show; the server's refusal in it too; on other forms a required box on a hidden tab opens its tab.
 The User's Manual (two sections, three pictures) and the Water Help Center (and its Word and PDF). See `UPGRADE_v78.txt`.
+
+## 55. Version 79: loan releases deleted and left out of the report; Advance Interest; loan purposes; the Certificate of Time Deposit; member search; export of loans; Display Account Details (workbook v36)
+
+Asked (`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v36.xlsx` of 10 December 2026, mapped in
+`docs/ADDITIONAL_MODULE_V36_CHECKLIST.md`): a deleted or cancelled release left out of the Loan Releases report
+(imported or released in the system); Delete of an erroneous release with no payment after it; loan purposes added and
+edited; Advance Interest collected on release and applied to the amortizations as interest; the Certificate of Time
+Deposit in the design of the picture; incremental searching of the member and the co-makers, and why only the A's were
+listed as co-makers; Loan Release filtered by member name and loan product; Loan Accounts Center exported to Excel;
+Member Center's Display Account Details (the kind chosen per product).
+
+Found: the co-maker box (and the relatives', the representatives' and the vouchers' member boxes) held the first 400
+members by name (2,000 accounts on the vouchers), which on 5,752 members ended in the A's; the member search took the
+first 15 names beginning with the text; the report, the dashboard and the alerts counted cancelled loans; a release was
+undone only by voiding its voucher; the purposes were fixed in the code.
+
+Built: `LoanReleases` (the delete and its blockers) with Delete, its window, the filters and the phone cards of the
+list; `LoanPurposes`, the page Loans > Setup > Loan Purposes and the New / Edit window of the application;
+`loan_accounts.advance_interest` and `loan_products.advance_interest_terms` (migration
+`2027_07_04_loans_advance_interest_purposes.sql`), the Advance Interest deduction (`Loans::advancePlan`), its posting as
+a payment of interest on the release voucher and its place on the statements, the voucher lists and the reports;
+`TdCertificate` (SVG, bundled OFL fonts, the coop mark); `Coop::searchMembers` by words with the marks and the remote
+Combo (`coop_member_col`); the Export of Loan Accounts Center; `Members::accountBreakdown` and Display Account Details.
+The User's Manual (sections, 15 pictures, the search index). See `UPGRADE_v79.txt`.
