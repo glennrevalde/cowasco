@@ -1,8 +1,8 @@
 -- =====================================================================
 --  G-SMaRT Integrated Cooperative System - clean database (set-up lists and users, no transactions)
---  Generated 2026-12-08 23:44:43 +08:00
+--  Generated 2026-12-10 14:48:49 +08:00
 --  245 tables (157 cooperative, 88 water billing) and 2 views,
---  3,004 rows (0 ledger documents, 0 water-service accounts)
+--  3,005 rows (0 ledger documents, 0 water-service accounts)
 --
 --  Import:  phpMyAdmin > Import > choose this file > Go
 --      or:  mysql -u root -p < accounting_system_clean.sql
@@ -3429,6 +3429,7 @@ CREATE TABLE `bill_readings` (
   `period_id` int(11) NOT NULL,
   `member_id` int(11) NOT NULL,
   `prev_reading` int(11) NOT NULL DEFAULT 0,
+  `prev_reading_typed` tinyint(1) NOT NULL DEFAULT 0,
   `pres_reading` int(11) NOT NULL DEFAULT 0,
   `consumption` int(11) NOT NULL DEFAULT 0,
   `is_billed` tinyint(1) NOT NULL DEFAULT 0,
@@ -7232,7 +7233,7 @@ INSERT INTO `role_special_permissions` (`role_id`,`perm_key`,`perm_value`) VALUE
 (17,'max_amount',''),
 (17,'party_merge','1');
 
--- audit_trail (13 rows)
+-- audit_trail (14 rows)
 INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`ip_address`,`workstation`,`site_id`,`terminal_id`,`module`,`page_key`,`action`,`record_type`,`record_id`,`record_ref`,`amount`,`changes`,`snapshot`,`reason`,`approved_by`) VALUES
 (1,'2026-10-19 00:49:43',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Cooperative Management modules',NULL,NULL,NULL,'Migration 2026_11_01: Cooperative, Savings & Deposits, Loans, Teller, Year-end Distribution and CDA Compliance modules added with their tables, accounts, roles and settings',NULL),
 (2,'2026-11-07 21:26:48',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Accounting update (version 53)',NULL,NULL,NULL,'Migration 2027_04_04: item groups, Receive Items lists, settle ticks, average cost on the books; 14 reports (POS ending inventory, item group sales, comparative statements, average cost changes, class reports)',NULL),
@@ -7246,7 +7247,8 @@ INSERT INTO `audit_trail` (`id`,`created_at`,`user_id`,`username`,`user_roles`,`
 (10,'2026-12-06 07:33:32',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Imported Records',NULL,NULL,NULL,'Migration 2027_05_30 (version 67): the corrections of imported records and the page, given to the roles that have Consolidated Import',NULL),
 (11,'2026-12-06 18:42:45',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Water Bill Collection',NULL,NULL,NULL,'Migration 2027_06_06 (version 68): Collection Management, Collections (Cashier), Payment History and Disconnection Management (and the pages opened from them) moved from Water Billing to Teller > Water Bill Collection; the rights are unchanged',NULL),
 (12,'2026-12-06 22:11:56',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Financial > Reporting',NULL,NULL,NULL,'Migration 2027_06_13 (version 69): Report Center, Memorized Reports and Saved Report Layouts moved from Home to Financial > Reporting; the rights are unchanged',NULL),
-(13,'2026-12-08 23:44:43',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Batch Member Edit',NULL,NULL,NULL,'Migration 2027_06_20 (version 74): the page Batch Member Edit, given to the roles that have Member Information',NULL);
+(13,'2026-12-08 23:44:43',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'admin','admin.page_access','access_change','page',NULL,'Batch Member Edit',NULL,NULL,NULL,'Migration 2027_06_20 (version 74): the page Batch Member Edit, given to the roles that have Member Information',NULL),
+(14,'2026-12-10 14:48:49',NULL,'system','Database migration','127.0.0.1','SQL migration',NULL,NULL,'water','water.reading_entry','edit','table',NULL,'bill_readings',NULL,NULL,NULL,'Migration 2027_06_27 (version 78): the Previous Reading can be typed for an account at most twice (bill_readings.prev_reading_typed)',NULL);
 
 -- sequences (43 rows)
 INSERT INTO `sequences` (`seq_key`,`prefix`,`next_no`,`pad`) VALUES

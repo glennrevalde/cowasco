@@ -27,6 +27,8 @@ require_once '../common/waterRateBillingHelpers.php';
 require_once '../common/waterBillingSnapshotHelpers.php';
 require_once 'collectionAccountingHelpers.php';
 require_once __DIR__ . '/organizationUnitHelpers.php';
+// version 78: the posting of one reading, shared with Collections (Cashier) > Bill this member now > Reading Entry
+require_once __DIR__ . '/../common/waterReadingPostingHelpers.php';
 
 require_once __DIR__ . '/../database/config.php';
 header('Content-Type: application/json');
@@ -241,9 +243,6 @@ try {
     $termDays = (int)($input['term_days'] ?? 0);
     // the class of the posting (Chart of Accounts > Class List) replaces the former branch / segment / division
     $classId = water_required_class($input['class_id'] ?? null, 'the water bills');
-    $branchId = 0;
-    $segmentId = 0;
-    $divisionId = 0;
     $userId = (int)($_SESSION['user_id'] ?? 0);
 
     if ($userId <= 0) throw new RuntimeException('Your session is missing a valid operator identifier.');
@@ -254,33 +253,11 @@ try {
     $period = bp_fetch_for_update($pdo, $periodId);
     bp_assert_open($period, 'post bills');
 
-    $periodEndAt = new DateTimeImmutable((string)$period['end_date']);
-    $now = new DateTimeImmutable('now');
-    if ($now < $periodEndAt) {
-        throw new InvalidArgumentException('This billing period has not ended yet. Water bills can be posted only after the configured period end date and time.');
-    }
-
-    $billingDay = DateTimeImmutable::createFromFormat('!Y-m-d', $billingDate);
-    $today = new DateTimeImmutable('today');
-    if (!$billingDay instanceof DateTimeImmutable) {
-        throw new InvalidArgumentException('Invalid billing date.');
-    }
-    if ($billingDay > $today) {
-        throw new InvalidArgumentException('Future billing dates are not allowed.');
-    }
-    if ($billingDate < $periodEndAt->format('Y-m-d')) {
-        throw new InvalidArgumentException('Billing date cannot be earlier than the period end date.');
-    }
-    // Authoritative rule: Due Date = Billing Period End Date + Term Days.
-    // Never derive it from the bill/posting date and never trust a client-edited date.
-    $calculatedDueDate = (new DateTimeImmutable((string)$period['end_date']))
-        ->modify('+' . $termDays . ' days')
-        ->format('Y-m-d');
-
-    // A historical/late posting may happen after the original due date.
-    // Do not reject it: the authoritative due date remains Period End + Term,
-    // and the resulting bill is immediately due/overdue under collection rules.
-    $latePosting = $billingDate > $calculatedDueDate;
+    // the dates of the posting (common/waterReadingPostingHelpers.php): the period has ended, the bill date is not
+    // before its end nor in the future. Authoritative rule: Due Date = Billing Period End Date + Term Days, never
+    // derived from the bill date and never typed. A late posting (after that due date) is not rejected: the bill is
+    // immediately due/overdue under the collection rules.
+    ['due_date' => $calculatedDueDate, 'late' => $latePosting] = wr_posting_dates($period, $billingDate, $termDays);
 
     // Ignore any legacy client-supplied due_date value. The server-calculated
     // date above is authoritative, which avoids browser-timezone mismatches.
@@ -302,115 +279,18 @@ try {
         throw new RuntimeException('No pending water bills remain for this period. Already-posted bills are excluded and cannot be posted again.');
     }
 
-    $stmtUpdate = $pdo->prepare("
-        UPDATE bill_readings
-        SET is_billed = 1,
-            billing_date = ?,
-            due_date = ?,
-            term_days = ?,
-            amount_due = ?,
-            billing_journal_voucher_id = ?,
-            branch_id = ?, segment_id = ?, division_id = ?,
-            updated_at = NOW()
-        WHERE reading_id = ?
-          AND period_id = ?
-          AND is_billed = 0
-          AND is_paid = 0
-          AND snapshot_hash = ?
-          AND COALESCE(bill_lifecycle_status, 'active') = 'active'
-    ");
-
-    $stampClass = water_class_columns() ? $pdo->prepare('UPDATE bill_readings SET class_id = ? WHERE reading_id = ?') : null;
     $postedCount = 0;
     $zeroAmountCount = 0;
     $postedCents = 0;
     foreach ($drafts as $draft) {
-        if (strtoupper((string)$draft['member_status']) !== 'A') {
-            throw new RuntimeException("Member #{$draft['member_id']} is inactive. Resolve the account before posting.");
-        }
-
-        if ((int)($draft['snapshot_version'] ?? 0) !== 1 || empty($draft['snapshot_hash'])) {
-            throw new RuntimeException(
-                "Reading #{$draft['reading_id']} is a legacy draft without an immutable snapshot. " .
-                'Run the supplied snapshot backfill in maintenance mode or re-save and review the draft before posting.'
-            );
-        }
-
-        $snapshot = water_snapshot_from_reading($draft);
-        $details = water_snapshot_details($snapshot);
-        if ((int)$details['consumption'] !== (int)$draft['consumption']) {
-            throw new RuntimeException("Reading #{$draft['reading_id']} consumption no longer matches its immutable snapshot.");
-        }
-        $amountDueCents = water_rate_decimal_to_scaled_int($details['amount_due'], 2);
-        $amountDue = water_rate_scaled_to_decimal($amountDueCents, 2);
-        if (water_rate_decimal_to_scaled_int($draft['amount_due'], 2) !== $amountDueCents) {
-            throw new RuntimeException("Reading #{$draft['reading_id']} amount does not match its immutable snapshot.");
-        }
-
-        $globalRef = (int)($draft['global_ref_number'] ?? 0);
-        if ($globalRef <= 0) {
-            $globalRef = generateGlobalRef($pdo);
-            $assignRef = $pdo->prepare('UPDATE bill_readings SET global_ref_number = ? WHERE reading_id = ? AND (global_ref_number IS NULL OR global_ref_number = 0)');
-            $assignRef->execute([$globalRef, (int)$draft['reading_id']]);
-            if ($assignRef->rowCount() !== 1) throw new RuntimeException('Could not assign a stable global reference number.');
-        }
-
-        $journalVoucherId = null;
-        if ($amountDueCents > 0) {
-            if (wc_journal_exists($pdo, 'WBILL-' . (int)$draft['reading_id'])) {
-                throw new RuntimeException("Reading #{$draft['reading_id']} already has a billing journal but is still marked draft.");
-            }
-            $journal = WaterPosting::withClass($classId, fn() => wc_create_water_billing_journal_from_breakdown(
-                $pdo,
-                (int)$draft['reading_id'],
-                (int)$draft['member_id'],
-                $details,
-                $billingDate,
-                $branchId,
-                $segmentId,
-                $divisionId
-            ));
-            $journalVoucherId = $journal['journal_head_id'] ?? null;
-            if (!$journalVoucherId) throw new RuntimeException("Billing journal was not created for reading #{$draft['reading_id']}.");
-        } else {
+        // the posting of one reading (common/waterReadingPostingHelpers.php, version 78): the same checks, invoice and
+        // audit as before, shared with Collections (Cashier) > Bill this member now > Reading Entry
+        $posted = wr_post_reading($pdo, $period, $draft, $billingDate, $termDays, $calculatedDueDate, $classId, $userId);
+        if ($posted['amount_cents'] <= 0) {
             $zeroAmountCount++;
         }
-
-        $stmtUpdate->execute([
-            $billingDate,
-            $calculatedDueDate,
-            $termDays,
-            $amountDue,
-            $journalVoucherId,
-            $branchId,
-            $segmentId,
-            $divisionId,
-            (int)$draft['reading_id'],
-            $periodId,
-            (string)$draft['snapshot_hash'],
-        ]);
-        if ($stmtUpdate->rowCount() !== 1) {
-            throw new RuntimeException("Reading #{$draft['reading_id']} changed state before posting completed.");
-        }
-        if ($stampClass) {
-            $stampClass->execute([$classId, (int)$draft['reading_id']]);
-        }
-
-        logAudit($pdo, $userId, 'POST_WATER_BILL', 'bill_readings', (string)$draft['reading_id'], json_encode([
-            'global_ref_number' => $globalRef,
-            'period_id' => $periodId,
-            'billing_date' => $billingDate,
-            'due_date' => $calculatedDueDate,
-            'term_days' => $termDays,
-            'amount_due' => $amountDue,
-            'snapshot_hash' => $draft['snapshot_hash'],
-            'zero_amount_bill' => $amountDueCents <= 0,
-            'journal_voucher_id' => $journalVoucherId,
-            'class_id' => $classId,
-        ], JSON_UNESCAPED_SLASHES));
-
         $postedCount++;
-        $postedCents += $amountDueCents;
+        $postedCents += $posted['amount_cents'];
     }
 
     $pdo->commit();

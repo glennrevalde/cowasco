@@ -823,6 +823,215 @@
     }, true);
   })();
 
+  // ------------------------------------------------------------------ why a form cannot be saved (version 78)
+  // A box the browser requires that sits on a tab not shown (or in a closed section) stopped the save with nothing on
+  // the screen. Now:
+  //  - a form marked data-save-problems (New member) shows a window naming every problem, the tab it is on and a
+  //    "Show me" that opens the tab and puts the cursor in the box; its own checks (data-save-problems-check: a
+  //    function name on window) are added before the form is sent, and a refusal of the server (data-save-error,
+  //    data-save-error-field) is shown in the same window when the page comes back;
+  //  - any other form opens the tab of the first box missing so the browser can show its own hint there.
+  (function () {
+    let modalEl = null, modal = null, goTo = null, pending = null;
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const clean = (t) => String(t || '').replace(/\s+/g, ' ').replace(/[*:]\s*$/, '').replace(/\s*\(.*?\)\s*$/, '').trim();
+
+    function labelOf(el) {
+      let t = '';
+      if (el.id) { const l = document.querySelector('label[for="' + CSS.escape(el.id) + '"]'); if (l) t = l.textContent; }
+      if (!t) { const box = el.closest('[class*="col-"], .mb-2, .mb-3, .form-group'); const l = box && box.querySelector('label, .form-label'); if (l) t = l.textContent; }
+      return clean(t || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || 'A box');
+    }
+    function paneOf(el) { return el.closest('.tab-pane'); }
+    function tabOf(el) {
+      const pane = paneOf(el);
+      if (!pane || !pane.id) return null;
+      return document.querySelector('[data-bs-target="#' + CSS.escape(pane.id) + '"], [href="#' + CSS.escape(pane.id) + '"]');
+    }
+    function whereOf(el) {
+      const parts = [];
+      const tab = tabOf(el);
+      if (tab) parts.push(clean(tab.textContent));
+      const det = el.closest('details');
+      if (det && det.querySelector('summary')) parts.push(clean(det.querySelector('summary').textContent));
+      return parts.join(', ');
+    }
+    function messageOf(el) {
+      const v = el.validity || {};
+      const what = labelOf(el).toLowerCase();
+      if (v.valueMissing && el.tagName === 'SELECT' && !Array.prototype.some.call(el.options, (o) => o.value !== '')) {
+        return 'There is no ' + what + ' to choose from yet: add one first (or ask the administrator to).';
+      }
+      if (v.valueMissing) return (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio' ? 'Choose the ' : 'Enter the ') + what + '.';
+      if (v.typeMismatch && el.type === 'email') return 'Enter a valid e-mail address.';
+      if (v.typeMismatch) return 'Enter a valid ' + what + '.';
+      if (v.rangeUnderflow) return 'The ' + what + ' cannot be less than ' + el.min + '.';
+      if (v.rangeOverflow) return 'The ' + what + ' cannot be more than ' + el.max + '.';
+      if (v.tooLong) return 'The ' + what + ' is too long.';
+      return el.validationMessage || ('Check the ' + what + '.');
+    }
+    // the box itself, or the searchable box drawn over a select
+    function seen(el) {
+      const w = el.closest('.combo, .ds-select-enhanced, .tom-select, .ts-wrapper');
+      return (w && w.querySelector('input:not([type="hidden"]), .ds-select-control, [tabindex]')) || el;
+    }
+    function reveal(el) {
+      const tab = tabOf(el);
+      if (tab && !tab.classList.contains('active')) {
+        if (window.bootstrap && bootstrap.Tab) bootstrap.Tab.getOrCreateInstance(tab).show(); else tab.click();
+      }
+      const det = el.closest('details');
+      if (det && !det.open) det.open = true;
+    }
+    function focusOn(el) {
+      reveal(el);
+      setTimeout(() => {
+        const s = seen(el);
+        s.classList.add('save-problem');
+        el.classList.add('save-problem');
+        try { s.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { s.scrollIntoView(); }
+        try { s.focus({ preventScroll: true }); } catch (e) { /* not focusable */ }
+      }, 180);
+    }
+    function markTabs(form, items) {
+      form.querySelectorAll('.save-problem').forEach((x) => x.classList.remove('save-problem'));
+      document.querySelectorAll('.nav-link.has-problem').forEach((t) => t.classList.remove('has-problem'));
+      items.forEach((it) => {
+        if (!it.el) return;
+        it.el.classList.add('save-problem');
+        seen(it.el).classList.add('save-problem');
+        const t = tabOf(it.el);
+        if (t) t.classList.add('has-problem');
+      });
+    }
+    function build() {
+      modalEl = document.createElement('div');
+      modalEl.className = 'modal fade save-problems';
+      modalEl.id = 'saveProblemsModal';
+      modalEl.tabIndex = -1;
+      modalEl.setAttribute('aria-labelledby', 'saveProblemsTitle');
+      modalEl.innerHTML = '<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">'
+        + '<div class="modal-header"><span class="save-problems-ico"><i class="bi bi-exclamation-octagon"></i></span>'
+        + '<div class="save-problems-head"><h5 class="modal-title" id="saveProblemsTitle"></h5><div class="save-problems-sub" data-sp-sub></div></div>'
+        + '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>'
+        + '<div class="modal-body"><ol class="save-problems-list" data-sp-list></ol></div>'
+        + '<div class="modal-footer"><span class="save-problems-note" data-sp-note></span>'
+        + '<button type="button" class="btn btn-primary" data-sp-first><i class="bi bi-arrow-right-circle"></i> Show me</button>'
+        + '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button></div></div></div>';
+      document.body.appendChild(modalEl);
+      modal = new bootstrap.Modal(modalEl);
+      modalEl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-sp-go], [data-sp-first]');
+        if (!b || !modalEl._items) return;
+        const it = b.hasAttribute('data-sp-first') ? modalEl._items.find((x) => x.el) : modalEl._items[Number(b.getAttribute('data-sp-go'))];
+        goTo = it && it.el ? it.el : null;
+        modal.hide();
+      });
+      modalEl.addEventListener('shown.bs.modal', () => { const f = modalEl.querySelector('[data-sp-first]:not([hidden])') || modalEl.querySelector('.btn-close'); if (f) f.focus(); });
+      modalEl.addEventListener('hidden.bs.modal', () => { const el = goTo; goTo = null; if (el) focusOn(el); });
+    }
+    function show(form, items, server) {
+      if (!items.length) return;
+      if (!window.bootstrap || !bootstrap.Modal) {
+        AppDialog.alert(items.map((it) => (it.where ? it.where + ' - ' : '') + (it.label ? it.label + ': ' : '') + it.message).join('\n'), { title: form.dataset.saveTitle || 'The form cannot be saved yet' });
+        if (items[0].el) focusOn(items[0].el);
+        return;
+      }
+      if (!modalEl) build();
+      modalEl._items = items;
+      modalEl.querySelector('#saveProblemsTitle').textContent = form.dataset.saveTitle || 'The form cannot be saved yet';
+      modalEl.querySelector('[data-sp-sub]').textContent = server
+        ? 'Nothing was saved. Correct it, then save again.'
+        : (items.length === 1 ? 'Nothing was saved. One thing needs correcting:' : 'Nothing was saved. ' + items.length + ' things need correcting:');
+      modalEl.querySelector('[data-sp-list]').innerHTML = items.map((it, i) => '<li>'
+        + '<div class="save-problems-text">' + (it.where || it.label ? '<span class="save-problems-where">' + esc([it.where, it.label].filter(Boolean).join(' > ')) + '</span>' : '')
+        + '<span class="save-problems-msg">' + esc(it.message) + '</span></div>'
+        + (it.el ? '<button type="button" class="btn btn-sm btn-outline-primary" data-sp-go="' + i + '">Show</button>' : '') + '</li>').join('');
+      modalEl.querySelector('[data-sp-first]').hidden = !items.some((it) => it.el);
+      modalEl.querySelector('[data-sp-note]').textContent = items.some((it) => it.el) ? 'Show me opens the first one.' : '';
+      markTabs(form, items);
+      modal.show();
+    }
+    window.SaveProblems = { show: show, labelOf: labelOf, whereOf: whereOf };
+
+    // the boxes the browser refuses: collected while it checks the form, then one window (or the tab opened)
+    let checking = false;   // a form's own check reading the boxes (checkValidity fires invalid too)
+    document.addEventListener('invalid', (e) => {
+      const el = e.target;
+      const form = el && el.form;
+      if (!form || checking) return;
+      const mine = form.hasAttribute('data-save-problems');
+      // another form: only a box on a tab not shown (or in a closed section) is taken care of; any other box is left
+      // to the browser as before
+      const pane = paneOf(el), det = el.closest('details');
+      const revealable = (pane && !pane.classList.contains('active')) || (det && !det.open);
+      if (!mine && !revealable) return;
+      e.preventDefault();
+      if (!pending || pending.form !== form) {
+        pending = { form: form, els: [] };
+        setTimeout(() => {
+          const p = pending;
+          pending = null;
+          if (!p) return;
+          if (p.form.hasAttribute('data-save-problems')) {
+            let extra = [];
+            checking = true;
+            try { extra = typeof window[p.form.dataset.saveProblemsCheck] === 'function' ? window[p.form.dataset.saveProblemsCheck](p.form) || [] : []; } finally { checking = false; }
+            const items = extra.concat(p.els.filter((x) => !extra.some((it) => it.el === x)).map((x) => ({ el: x, where: whereOf(x), label: labelOf(x), message: messageOf(x) })));
+            show(p.form, items, false);
+          } else {
+            // another form: open the tab of the first box and let the browser say what it needs
+            const first = p.els[0];
+            reveal(first);
+            setTimeout(() => { try { first.reportValidity(); } catch (err) { /* old browser */ } }, 200);
+          }
+        }, 0);
+      }
+      pending.els.push(el);
+    }, true);
+
+    // the form's own checks (the names, say) before it is sent, when the browser found nothing
+    document.addEventListener('submit', (e) => {
+      const form = e.target;
+      if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-save-problems')) return;
+      const btn = e.submitter || null;
+      if (btn && (btn.hasAttribute('formnovalidate') || (btn.name && btn.name !== 'save' && btn.name !== 'save_new'))) return;
+      const fn = window[form.dataset.saveProblemsCheck];
+      let items = [];
+      checking = true;
+      try { items = typeof fn === 'function' ? fn(form) || [] : []; } finally { checking = false; }
+      if (!items.length) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      show(form, items, false);
+    }, true);
+
+    // the box marked is cleared as soon as it is changed
+    const fixed = (e) => {
+      const el = e.target;
+      if (!el.classList || !el.form || !el.form.hasAttribute('data-save-problems')) return;
+      const box = seen(el);
+      el.classList.remove('save-problem');
+      if (box) box.classList.remove('save-problem');
+      // the tab loses its mark once nothing on it is marked
+      const pane = paneOf(el), tab = tabOf(el);
+      if (pane && tab && !pane.querySelector('.save-problem')) tab.classList.remove('has-problem');
+    };
+    document.addEventListener('input', fixed, true);
+    document.addEventListener('change', fixed, true);
+
+    // the refusal of the server, when the page comes back with it
+    const serverRefusal = () => {
+      document.querySelectorAll('form[data-save-problems][data-save-error]').forEach((form) => {
+        const names = (form.dataset.saveErrorField || '').split(',').filter(Boolean);
+        let el = null;
+        names.some((n) => { el = Array.prototype.find.call(form.querySelectorAll('[name="' + CSS.escape(n) + '"], #' + CSS.escape(n)), (x) => !x.disabled) || null; return !!el; });
+        show(form, [{ el: el, where: el ? whereOf(el) : '', label: el ? labelOf(el) : '', message: form.dataset.saveError }], true);
+      });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', serverRefusal); else setTimeout(serverRefusal, 0);
+  })();
+
   // ------------------------------------------------------------------ Memorize / Load memorized (modules/txn/_memorize.php)
   // "Memorize" in the box sends the form with memorize=1: the server checks it as for saving and keeps it on the
   // Memorized Transactions list instead of recording it. Nothing else is asked (class, stock) because nothing is saved.

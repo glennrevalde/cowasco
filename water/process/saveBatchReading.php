@@ -113,7 +113,9 @@ try {
                 $encodedBy,
                 $userId,
                 $expectedReadingId,
-                ['type' => $filterType, 'value' => $filterValue]
+                ['type' => $filterType, 'value' => $filterValue],
+                // version 78: the Previous Reading typed for the migration (within the account's allowance of two)
+                array_key_exists('prev_reading', $row) && $row['prev_reading'] !== null && $row['prev_reading'] !== '' ? $row['prev_reading'] : null
             );
 
             $results[] = $result;

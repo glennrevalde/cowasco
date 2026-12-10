@@ -430,6 +430,8 @@ html { -webkit-text-size-adjust: 100%; }
   .modal-dialog { margin: .6rem; }
   .class-confirm .modal-footer { flex-wrap: wrap; }
   .class-confirm .modal-footer .btn { flex: 1 1 auto; }
+  .save-problems .modal-footer .btn { flex: 1 1 auto; }
+  .save-problems-note { flex: 1 1 100%; }
   .sticky-actions { margin: 0 -.75rem; padding: .6rem .75rem; flex-wrap: wrap; }
   .sticky-actions .form-control { max-width: none !important; }
 
@@ -494,6 +496,34 @@ html { -webkit-text-size-adjust: 100%; }
 .class-confirm .modal-footer { justify-content: space-between; gap: .5rem; flex-wrap: nowrap; }
 .class-confirm .modal-footer .btn { white-space: nowrap; }
 select.class-missing { border-color: #e0a100; box-shadow: var(--inset), 0 0 0 .2rem rgba(255, 193, 7, .22); }
+/* why a form cannot be saved (version 78): the window, the box marked, the tab marked */
+.save-problems .modal-dialog { max-width: 540px; }
+.save-problems .modal-header { align-items: flex-start; gap: .7rem; }
+.save-problems-ico {
+  width: 36px; height: 36px; flex: 0 0 36px; border-radius: 10px; display: inline-grid; place-items: center; font-size: 1.05rem; color: #b42318;
+  background: linear-gradient(180deg, #fff1f1, #fde2e2); border: 1px solid #f5c2c7; box-shadow: 0 1px 0 #fff inset, 0 1px 2px rgba(180, 35, 24, .18);
+}
+.save-problems-head { min-width: 0; flex: 1; }
+.save-problems-head .modal-title { font-size: 1.02rem; font-weight: 650; margin: 0; line-height: 1.3; }
+.save-problems-sub { font-size: .8rem; color: var(--muted); margin-top: .1rem; }
+.save-problems-list { list-style: none; counter-reset: sp; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.save-problems-list li {
+  counter-increment: sp; display: flex; align-items: center; gap: .75rem; padding: .6rem .7rem .6rem .6rem; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, #fff, var(--surface-2)); box-shadow: var(--raise-1);
+}
+.save-problems-list li::before {
+  content: counter(sp); flex: 0 0 1.6rem; height: 1.6rem; border-radius: 50%; display: inline-grid; place-items: center; font-size: .75rem; font-weight: 700;
+  color: #b42318; background: #fdecee; border: 1px solid #f5c2c7;
+}
+.save-problems-text { display: grid; gap: .1rem; min-width: 0; flex: 1; }
+.save-problems-where { font-size: .74rem; font-weight: 650; color: var(--ink-soft); overflow-wrap: anywhere; }
+.save-problems-msg { font-size: .88rem; color: var(--ink); overflow-wrap: anywhere; }
+.save-problems-list .btn { flex: none; }
+.save-problems .modal-footer { gap: .5rem; }
+.save-problems-note { margin-right: auto; font-size: .78rem; color: var(--muted); }
+.form-control.save-problem, .form-select.save-problem, .save-problem { border-color: #dc3545 !important; box-shadow: 0 0 0 .2rem rgba(220, 53, 69, .18) !important; }
+.nav-link.has-problem { position: relative; color: #b42318; }
+.nav-link.has-problem::after { content: ""; position: absolute; top: .35rem; right: .3rem; width: .45rem; height: .45rem; border-radius: 50%; background: #dc3545; box-shadow: 0 0 0 2px #fff; }
 /* stock below zero: Yes / No before saving */
 .neg-stock-confirm .modal-dialog { max-width: 540px; }
 .neg-stock-confirm .neg-ico { color: #a3361f; background: linear-gradient(180deg, #ffece6, #ffd6c9); border-color: #f2b4a2; }
@@ -4110,6 +4140,48 @@ a.att-name:hover { text-decoration: underline; }
 .imr-problem { margin-bottom: .85rem; }
 .imr-wpick { position: relative; }
 .imr-mp .form-label { font-size: .78rem; font-weight: 600; color: var(--ink-soft); margin-bottom: .2rem; }
+/* ---- Imported Records, Delete selected (version 78): the boxes to tick, the bar of what is chosen, the window */
+.imr-sel-col, .imr-sel-cell { width: 2.4rem; padding-right: 0 !important; }
+.imr-sel-cell .form-check-input, .imr-sel-col .form-check-input { width: 1.1rem; height: 1.1rem; margin: 0; cursor: pointer; }
+.imr-sel-cell .form-check-input:disabled { cursor: not-allowed; opacity: .35; }
+@media (min-width: 1300px) {
+  .imr-table tr.is-picked > td { background: #fff5f5; }
+  .imr-table tr.is-picked > td:first-child { box-shadow: inset 3px 0 0 #dc3545; }
+}
+/* a record as a card (a phone, a tablet, a small laptop): the box to tick across the top with its word; the card tinted */
+@media (max-width: 1299.98px) {
+  .imr-table > tbody > tr > td.imr-sel-cell { grid-column: 1 / -1; display: flex; align-items: center; gap: .45rem; width: auto; }
+  .imr-table > tbody > tr > td.imr-sel-cell::before { content: none; }
+  .imr-table > tbody > tr > td.imr-sel-cell::after { content: "Select"; font-size: .74rem; font-weight: 650; color: var(--muted); }
+  .imr-table > tbody > tr.is-picked, .imr-table > tbody > tr.is-picked:hover { background: #fff5f5; box-shadow: inset 3px 0 0 #dc3545; }
+}
+.imr-bulk {
+  position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
+  padding: .65rem 1rem; border-top: 1px solid #f1c3c8; background: linear-gradient(180deg, #fffafa 0%, #fdeff0 100%);
+  box-shadow: 0 -8px 18px -14px rgba(15, 23, 42, .35);
+}
+.imr-bulk[hidden] { display: none; }
+.imr-bulk-text { display: grid; min-width: 0; }
+.imr-bulk-text strong { font-size: .9rem; color: #842029; }
+.imr-bulk-text span { font-size: .76rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.imr-bulk-btns { display: flex; flex-wrap: wrap; gap: .4rem; margin-left: auto; }
+.imr-bulk-btns .btn { white-space: nowrap; }
+.imr-bconfirm { margin-top: .85rem; padding: .6rem .75rem .6rem 2.2rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); font-size: .85rem; }
+.imr-bprog-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin-bottom: .45rem; font-size: .88rem; }
+.imr-bprog-head span { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.imr-bprog { height: .7rem; border-radius: 99px; background: #f1f3f6; box-shadow: inset 0 1px 2px rgba(15, 23, 42, .12); }
+.imr-bprog .progress-bar { border-radius: 99px; transition: width .25s ease; }
+.imr-bnote { margin: .6rem 0 0; font-size: .78rem; color: var(--muted); }
+.imr-bdone { display: flex; gap: .6rem; align-items: flex-start; padding: .75rem .85rem; border: 1px solid #b7e1c8; border-radius: var(--radius-sm); background: #f1faf4; }
+.imr-bdone > .bi { font-size: 1.2rem; color: #177245; line-height: 1.2; }
+.imr-bdone strong { display: block; color: var(--ink); }
+.imr-bdone span { display: block; font-size: .82rem; color: var(--ink-soft); }
+.imr-bfail { margin-top: .9rem; }
+.imr-bfail-head { font-size: .8rem; font-weight: 700; color: #8a5a00; margin-bottom: .35rem; }
+.imr-bfail-list { list-style: none; margin: 0; padding: 0; max-height: 18rem; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.imr-bfail-list li { display: grid; gap: .1rem; padding: .5rem .7rem; border-bottom: 1px solid var(--line-soft); font-size: .82rem; }
+.imr-bfail-list li:last-child { border-bottom: 0; }
+.imr-bfail-list li span { color: var(--ink-soft); }
 @media (max-width: 991.98px) {
   .imr-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -4132,9 +4204,16 @@ a.att-name:hover { text-decoration: underline; }
   .imr-modal .modal-footer .btn { flex: 1 1 auto; }
   .imr-mfoot-note { flex: 1 1 100%; }
   .imr-uncharge-row { flex-wrap: wrap; }
+  /* a card of the list: the box to tick at the top, beside its word */
+  table.imr-table.stack-sm td.imr-sel-cell { grid-column: 1 / -1; display: flex; align-items: center; gap: .45rem; width: auto; }
+  table.imr-table.stack-sm td.imr-sel-cell::before { content: none; }
+  table.imr-table.stack-sm td.imr-sel-cell::after { content: "Select"; font-size: .74rem; font-weight: 650; color: var(--muted); }
+  .imr-bulk { padding: .6rem .85rem calc(.6rem + env(safe-area-inset-bottom, 0px)); }
+  .imr-bulk-btns { width: 100%; margin-left: 0; }
+  .imr-bulk-btns .btn { flex: 1 1 auto; }
 }
 @media print {
-  .imr-acts, .imr-find, .imr-modal { display: none !important; }
+  .imr-acts, .imr-find, .imr-modal, .imr-bulk, .imr-sel-col, .imr-sel-cell { display: none !important; }
 }
 .imr-no { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .imr-bal { display: block; font-weight: 650; }

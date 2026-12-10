@@ -116,6 +116,7 @@ run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_05_30_imported_records.
 run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_06_06_water_bill_collection_teller.sql');
 run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_06_13_report_tools_financial.sql');
 run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_06_20_batch_member_edit.sql');
+run_sql_file($pdo, APP_ROOT . '/database/migrations/2027_06_27_typed_previous_reading.sql');
 // the passbooks installed with the program: the savings passbook and the loan passbook of the former program, each
 // with its own design (Cooperative > Passbook Types)
 foreach (['Regular Passbook' => 'savings', 'Loan Passbook' => 'loan'] as $pbName => $pbLedger) {

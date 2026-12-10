@@ -3257,6 +3257,162 @@ Checks::true('pwa.js: sw.js registered on https or localhost only; the browser\'
     $st === 200 && str_contains($js77, "var isSecure = location.protocol === 'https:' || isLocal;") && str_contains($js77, "if (isSecure && 'serviceWorker' in navigator)")
     && str_contains($js77, 'Add to Home Screen') && str_contains($js77, 'Chrome on Android') && str_contains($js77, 'Microsoft Edge on a computer') && str_contains($js77, 'Installing needs https or localhost'));
 
+// ======================================================================================== v78 (workbook v35, second file)
+Checks::section('v78 Reading Entry: the Previous Reading typed at most twice an account; Collections (Cashier) > Reading Entry billed at once; Imported Records > Delete selected; New member says why it cannot be saved');
+require_once APP_ROOT . '/water/common/waterReadingWorkflowHelpers.php';
+// an open billing period that has ended, after the bills of the former system on file (a reading in it is the latest)
+$p78 = (int)$q("SELECT period_id FROM bill_periods WHERE bp_code = 'E2E78'");
+if (!$p78) {
+    $last78 = (string)$q('SELECT MAX(end_date) FROM bill_periods');
+    $s78 = date('Y-m-d 00:00:00', strtotime($last78 . ' +1 day'));
+    $e78 = date('Y-m-d 23:59:00', min(strtotime($s78 . ' +1 day'), strtotime('-1 day')));
+    if ($e78 <= $s78) {
+        $s78 = date('Y-m-d 00:00:00', strtotime('-1 day'));
+        $e78 = date('Y-m-d 00:01:00', strtotime('-1 day'));
+    }
+    $p78 = DB::insert('bill_periods', ['bp_code' => 'E2E78', 'start_date' => $s78, 'end_date' => $e78, 'status' => 'open', 'opened_by' => $adminId, 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')]);
+}
+$per78 = $row('SELECT * FROM bill_periods WHERE period_id = :p', ['p' => $p78]);
+$fresh78 = fn(int $skip = 0) => (int)$q("SELECT w.pkey FROM water_accounts w WHERE w.status = 'A' AND w.rc_id > 0 AND w.pipe_size_id > 0
+    AND NOT EXISTS (SELECT 1 FROM bill_readings b JOIN bill_periods bp ON bp.period_id = b.period_id WHERE b.member_id = w.pkey AND bp.start_date >= :s)
+    ORDER BY w.pkey DESC LIMIT 1 OFFSET " . $skip, ['s' => $per78['start_date']]);
+$acct78 = $fresh78();
+$admin->get('water/views/reading_entry.php');
+Checks::true('Reading Entry: the Previous Reading box can be opened for typing, with its note and Use the last reading; the batch column and its note', $admin->status === 200
+    && str_contains($admin->body, 'id="prevReading"') && str_contains($admin->body, 'id="prevNote"') && str_contains($admin->body, 'id="prevReset"') && str_contains($admin->body, 'id="batchPrevLegend"')
+    && str_contains($admin->body, "payload.prev_reading = Number(rawPrev)") && str_contains($admin->body, 'item.prev_reading = Number(prevRaw)'));
+$admin->get('water/process/getMemberReadingData.php?member_id=' . $acct78 . '&period_id=' . $p78);
+$d78 = (array)$admin->json;
+Checks::true('an account of the new system read for the first time: its box can be typed, 2 times left', ($d78['prev_editable'] ?? null) === true && (int)($d78['prev_typed_left'] ?? -1) === 2
+    && ($d78['prev_typed'] ?? null) === false && str_contains((string)($d78['prev_note'] ?? ''), '2 more times'), substr($admin->body, 0, 300));
+$admin->postJson('water/process/saveIndividualReading.php', ['period_id' => $p78, 'member_id' => $acct78, 'pres_reading' => 2018, 'prev_reading' => 2000]);
+$r78 = $row('SELECT * FROM bill_readings WHERE member_id = :m AND period_id = :p', ['m' => $acct78, 'p' => $p78]);
+Checks::true('saved with the previous reading typed (2,000): 18 m3, marked typed', ($admin->json['success'] ?? false) === true && ($admin->json['prev_reading_typed'] ?? null) === true
+    && $r78 && (int)$r78['prev_reading'] === 2000 && (int)$r78['consumption'] === 18 && (int)$r78['prev_reading_typed'] === 1, substr($admin->body, 0, 300));
+$admin->get('water/process/getPeriodReadings.php?period_id=' . $p78);
+$pr78 = array_values(array_filter((array)($admin->json['readings'] ?? []), fn($x) => (int)$x['member_id'] === $acct78));
+Checks::true('...Recorded Readings carries the mark (typed)', $pr78 && (int)$pr78[0]['prev_reading_typed'] === 1);
+// two times used by the account (one more typed in an earlier reading), then locked
+DB::run('UPDATE bill_readings SET prev_reading_typed = 1 WHERE reading_id = (SELECT x.reading_id FROM (SELECT reading_id FROM bill_readings WHERE member_id = :m AND period_id <> :p ORDER BY reading_id LIMIT 1) x)', ['m' => $acct78, 'p' => $p78]);
+$used78 = wr_typed_previous_used(DB::pdo(), $acct78);
+$admin->get('water/process/getMemberReadingData.php?member_id=' . $acct78 . '&period_id=' . $p78);
+Checks::true('the unposted typed reading can still be changed (the same time), whatever is left', ($admin->json['prev_editable'] ?? null) === true && ($admin->json['prev_typed'] ?? null) === true);
+if ($used78 >= 2) {
+    $admin->postJson('water/process/saveIndividualReading.php', ['period_id' => $p78, 'member_id' => $acct78, 'pres_reading' => 2018, 'prev_reading' => 2001, 'reading_id' => (int)$r78['reading_id']]);
+    Checks::true('...changed to 2,001: allowed', ($admin->json['success'] ?? false) === true && (int)$q('SELECT prev_reading FROM bill_readings WHERE reading_id = :r', ['r' => $r78['reading_id']]) === 2001, substr($admin->body, 0, 200));
+}
+$acct78b = $fresh78(1);
+DB::run('UPDATE bill_readings SET prev_reading_typed = 1 WHERE member_id = :m', ['m' => $acct78b]);
+$n78 = (int)$q('SELECT COUNT(*) FROM bill_readings WHERE member_id = :m', ['m' => $acct78b]);
+if ($n78 < 2) {
+    // an account without two readings on file: two typed readings of an earlier period made for it
+    foreach (DB::column('SELECT period_id FROM bill_periods WHERE period_id <> :p AND bp_code NOT LIKE \'FORMER-%\' ORDER BY start_date LIMIT ' . (2 - $n78), ['p' => $p78]) as $i => $pp) {
+        DB::run('INSERT INTO bill_readings (global_ref_number, period_id, member_id, prev_reading, prev_reading_typed, pres_reading, consumption, is_billed, is_paid, amount_due, created_at, updated_at)
+                 VALUES (NULL, :p, :m, 0, 1, 0, 0, 1, 1, 0, NOW(), NOW())', ['p' => $pp, 'm' => $acct78b]);
+    }
+}
+$admin->get('water/process/getMemberReadingData.php?member_id=' . $acct78b . '&period_id=' . $p78);
+Checks::true('an account whose previous reading was typed twice: the box is locked, Locked said', ($admin->json['prev_editable'] ?? null) === false && (int)($admin->json['prev_typed_left'] ?? -1) === 0
+    && str_starts_with((string)($admin->json['prev_note'] ?? ''), 'Locked'), substr($admin->body, 0, 300));
+$admin->postJson('water/process/saveIndividualReading.php', ['period_id' => $p78, 'member_id' => $acct78b, 'pres_reading' => 999999, 'prev_reading' => 999990]);
+Checks::true('...a typed previous reading sent anyway is refused by the server (422), nothing saved', $admin->status === 422 && str_contains((string)($admin->json['message'] ?? ''), 'already typed twice')
+    && (int)$q('SELECT COUNT(*) FROM bill_readings WHERE member_id = :m AND period_id = :p', ['m' => $acct78b, 'p' => $p78]) === 0, substr($admin->body, 0, 300));
+DB::run("UPDATE water_accounts SET zone = 1 WHERE pkey = :m AND (zone IS NULL OR TRIM(CAST(zone AS CHAR)) IN ('', '0'))", ['m' => $acct78]);
+$zone78 = (string)$q('SELECT zone FROM water_accounts WHERE pkey = :m', ['m' => $acct78]);
+$admin->get('water/process/getBatchMembers.php?period_id=' . $p78 . '&zone=' . urlencode($zone78));
+$bm78 = array_values(array_filter((array)($admin->json['members'] ?? []), fn($x) => (int)$x['pkey'] === $acct78));
+Checks::true('Batch Reading: each row says whether its Prev Reading can be typed (the typed one marked)', $bm78 && ($bm78[0]['prev_typed'] ?? null) === true && array_key_exists('prev_editable', $bm78[0])
+    && array_key_exists('prev_note', $bm78[0]), substr($admin->body, 0, 200));
+foreach (['water/views/reading_history.php', 'water/views/billing_history.php'] as $page78) {
+    $admin->get($page78);
+    Checks::true(basename($page78) . ': a typed previous reading is marked "typed"', $admin->status === 200 && str_contains($admin->body, "Number(r.prev_reading_typed) === 1") && !$bad64($admin->body));
+}
+
+// Collections (Cashier) > Bill this member now > Reading Entry
+$cashAcct78 = $fresh78(2);
+$admin->get('water/views/water_bills_collection.php?member_id=' . $cashAcct78);
+Checks::true('Collections (Cashier): Reading Entry in Bill this member now, first, with its window', $admin->status === 200 && (bool)preg_match('/<div class="qb-bar-btns">\s*(?:<\?php[^>]*>)?\s*<button type="button" class="qb-btn" data-qb="reading">/', $admin->body)
+    && str_contains($admin->body, 'data-qb-pane="reading"') && str_contains($admin->body, 'id="qbrPeriod"') && str_contains($admin->body, 'id="qbrPrev"') && str_contains($admin->body, 'id="qbrPres"') && !$bad64($admin->body));
+$admin->get('water/process/collectionReadingBill.php?action=form&member_id=' . $cashAcct78, $xhr);
+$f78 = (array)$admin->json;
+$fp78 = array_values(array_filter((array)($f78['periods'] ?? []), fn($x) => (int)$x['period_id'] === $p78));
+Checks::true('its form: the open periods, the one ended without a reading of the account chosen first, its previous reading typeable', ($f78['success'] ?? false) === true && (int)($f78['first'] ?? 0) === $p78
+    && $fp78 && $fp78[0]['can_bill'] === true && $fp78[0]['state'] === 'none' && $fp78[0]['prev_editable'] === true && (int)$fp78[0]['term_days'] >= 1, substr($admin->body, 0, 400));
+$open78 = array_values(array_filter((array)($f78['periods'] ?? []), fn($x) => $x['state'] === 'not_ended'));
+Checks::true('...a period not ended yet is listed but cannot be billed', !$open78 || ($open78[0]['can_bill'] === false && str_contains($open78[0]['why'], 'posted after the period ends')));
+$admin->get('water/process/collectionReadingBill.php?action=preview&member_id=' . $cashAcct78 . '&prev=3000&pres=3021', $xhr);
+$exp78 = compute_water_billing_details(DB::pdo(), $cashAcct78, 21, false, false)['amount_due'];
+Checks::true('the bill worked out as the reading is typed (21 m3: the account\'s tariff)', ($admin->json['success'] ?? false) === true && (int)$admin->json['consumption'] === 21 && round((float)$admin->json['amount_due'], 2) === round((float)$exp78, 2), substr($admin->body, 0, 200));
+$cls78 = (int)$q('SELECT id FROM classes WHERE is_active = 1 ORDER BY id LIMIT 1');
+$body78 = ['action' => 'save', 'member_id' => $cashAcct78, 'period_id' => $p78, 'reading_id' => '', 'prev_reading' => '3000', 'pres_reading' => '3021', 'billing_date' => $today,
+    'term_days' => '15', 'class_id' => (string)$cls78];
+$admin->post('water/process/collectionReadingBill.php', $body78, $xhr);
+Checks::true('...saved without the form token: refused, nothing saved', $admin->status === 403 && (int)$q('SELECT COUNT(*) FROM bill_readings WHERE member_id = :m AND period_id = :p', ['m' => $cashAcct78, 'p' => $p78]) === 0, substr($admin->body, 0, 200));
+$admin->post('water/process/collectionReadingBill.php', array_merge($body78, ['billing_date' => '2001-01-01', 'csrf_token' => $admin->csrf()]), $xhr);
+Checks::true('...a bill date before the end of the period: refused in words, nothing saved (one transaction)', $admin->status === 422 && str_contains((string)($admin->json['error'] ?? ''), 'earlier than the period end')
+    && (int)$q('SELECT COUNT(*) FROM bill_readings WHERE member_id = :m AND period_id = :p', ['m' => $cashAcct78, 'p' => $p78]) === 0, substr($admin->body, 0, 200));
+$admin->post('water/process/collectionReadingBill.php', $body78 + ['csrf_token' => $admin->csrf()], $xhr);
+$b78 = $row('SELECT * FROM bill_readings WHERE member_id = :m AND period_id = :p', ['m' => $cashAcct78, 'p' => $p78]);
+Checks::true('saved: the reading (previous typed 3,000, present 3,021) posted at once as the water bill, the period end + 15 days, the class', ($admin->json['success'] ?? false) === true && $b78
+    && (int)$b78['is_billed'] === 1 && (int)$b78['prev_reading_typed'] === 1 && (int)$b78['consumption'] === 21 && $b78['due_date'] === date('Y-m-d', strtotime(substr($per78['end_date'], 0, 10) . ' +15 days'))
+    && (int)$b78['term_days'] === 15 && (int)$b78['class_id'] === $cls78 && round((float)$b78['amount_due'], 2) === round((float)$exp78, 2) && (int)($admin->json['reading_id'] ?? 0) === (int)$b78['reading_id'], substr($admin->body, 0, 400));
+$inv78 = WaterPosting::billPostings('water', (int)($b78['reading_id'] ?? 0));
+Checks::true('...its invoice posted, balanced', count($inv78) === 1 && $txnBalanced((int)$inv78[0]['txn_id']) && round((float)$inv78[0]['total'], 2) === round((float)$exp78, 2));
+$admin->get('water/process/getAllReceivables.php?member_id=' . $cashAcct78, $xhr);
+$rc78 = array_values(array_filter((array)($admin->json['items'] ?? $admin->json ?? []), fn($x) => is_array($x) && ($x['db_type'] ?? '') === 'water' && (int)($x['db_id'] ?? 0) === (int)($b78['reading_id'] ?? -1)));
+Checks::true('...listed in the receivables of the collection, ready to be paid', (bool)$rc78, substr($admin->body, 0, 300));
+$admin->get('water/process/collectionReadingBill.php?action=form&member_id=' . $cashAcct78, $xhr);
+$fp78 = array_values(array_filter((array)($admin->json['periods'] ?? []), fn($x) => (int)$x['period_id'] === $p78));
+Checks::true('...the period is billed now: not offered again', $fp78 && $fp78[0]['state'] === 'posted' && $fp78[0]['can_bill'] === false);
+$admin->post('water/process/collectionReadingBill.php', $body78 + ['csrf_token' => $admin->csrf()], $xhr);
+Checks::true('...saved again: refused (already billed)', $admin->status >= 400 && str_contains((string)($admin->json['error'] ?? ''), 'already billed'), substr($admin->body, 0, 200));
+$casId78 = (int)$q("SELECT id FROM users WHERE username = 'cashier'");
+$casMay78 = Access::can('water.reading_entry', 'create', $casId78) && Access::can('water.generate_soa', 'view', $casId78)
+    && (Access::can('water.generate_soa', 'create', $casId78) || Access::can('water.generate_soa', 'edit', $casId78));
+$cas->get('water/process/collectionReadingBill.php?action=form&member_id=' . $cashAcct78, $xhr);
+Checks::true('the cashier ' . ($casMay78 ? 'with' : 'without') . ' the rights of Reading Entry and Post Billing: ' . ($casMay78 ? 'may bill a reading' : 'refused, and no button'),
+    $casMay78 ? $cas->status === 200 : ($cas->status === 403 || $cas->status === 302), $cas->status . ' ' . substr($cas->body, 0, 200));
+
+// Imported Records > Delete selected
+$admin->get($ir . '&kind=water');
+Checks::true('Imported Records: a box to tick on each record, the box of the page, the bar and the window of Delete selected', $admin->status === 200 && str_contains($admin->body, 'class="form-check-input imr-sel"')
+    && str_contains($admin->body, 'data-imr-selpage') && str_contains($admin->body, 'data-bulk-delete') && str_contains($admin->body, 'id="imrBulk"') && str_contains($admin->body, 'imported_records_bulk.js') && !$bad64($admin->body));
+$admin->get($ir . '&kind=water&a=bulk_ids', ['Accept: application/json']);
+$ids78 = array_map('intval', (array)($admin->json['ids'] ?? []));
+Checks::true('Choose all found: the ids of the records on file the filters find', $admin->status === 200 && count($ids78) === (int)($admin->json['total'] ?? -1) && (int)($admin->json['chunk'] ?? 0) === ImportedRecords::BULK_CHUNK, substr($admin->body, 0, 200));
+$del78 = [];
+foreach ($ids78 as $lid) {
+    if (ImportedRecords::bill($lid)['lock'] === null) {
+        $del78[] = $lid;
+    }
+    if (count($del78) === 2) {
+        break;
+    }
+}
+$irPost($cas, ['a' => 'bulk_delete', 'kind' => 'water', 'ids' => implode(',', $del78), 'reason' => 'The cashier tries to delete']);
+$casDel78 = Access::can('coop.imported_records', 'delete', $casId78);
+Checks::true('...a user without the Delete right is refused', $casDel78 || in_array($cas->status, [403, 422], true), $cas->status . ' ' . substr($cas->body, 0, 200));
+$irPost($admin, ['a' => 'bulk_delete', 'kind' => 'water', 'ids' => implode(',', $del78), 'reason' => 'no']);
+Checks::true('...without a reason: refused', $admin->status === 422 && str_contains((string)($admin->json['error'] ?? ''), 'reason'));
+$irPost($admin, ['a' => 'bulk_delete', 'kind' => 'water', 'ids' => implode(',', $del78) . ',999999999', 'reason' => 'Uploaded twice by mistake', 'last' => '1', 'total_deleted' => '0', 'total_failed' => '0']);
+Checks::true('...the two deleted at once (each with its reason), one not on file listed with why', $admin->status === 200 && count((array)($admin->json['deleted'] ?? [])) === count($del78)
+    && count((array)($admin->json['failed'] ?? [])) === 1 && (int)$admin->json['failed'][0]['id'] === 999999999
+    && (int)$q("SELECT COUNT(*) FROM import_corrections WHERE kind = 'water' AND action = 'delete' AND reason = 'Uploaded twice by mistake'") === count($del78), substr($admin->body, 0, 300));
+$admin->get($ir . '&kind=water');
+Checks::true('...the page says so when shown again', str_contains($admin->body, count($del78) . ' imported bill balances were deleted; 1 could not be deleted.'));
+
+// New member: why it cannot be saved
+$admin->get('index.php?p=coop.member');
+Checks::true('New member: the form names why it cannot be saved (the window of the boxes missing, on whichever tab)', $admin->status === 200 && str_contains($admin->body, 'data-save-problems data-save-problems-check="memberSaveCheck"')
+    && str_contains($admin->body, 'data-save-title="The member cannot be added yet"') && str_contains($admin->body, 'window.memberSaveCheck = function'));
+$used78no = (string)$q('SELECT member_no FROM members ORDER BY id LIMIT 1');
+$admin->post('index.php?p=coop.member', ['_csrf' => $admin->csrf(), 'action' => 'save', 'save' => '1', 'member_kind' => 'individual', 'member_no' => $used78no, 'last_name' => 'Prompt', 'first_name' => 'Seventyeight',
+    'member_type_id' => (string)$q('SELECT id FROM member_types WHERE is_active = 1 ORDER BY id LIMIT 1'), 'branch_id' => (string)Coop::defaultBranchId(), 'allow_duplicate' => '1']);
+Checks::true('...a refusal of the server comes back in the window, with the box it is about (Member no.)', $admin->status === 200 && str_contains($admin->body, 'data-save-error="Member number ' . h($used78no) . ' is already used."')
+    && str_contains($admin->body, 'data-save-error-field="member_no"'), substr(strip_tags($admin->body), 0, 200));
+[$st78, , $app78] = $fetch77('assets/js/app.js');
+Checks::true('...the window itself (app.js): the boxes missing on a hidden tab no longer stop the save without a word', $st78 === 200 && str_contains($app78, 'window.SaveProblems') && str_contains($app78, "document.addEventListener('invalid'"));
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

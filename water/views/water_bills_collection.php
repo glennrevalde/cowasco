@@ -499,6 +499,8 @@ if (!function_exists('e')) {
                             <span>For a transaction not billed yet. The new bill is added to this collection, ready to be paid.</span>
                         </div>
                         <div class="qb-bar-btns">
+                            <?php // version 78 (workbook v35): the member's reading not recorded yet, typed and billed as the water bill ?>
+                            <?php if ($billingRights['reading']): ?><button type="button" class="qb-btn" data-qb="reading"><span class="qb-ico" aria-hidden="true"><i class="bi bi-speedometer2"></i></span>Reading Entry</button><?php endif; ?>
                             <?php if ($billingRights['installment']): ?><button type="button" class="qb-btn" data-qb="installment"><span class="qb-ico" aria-hidden="true"><i class="bi bi-calendar2-range"></i></span>Installment Billing</button><?php endif; ?>
                             <?php if ($billingRights['onetime']): ?><button type="button" class="qb-btn" data-qb="onetime"><span class="qb-ico" aria-hidden="true"><i class="bi bi-receipt"></i></span>One-Time Billing</button><?php endif; ?>
                             <?php if ($billingRights['sharecap']): ?><button type="button" class="qb-btn" data-qb="sharecap"><span class="qb-ico" aria-hidden="true"><i class="bi bi-piggy-bank"></i></span>Fixed Share Capital Billing</button><?php endif; ?>
@@ -745,7 +747,53 @@ if (!function_exists('e')) {
                 </div>
                 <?php endif; ?>
 
-                <?php if ($billingRights['installment'] || $billingRights['onetime']): ?>
+                <?php if ($billingRights['reading']): ?>
+                <!-- version 78 (workbook v35): Reading Entry, the reading of an open period that has ended, posted at once -->
+                <div class="qb-pane" data-qb-pane="reading" hidden>
+                    <div class="qb-empty" id="qbrEmpty" hidden></div>
+                    <div id="qbrForm">
+                        <div class="qb-field">
+                            <label class="qb-label" for="qbrPeriod">Billing period</label>
+                            <select id="qbrPeriod" data-no-search="true"></select>
+                            <span class="qb-hint" id="qbrPeriodNote"></span>
+                        </div>
+                        <div class="qb-reading">
+                            <div class="qb-field">
+                                <label class="qb-label" for="qbrPrev">Previous reading (m&sup3;)</label>
+                                <input class="qb-input mono" type="number" id="qbrPrev" min="0" step="1" inputmode="numeric" readonly aria-describedby="qbrPrevNote">
+                            </div>
+                            <div class="qb-field">
+                                <label class="qb-label" for="qbrPres">Present reading (m&sup3;)</label>
+                                <input class="qb-input mono" type="number" id="qbrPres" min="0" step="1" inputmode="numeric" placeholder="0">
+                            </div>
+                            <div class="qb-field">
+                                <span class="qb-label">Consumed</span>
+                                <div class="qb-static mono" id="qbrCons">&mdash;</div>
+                            </div>
+                            <div class="qb-reading-note qb-full"><span id="qbrPrevNote"></span> <button type="button" class="qb-link" id="qbrPrevReset" hidden>Use the last reading</button></div>
+                        </div>
+                        <div class="qb-reading-bill" id="qbrBill" aria-live="polite"></div>
+                        <div class="qb-sep"></div>
+                        <div class="qb-grid is-3">
+                            <div class="qb-field">
+                                <label class="qb-label" for="qbrDate">Bill date</label>
+                                <input class="qb-input" type="date" id="qbrDate">
+                            </div>
+                            <div class="qb-field">
+                                <label class="qb-label" for="qbrTerm">Term (days)</label>
+                                <input class="qb-input mono" type="number" id="qbrTerm" min="1" max="3650" step="1">
+                            </div>
+                            <div class="qb-field">
+                                <span class="qb-label">Due date</span>
+                                <div class="qb-static" id="qbrDue">&mdash;</div>
+                            </div>
+                            <span class="qb-hint qb-full" id="qbrDateNote"></span>
+                        </div>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <?php if ($billingRights['installment'] || $billingRights['onetime'] || $billingRights['reading']): ?>
                 <div class="qb-class" id="qbClassWrap" hidden><?= render_water_class_field(null, true, 'qbClass', 'qb_class_id', 'qb-class-select', 'Class of the bill') ?></div>
                 <?php endif; ?>
             </div>
@@ -1164,6 +1212,7 @@ async function processPayment() {
  * before stays ticked.
  */
 const QB_NEW = {
+    reading: res => item => item.db_type === 'water' && Number(item.db_id) === Number(res.reading_id),
     installment: res => item => item.db_type === 'installment' && Number(item.group_id) === Number(res.installment_id),
     onetime: res => item => item.db_type === 'onetime' && (res.bill_ids || []).map(Number).includes(Number(item.db_id)),
     sharecap: res => item => item.db_type === 'sharecap' && Number(item.group_id) === Number(res.plan_id),
@@ -1174,7 +1223,8 @@ async function billSaved(kind, res) {
     const next = kind === 'installment'
         ? (n ? (n === 1 ? ' Its payment is ticked below for this collection.' : ' Its first payment is ticked below; tick the others to collect them too.') : '')
         : (n ? (n === 1 ? ' The new bill is ticked below for this collection.' : ` The ${n} new bills are ticked below for this collection.`)
-             : (kind === 'sharecap' ? ' Nothing is due yet: the bill is listed here on its posting day.' : ''));
+             : (kind === 'sharecap' ? ' Nothing is due yet: the bill is listed here on its posting day.'
+                : (kind === 'reading' ? ' Nothing is due on it (zero amount), so it is not listed for payment.' : '')));
     showAlert('success', said + next);
 }
 document.querySelectorAll('[data-qb]').forEach(btn => btn.addEventListener('click', () => {

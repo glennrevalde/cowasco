@@ -26,6 +26,11 @@ declare(strict_types=1);
  * it is voided and the corrected invoice "<no>-Rn" posted, on the bill date, against the Legacy Water Balances Clearing
  * account (an opening balance), as the upload made it. A period closed refuses either. Every correction is kept in
  * import_corrections with what it was, what it became, the voucher or invoices and the reason, and in the audit trail.
+ *
+ * Version 78 (workbook v35): many records of a kind deleted at once (Delete selected): the records ticked, or every one
+ * the filters find, with one reason. Each record is deleted on its own as Delete deletes it (its own voucher or voided
+ * invoice, its line in import_corrections and in the audit trail); a record that can no longer be deleted is left as it
+ * is and listed with why (deleteMany).
  */
 final class ImportedRecords
 {
@@ -40,6 +45,10 @@ final class ImportedRecords
     ];
 
     public const PAGE_ROWS = 50;
+
+    /** The most records one Delete selected takes (every record the filters find), and how many go in one request */
+    public const BULK_MAX = 20000;
+    public const BULK_CHUNK = 50;
 
     /** a reason shorter than this is not a reason */
     public const MIN_REASON = 5;
@@ -440,6 +449,106 @@ final class ImportedRecords
         return implode('; ', $parts);
     }
 
+    // ================================================================== Delete selected (version 78, workbook v35)
+
+    /**
+     * The records still on file that the filters find, in the order of the list (at most BULK_MAX): the ids Delete
+     * selected takes when every record found is chosen. Whether each one can still be deleted is checked as it is deleted.
+     *
+     * @return array{ids:int[], total:int}
+     */
+    public static function ids(string $kind, array $f): array
+    {
+        if (!isset(self::KINDS[$kind])) {
+            fail('Unknown kind of record.');
+        }
+        $f = ['status' => 'open'] + self::filters($kind, $f);
+        $f['status'] = 'open';
+        $x = self::query($kind, $f);
+        if (!$x) {
+            return ['ids' => [], 'total' => 0];
+        }
+        $total = (int)DB::value('SELECT COUNT(*) ' . $x['from'], $x['params']);
+        $ids = array_map('intval', DB::column('SELECT ' . $x['id'] . ' ' . $x['from'] . ' ORDER BY ' . $x['order'] . ' LIMIT ' . self::BULK_MAX, $x['params']));
+        return ['ids' => $ids, 'total' => $total];
+    }
+
+    /**
+     * Deletes many records of a kind with one reason, each on its own as its Delete does (deleteSavings, deleteTd,
+     * deleteLoan, deleteBill): its voucher, its line in import_corrections and the audit trail. A record that cannot be
+     * deleted (corrected since, collected on, printed on its passbook, a closed period ...) stays as it is and is listed
+     * with why; the others are deleted all the same.
+     *
+     * @return array{deleted: array<int, array{id:int, message:string}>, failed: array<int, array{id:int, ref:string, error:string}>}
+     */
+    public static function deleteMany(string $kind, array $ids, string $reason): array
+    {
+        if (!isset(self::KINDS[$kind])) {
+            fail('Unknown kind of record.');
+        }
+        $reason = self::reason($reason);
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($i) => $i > 0)));
+        if (!$ids) {
+            fail('Tick the records to delete first.');
+        }
+        if (count($ids) > self::BULK_CHUNK) {
+            fail('At most ' . self::BULK_CHUNK . ' records are deleted in one request.');
+        }
+        @set_time_limit(300);
+        $out = ['deleted' => [], 'failed' => []];
+        foreach ($ids as $id) {
+            try {
+                $r = match ($kind) {
+                    'savings' => self::deleteSavings($id, $reason),
+                    'td' => self::deleteTd($id, $reason),
+                    'loans' => self::deleteLoan($id, $reason),
+                    'water' => self::deleteBill($id, $reason),
+                };
+                $out['deleted'][] = ['id' => $id, 'message' => (string)$r['message']];
+            } catch (UserError $e) {
+                if (DB::inTransaction()) {
+                    DB::rollBack();
+                }
+                $out['failed'][] = ['id' => $id, 'ref' => self::refOf($kind, $id), 'error' => $e->getMessage()];
+            } catch (Throwable $e) {
+                if (DB::inTransaction()) {
+                    DB::rollBack();
+                }
+                error_log('[ImportedRecords::deleteMany] ' . $kind . ' ' . $id . ': ' . $e->getMessage());
+                $out['failed'][] = ['id' => $id, 'ref' => self::refOf($kind, $id), 'error' => 'It could not be deleted (an error of the server; it is noted in the error log).'];
+            }
+        }
+        return $out;
+    }
+
+    /** A record in a few words (its number and member), for the list of the records that were not deleted */
+    public static function refOf(string $kind, int $id): string
+    {
+        try {
+            switch ($kind) {
+                case 'savings':
+                    $r = DB::row('SELECT a.account_no, m.full_name FROM sav_txns s JOIN sav_accounts a ON a.id = s.account_id JOIN members m ON m.id = a.member_id WHERE s.id = :i', ['i' => $id]);
+                    return $r ? 'Account ' . $r['account_no'] . ', ' . $r['full_name'] : 'Savings balance #' . $id;
+                case 'td':
+                    $r = DB::row('SELECT t.certificate_no, m.full_name FROM td_placements t JOIN sav_accounts a ON a.id = t.account_id JOIN members m ON m.id = a.member_id WHERE t.id = :i', ['i' => $id]);
+                    return $r ? 'Time deposit ' . $r['certificate_no'] . ', ' . $r['full_name'] : 'Time deposit #' . $id;
+                case 'loans':
+                    $r = DB::row('SELECT l.loan_no, m.full_name FROM loan_accounts l JOIN members m ON m.id = l.member_id WHERE l.id = :i', ['i' => $id]);
+                    return $r ? 'Loan ' . $r['loan_no'] . ', ' . $r['full_name'] : 'Loan #' . $id;
+                default:
+                    if (!self::waterReady()) {
+                        return 'Bill balance #' . $id;
+                    }
+                    $r = DB::row("SELECT u.upload_no, l.line_no, w.account_number, CONCAT_WS(', ', NULLIF(w.lastname, ''), NULLIF(w.firstname, '')) AS name
+                                    FROM water_balance_upload_lines l JOIN water_balance_uploads u ON u.upload_id = l.upload_id
+                                    LEFT JOIN water_accounts w ON w.pkey = l.water_account_id WHERE l.line_id = :i", ['i' => $id]);
+                    return $r ? trim(($r['name'] ?: 'Account ' . $r['account_number']) . ' (' . $r['upload_no'] . ', line ' . $r['line_no'] . ')') : 'Bill balance #' . $id;
+            }
+        } catch (Throwable $e) {
+            return '#' . $id;
+        }
+    }
+
     /**
      * The records the filters find as a table, for Print (its print preview offers Save as PDF) and Export to Excel:
      * title, showing (the filters in words), cols (key => [label, type: text | money | date, print: false for a column of
@@ -621,7 +730,8 @@ final class ImportedRecords
             }
         }
         return ['select' => $select, 'from' => $from . ($where ? ' AND ' . implode(' AND ', $where) : ''), 'params' => $params, 'order' => $order,
-            'src' => $srcExpr, 'product' => $prod, 'product_code' => $prodCode, 'product_name' => $prodName];
+            'src' => $srcExpr, 'product' => $prod, 'product_code' => $prodCode, 'product_name' => $prodName,
+            'id' => ['savings' => 's.id', 'td' => 't.id', 'loans' => 'l.id', 'water' => 'l.line_id'][$kind]];
     }
 
     // ================================================================== savings

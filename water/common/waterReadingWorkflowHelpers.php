@@ -149,6 +149,123 @@ if (!function_exists('wr_derive_previous_reading')) {
     }
 }
 
+/*
+ * The Previous Reading typed by the user (version 78, workbook v35): for the migration from the former system, where
+ * the meter already shows a reading the new system does not know, the previous reading of a reading can be typed
+ * instead of taken from the account's last reading. An account allows it at most WR_TYPED_PREVIOUS_MAX times (its
+ * readings with bill_readings.prev_reading_typed = 1, a deleted bill not counted); after that the previous reading is
+ * locked to the last reading and only the present reading is typed. Changing the typed previous reading of an unposted
+ * reading that is already one of them is not another time. Typing the reading the account would take anyway is not a
+ * time either.
+ */
+if (!defined('WR_TYPED_PREVIOUS_MAX')) {
+    define('WR_TYPED_PREVIOUS_MAX', 2);
+}
+
+if (!function_exists('wr_typed_previous_ready')) {
+    /** False until database/migrations/2027_06_27_typed_previous_reading.sql has been run */
+    function wr_typed_previous_ready(PDO $pdo): bool
+    {
+        static $ready = [];
+        $key = spl_object_hash($pdo);
+        if (!isset($ready[$key])) {
+            try {
+                $pdo->query('SELECT COUNT(prev_reading_typed) FROM bill_readings WHERE 1 = 0');
+                $ready[$key] = true;
+            } catch (Throwable $e) {
+                $ready[$key] = false;
+            }
+        }
+        return $ready[$key];
+    }
+}
+
+if (!function_exists('wr_typed_previous_used')) {
+    /** How many readings of the account had their previous reading typed (a deleted bill and $exceptReadingId left out) */
+    function wr_typed_previous_used(PDO $pdo, int $memberId, ?int $exceptReadingId = null): int
+    {
+        if (!wr_typed_previous_ready($pdo)) {
+            return 0;
+        }
+        $sql = "SELECT COUNT(*) FROM bill_readings
+                 WHERE member_id = ? AND prev_reading_typed = 1
+                   AND COALESCE(bill_lifecycle_status, 'active') <> 'deleted'";
+        $args = [$memberId];
+        if ($exceptReadingId) {
+            $sql .= ' AND reading_id <> ?';
+            $args[] = $exceptReadingId;
+        }
+        $st = $pdo->prepare($sql);
+        $st->execute($args);
+        return (int)$st->fetchColumn();
+    }
+}
+
+if (!function_exists('wr_typed_previous_used_map')) {
+    /** member id => readings with the previous reading typed, the reading of $periodId left out (for a batch) */
+    function wr_typed_previous_used_map(PDO $pdo, array $memberIds, int $periodId): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $memberIds))));
+        if (!$ids || !wr_typed_previous_ready($pdo)) {
+            return [];
+        }
+        $out = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $st = $pdo->prepare("SELECT member_id, COUNT(*) FROM bill_readings
+                                  WHERE member_id IN (" . implode(',', array_fill(0, count($chunk), '?')) . ")
+                                    AND prev_reading_typed = 1 AND period_id <> ?
+                                    AND COALESCE(bill_lifecycle_status, 'active') <> 'deleted'
+                                  GROUP BY member_id");
+            $st->execute(array_merge($chunk, [$periodId]));
+            foreach ($st->fetchAll(PDO::FETCH_NUM) as [$member, $n]) {
+                $out[(int)$member] = (int)$n;
+            }
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('wr_typed_previous_state')) {
+    /**
+     * What the Previous Reading box of an account shows for a period: the reading it takes from the last reading
+     * ($derived), the one of the unposted reading of the period when that was typed, and whether it can be typed.
+     *   $current   the account's reading of the period (or null): reading_id, prev_reading, prev_reading_typed, and
+     *              whether it can still be changed ($currentMutable)
+     *   $used      the account's typed readings, that one left out
+     */
+    function wr_typed_previous_state(bool $ready, int $derived, ?array $current, bool $currentMutable, int $used): array
+    {
+        $typed = $ready && $current && (int)($current['prev_reading_typed'] ?? 0) === 1;
+        $max = WR_TYPED_PREVIOUS_MAX;
+        $left = max(0, $max - $used);
+        $editable = $ready && (!$current || $currentMutable) && ($typed || $left > 0);
+        if (!$ready) {
+            $note = 'Typing the previous reading needs the database update 2027_06_27_typed_previous_reading.sql.';
+        } elseif ($current && !$currentMutable) {
+            $note = $typed ? 'Typed for this reading (posted, so it stays).' : 'From the account\'s last reading.';
+        } elseif ($typed) {
+            $note = 'Typed for this reading. It can be changed while the reading is not posted.'
+                . ($left > 0 ? '' : ' The account has no other time left.');
+        } elseif ($left > 0) {
+            $note = 'From the account\'s last reading. For the migration from the former system it can be typed '
+                . ($left === 1 ? 'one more time' : $left . ' more times') . ' for this account.';
+        } else {
+            $note = 'Locked: it was already typed ' . ($max === 2 ? 'twice' : $max . ' times') . ' for this account, so it comes from the last reading.';
+        }
+        return [
+            'derived' => $derived,
+            'previous' => $typed ? (int)$current['prev_reading'] : $derived,
+            'typed' => $typed,
+            'used' => $used,
+            'left' => $left,
+            'max' => $max,
+            'editable' => $editable,
+            'ready' => $ready,
+            'note' => $note,
+        ];
+    }
+}
+
 if (!function_exists('wr_fetch_current_for_update')) {
     function wr_fetch_current_for_update(PDO $pdo, int $memberId, int $periodId): ?array
     {
@@ -245,6 +362,10 @@ if (!function_exists('wr_existing_snapshot_details')) {
 if (!function_exists('wr_save_draft_reading')) {
     /**
      * Save one reading inside an already-open caller transaction.
+     *
+     * $previousInput (version 78): the Previous Reading typed by the user, or null to take it from the account's last
+     * reading (an unposted reading whose previous reading was typed keeps it). A typed reading other than the last one
+     * is allowed WR_TYPED_PREVIOUS_MAX times an account (wr_typed_previous_state).
      */
     function wr_save_draft_reading(
         PDO $pdo,
@@ -255,7 +376,8 @@ if (!function_exists('wr_save_draft_reading')) {
         string $encodedBy,
         int $userId,
         ?int $expectedReadingId = null,
-        ?array $batchFilter = null
+        ?array $batchFilter = null,
+        $previousInput = null
     ): array {
         $entryMode = strtoupper($entryMode);
         if (!in_array($entryMode, ['INDIVIDUAL', 'BATCH'], true)) {
@@ -279,18 +401,45 @@ if (!function_exists('wr_save_draft_reading')) {
         }
 
         $previousInfo = wr_derive_previous_reading($pdo, $memberId, $period);
-        $previous = (int)$previousInfo['reading'];
+        $derived = (int)$previousInfo['reading'];
+        $previous = $derived;
+        // the previous reading typed by the user (version 78): the member row is locked above, so two saves of the
+        // account count its typed readings one after the other
+        $typedReady = wr_typed_previous_ready($pdo);
+        $existingTyped = $existing && $typedReady && (int)($existing['prev_reading_typed'] ?? 0) === 1;
+        $typed = false;
+        if ($previousInput !== null && trim((string)$previousInput) !== '') {
+            $wanted = wr_parse_whole_reading($previousInput, 'Previous reading');
+            if ($wanted !== $derived) {
+                if (!$typedReady) {
+                    throw new InvalidArgumentException('Typing the previous reading needs the database update 2027_06_27_typed_previous_reading.sql first.');
+                }
+                if (!$existingTyped && wr_typed_previous_used($pdo, $memberId, $existing ? (int)$existing['reading_id'] : null) >= WR_TYPED_PREVIOUS_MAX) {
+                    throw new InvalidArgumentException(
+                        "The previous reading of this account was already typed " . (WR_TYPED_PREVIOUS_MAX === 2 ? 'twice' : WR_TYPED_PREVIOUS_MAX . ' times')
+                        . ", the most allowed: it is locked to the last reading ({$derived}). Only the present reading can be typed."
+                    );
+                }
+                $previous = $wanted;
+                $typed = true;
+            }
+        } elseif ($existingTyped) {
+            // saved again without the box (the batch of an older page, say): the typed previous reading stays
+            $previous = (int)$existing['prev_reading'];
+            $typed = true;
+        }
         $present = wr_parse_whole_reading($presentInput);
         if ($present < $previous) {
-            throw new InvalidArgumentException(
-                "Present reading {$present} cannot be lower than the server-derived previous reading {$previous}."
-            );
+            throw new InvalidArgumentException($typed
+                ? "Present reading {$present} cannot be lower than the previous reading typed, {$previous}."
+                : "Present reading {$present} cannot be lower than the server-derived previous reading {$previous}.");
         }
         $consumption = $present - $previous;
         $changed = !$existing
             || (int)$existing['prev_reading'] !== $previous
             || (int)$existing['pres_reading'] !== $present
-            || (int)$existing['consumption'] !== $consumption;
+            || (int)$existing['consumption'] !== $consumption
+            || $existingTyped !== $typed;
 
         $globalRef = $existing ? (int)($existing['global_ref_number'] ?? 0) : 0;
         if ($globalRef <= 0) {
@@ -298,6 +447,10 @@ if (!function_exists('wr_save_draft_reading')) {
         }
 
         if ($existing) {
+            if ($typedReady) {
+                $pdo->prepare('UPDATE bill_readings SET prev_reading_typed = ? WHERE reading_id = ? AND is_billed = 0 AND is_paid = 0')
+                    ->execute([$typed ? 1 : 0, (int)$existing['reading_id']]);
+            }
             $stmt = $pdo->prepare("
                 UPDATE bill_readings
                 SET prev_reading = ?,
@@ -350,6 +503,9 @@ if (!function_exists('wr_save_draft_reading')) {
                 $encodedBy,
             ]);
             $readingId = (int)$pdo->lastInsertId();
+            if ($typedReady && $typed) {
+                $pdo->prepare('UPDATE bill_readings SET prev_reading_typed = 1 WHERE reading_id = ?')->execute([$readingId]);
+            }
         }
 
         $details = null;
@@ -369,8 +525,10 @@ if (!function_exists('wr_save_draft_reading')) {
             'global_ref_number' => $globalRef,
             'period_id' => (int)$period['period_id'],
             'member_id' => $memberId,
-            'previous_reading_server_derived' => $previous,
+            'previous_reading_server_derived' => $derived,
             'previous_source' => $previousInfo['source'],
+            'previous_reading' => $previous,
+            'previous_reading_typed' => $typed,
             'present_reading' => $present,
             'consumption' => $consumption,
             'base_charge' => (float)($details['base_charge'] ?? 0),
@@ -386,6 +544,8 @@ if (!function_exists('wr_save_draft_reading')) {
             'global_ref_number' => $globalRef,
             'member_id' => $memberId,
             'prev_reading' => $previous,
+            'prev_reading_typed' => $typed,
+            'prev_reading_derived' => $derived,
             'pres_reading' => $present,
             'consumption' => $consumption,
             'base_charge' => (float)($details['base_charge'] ?? 0),

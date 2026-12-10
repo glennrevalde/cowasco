@@ -213,6 +213,7 @@ CREATE TABLE IF NOT EXISTS `bill_readings` (
   `period_id` int(11) NOT NULL,
   `member_id` int(11) NOT NULL,
   `prev_reading` int(11) NOT NULL DEFAULT 0,
+  `prev_reading_typed` tinyint(1) NOT NULL DEFAULT 0,
   `pres_reading` int(11) NOT NULL DEFAULT 0,
   `consumption` int(11) NOT NULL DEFAULT 0,
   `is_billed` tinyint(1) NOT NULL DEFAULT 0,

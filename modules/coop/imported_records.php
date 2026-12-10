@@ -14,6 +14,10 @@ declare(strict_types=1);
  * found, on file or deleted), the print preview with Save as PDF; and an imported loan's amortization schedule and
  * ledger (View Amortization, View Ledger) in a window, from its row or from the window that corrects it. Print and
  * export take the Print/Export right on the page.
+ * Version 78 (workbook v35): Delete selected, many records of a kind deleted at once (savings and share capital
+ * balances, loans, time deposits, water bill balances): the records ticked on the page, or every record the filters
+ * find, with one reason; each is deleted as its Delete deletes it, a few at a time, and the ones that can no longer be
+ * deleted are listed with why (ImportedRecords::deleteMany). It takes the Delete right on the page.
  */
 require_once __DIR__ . '/_coop.php';
 require_once __DIR__ . '/_loan_ledgers.php';
@@ -124,7 +128,7 @@ if ($ready && $a === 'loan_view') {
     }
     exit;
 }
-if ($ready && in_array($a, ['record', 'preview', 'save', 'delete', 'charge', 'uncharge', 'water_accounts'], true)) {
+if ($ready && in_array($a, ['record', 'preview', 'save', 'delete', 'charge', 'uncharge', 'water_accounts', 'bulk_ids', 'bulk_delete'], true)) {
     $json(function () use ($a, $pageKey, $recordOf, $kinds) {
         // the rights of the page: refused in words the window shows
         $need = function (string $right) use ($pageKey): void {
@@ -196,6 +200,27 @@ if ($ready && in_array($a, ['record', 'preview', 'save', 'delete', 'charge', 'un
                     'water' => ImportedRecords::deleteBill($id, $reason),
                 };
                 flash('success', $r['message']);
+                return $r;
+            case 'bulk_ids':
+                // version 78: every record still on file that the filters find, for Delete selected
+                $need('delete');
+                $found = ImportedRecords::ids($kind, ['q' => g('q'), 'src' => g('src'), 'product' => g('product')]);
+                return $found + ['max' => ImportedRecords::BULK_MAX, 'chunk' => ImportedRecords::BULK_CHUNK];
+            case 'bulk_delete':
+                // version 78: a few of the records chosen at a time; the page sends the next ones until all are done
+                $need('delete');
+                $ids = array_map('intval', array_filter(explode(',', (string)p('ids'))));
+                $r = ImportedRecords::deleteMany($kind, $ids, (string)p('reason'));
+                if (p('last') === '1') {
+                    $n = (int)p('total_deleted') + count($r['deleted']);
+                    $bad = (int)p('total_failed') + count($r['failed']);
+                    if ($n > 0) {
+                        flash('success', number_format($n) . ' imported ' . strtolower($kinds[$kind][1]) . ($n === 1 ? ' was' : 's were') . ' deleted'
+                            . ($bad > 0 ? '; ' . number_format($bad) . ' could not be deleted.' : '.'));
+                    } elseif ($bad > 0) {
+                        flash('warning', 'None of the ' . number_format($bad) . ' records chosen could be deleted.');
+                    }
+                }
                 return $r;
             case 'charge':
                 $need('edit');
@@ -321,7 +346,7 @@ if (Access::can('coop.consolidated_import', 'create')) {
 if (Access::can('coop.import', 'view')) {
     $actions[] = btn_link(url('coop.import'), 'Opening Balances Import', 'btn-outline-secondary', 'box-arrow-in-down');
 }
-coop_layout('Imported Records', ['actions' => implode(' ', $actions), 'js' => ['js/imported_records.js']]);
+coop_layout('Imported Records', ['actions' => implode(' ', $actions), 'js' => ['js/imported_records.js', 'js/imported_records_bulk.js']]);
 
 if (!$ready): ?>
   <div class="alert alert-warning">Run the database update <code>database/migrations/2027_05_30_imported_records.sql</code> first (see UPGRADE_v67.txt).</div>
@@ -362,8 +387,21 @@ $buttons = function (string $kind, array $r, bool $locked) use ($canEdit, $canDe
     }
     return $o . '</div>';
 };
+// version 78: Delete selected (the Delete right, the records on file)
+$bulk = $canDelete && $status !== 'deleted';
+$sel = function (string $kind, array $r, bool $locked, string $amount, string $ref) use ($bulk): string {
+    if (!$bulk) {
+        return '';
+    }
+    $id = (int)($kind === 'water' ? $r['line_id'] : $r['id']);
+    return '<td class="imr-sel-cell" data-label="Select"><input class="form-check-input imr-sel" type="checkbox" value="' . $id . '" data-amount="' . h(Dec::fix($amount)) . '"'
+        . ($locked ? ' disabled title="It can no longer be deleted"' : '') . ' aria-label="Select ' . h($ref) . '"></td>';
+};
+$selHead = $bulk ? '<th class="imr-sel-col"><input class="form-check-input" type="checkbox" data-imr-selpage aria-label="Select every record on this page that can be deleted"></th>' : '';
 $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, 'canDelete' => $canDelete, 'canPrint' => $canPrint, 'today' => today(), 'water' => url($pageKey, ['a' => 'water_accounts']),
-    'view' => url($pageKey, ['a' => 'loan_view'])];
+    'view' => url($pageKey, ['a' => 'loan_view']),
+    'bulk' => $bulk ? ['kind' => $kind, 'one' => $kinds[$kind][1], 'title' => $kinds[$kind][0], 'total' => (int)$list['total'], 'filters' => ['q' => $q, 'src' => $src, 'product' => $product],
+        'showing' => ImportedRecords::showing($kind, $f)] : null];
 ?>
 <div class="imr" id="imr" data-cfg="<?= h(json_encode($cfg, JSON_UNESCAPED_UNICODE)) ?>">
 
@@ -440,10 +478,11 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
     <div class="table-responsive">
       <table class="table table-sm align-middle mb-0 stack-sm imr-table imr-t-<?= h($kind) ?>">
         <?php if ($kind === 'savings'): ?>
-          <thead><tr><th>Member</th><th>Account</th><th>Imported</th><th class="text-end">Imported balance</th><th class="text-end">Balance now</th><th>Correction</th><th></th></tr></thead>
+          <thead><tr><?= $selHead ?><th>Member</th><th>Account</th><th>Imported</th><th class="text-end">Imported balance</th><th class="text-end">Balance now</th><th>Correction</th><th></th></tr></thead>
           <tbody>
           <?php foreach ($list['rows'] as $r): ?>
             <tr>
+              <?= $sel('savings', $r, $r['lock'] !== null, (string)$r['amount'], 'account ' . $r['account_no'] . ', ' . $r['full_name']) ?>
               <td data-label="Member"><strong><?= h($r['full_name']) ?></strong><span class="imr-sub"><?= h($r['member_no']) ?></span></td>
               <td data-label="Account"><span class="imr-no"><?= h($r['account_no']) ?></span><span class="imr-prod"><?= h($r['product_name']) ?></span></td>
               <td data-label="Imported"><?= $importCell($r) ?></td>
@@ -455,10 +494,11 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
           <?php endforeach; ?>
           </tbody>
         <?php elseif ($kind === 'loans'): ?>
-          <thead><tr><th>Member</th><th>Loan</th><th>Imported</th><th class="text-end">Balances</th><th>Terms</th><th>Correction</th><th></th></tr></thead>
+          <thead><tr><?= $selHead ?><th>Member</th><th>Loan</th><th>Imported</th><th class="text-end">Balances</th><th>Terms</th><th>Correction</th><th></th></tr></thead>
           <tbody>
           <?php foreach ($list['rows'] as $r): ?>
             <tr>
+              <?= $sel('loans', $r, $r['lock'] !== null, (string)$r['principal_balance'], 'loan ' . $r['loan_no'] . ', ' . $r['full_name']) ?>
               <td data-label="Member"><strong><?= h($r['full_name']) ?></strong><span class="imr-sub"><?= h($r['member_no']) ?></span></td>
               <td data-label="Loan"><span class="imr-no"><?= h($r['loan_no']) ?></span><span class="imr-prod"><?= h($r['product_name']) ?></span>
                 <?php // version 69: the loan's amortization schedule and ledger, in a window ?>
@@ -473,10 +513,11 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
           <?php endforeach; ?>
           </tbody>
         <?php elseif ($kind === 'td'): ?>
-          <thead><tr><th>Member</th><th>Certificate</th><th>Imported</th><th class="text-end">Principal</th><th class="text-end">Accrued interest</th><th>Term</th><th>Correction</th><th></th></tr></thead>
+          <thead><tr><?= $selHead ?><th>Member</th><th>Certificate</th><th>Imported</th><th class="text-end">Principal</th><th class="text-end">Accrued interest</th><th>Term</th><th>Correction</th><th></th></tr></thead>
           <tbody>
           <?php foreach ($list['rows'] as $r): ?>
             <tr>
+              <?= $sel('td', $r, $r['lock'] !== null, (string)$r['principal'], 'time deposit ' . $r['certificate_no'] . ', ' . $r['full_name']) ?>
               <td data-label="Member"><strong><?= h($r['full_name']) ?></strong><span class="imr-sub"><?= h($r['member_no']) ?></span></td>
               <td data-label="Certificate"><span class="imr-no"><?= h($r['certificate_no']) ?></span><span class="imr-prod"><?= h($r['product_name']) ?></span><span class="imr-sub"><?= h($r['account_no']) ?></span></td>
               <td data-label="Imported"><?= $importCell($r) ?></td>
@@ -489,10 +530,11 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
           <?php endforeach; ?>
           </tbody>
         <?php else: ?>
-          <thead><tr><th>Member / customer</th><th>Bill</th><th>Uploaded</th><th class="text-end">Amount</th><th>Correction</th><th></th></tr></thead>
+          <thead><tr><?= $selHead ?><th>Member / customer</th><th>Bill</th><th>Uploaded</th><th class="text-end">Amount</th><th>Correction</th><th></th></tr></thead>
           <tbody>
           <?php foreach ($list['rows'] as $r): ?>
             <tr>
+              <?= $sel('water', $r, $r['lock'] !== null, (string)$r['amount_now'], 'bill ' . $r['bill_no'] . ', ' . ($r['name'] ?: 'account ' . $r['account'])) ?>
               <td data-label="Member / customer"><strong><?= h($r['name'] ?: '(account ' . $r['account'] . ')') ?></strong><span class="imr-sub">Account <?= h($r['account']) ?></span></td>
               <td data-label="Bill"><span class="imr-code"><?= h($r['bill_code'] ? (string)$r['bill_code'] : $r['type_label']) ?></span><?php if (trim((string)($r['bill_name'] ?? '')) !== ''): ?><span class="imr-prod"><?= h(trim((string)$r['bill_name'])) ?></span><?php endif; ?>
                 <span class="imr-sub"><?= h($r['type_label']) ?> bill <?= h($r['bill_no']) ?>, dated <?= h(fdate($r['bill_date'])) ?></span></td>
@@ -506,6 +548,16 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
         <?php endif; ?>
       </table>
     </div>
+    <?php endif; ?>
+    <?php if ($bulk && $list['rows']): // version 78: Delete selected ?>
+      <div class="imr-bulk" data-imr-bulk hidden role="region" aria-label="Records chosen to delete">
+        <div class="imr-bulk-text" aria-live="polite"><strong data-bulk-count>None chosen</strong><span data-bulk-sum></span></div>
+        <div class="imr-bulk-btns">
+          <?php if ($list['total'] > count($list['rows'])): ?><button type="button" class="btn btn-sm btn-outline-primary" data-bulk-all><i class="bi bi-check2-all" aria-hidden="true"></i> Choose all <?= number_format($list['total']) ?> found</button><?php endif; ?>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bulk-clear>Clear</button>
+          <button type="button" class="btn btn-sm btn-danger" data-bulk-delete><i class="bi bi-trash3" aria-hidden="true"></i> Delete selected</button>
+        </div>
+      </div>
     <?php endif; ?>
     <?php $pages = (int)ceil(max(1, $list['total']) / ImportedRecords::PAGE_ROWS); ?>
     <div class="imr-pager">
@@ -593,4 +645,43 @@ $cfg = ['url' => url($pageKey), 'csrf' => csrf_token(), 'canEdit' => $canEdit, '
 </div>
 <!-- the member picker of a time deposit's member (moved into the window when needed, and back when it closes) -->
 <div id="imrMemberPickHome" hidden><?= member_pick('f[member_id]', null, ['label' => 'Member', 'class' => 'col-12 imr-mp', 'status' => 'active', 'placeholder' => 'Name or member no.']) ?></div>
+<?php if ($bulk && $list['rows']): ?>
+<!-- version 78: Delete selected, many records of the kind at once (filled by assets/js/imported_records_bulk.js) -->
+<div class="modal fade imr-modal imr-bmodal" id="imrBulk" tabindex="-1" aria-labelledby="imrBulkTitle" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg modal-fullscreen-sm-down"><div class="modal-content">
+    <div class="modal-header"><div class="imr-mhead"><span class="imr-mico is-danger"><i class="bi bi-trash3" aria-hidden="true"></i></span>
+      <div><h2 class="modal-title" id="imrBulkTitle" data-b-title>Delete the records chosen</h2><div class="imr-msub" data-b-sub></div></div></div>
+      <button type="button" class="btn-close" data-b-x aria-label="Close"></button></div>
+    <div class="modal-body">
+      <div data-b-step="confirm">
+        <div class="imr-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><div data-b-what></div></div>
+        <dl class="imr-facts" data-b-facts></dl>
+        <div class="imr-reason-box"><label class="form-label" for="imrBulkReason">Reason for deleting</label>
+          <textarea class="form-control form-control-sm" id="imrBulkReason" rows="2" maxlength="255" placeholder="Why they are deleted (kept with each record and in the audit trail)"></textarea>
+          <div class="invalid-feedback">Write the reason (at least <?= ImportedRecords::MIN_REASON ?> characters).</div></div>
+        <div class="form-check imr-bconfirm"><input class="form-check-input" type="checkbox" id="imrBulkSure"><label class="form-check-label" for="imrBulkSure" data-b-sure>I have checked the records: delete them.</label></div>
+      </div>
+      <div data-b-step="run" hidden>
+        <div class="imr-bprog-head"><strong data-b-progress>Deleting</strong><span data-b-left></span></div>
+        <div class="progress imr-bprog" role="progressbar" aria-label="Records deleted" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar bg-danger" data-b-bar style="width:0%"></div></div>
+        <p class="imr-bnote">Keep this page open until it is done. Stop finishes the records being deleted, then stops.</p>
+      </div>
+      <div data-b-step="done" hidden>
+        <div class="imr-bdone" data-b-done></div>
+        <div class="imr-bfail" data-b-fail hidden>
+          <div class="imr-bfail-head" data-b-fail-head></div>
+          <ul class="imr-bfail-list" data-b-fail-list></ul>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div class="imr-mfoot-note" data-b-note></div>
+      <button type="button" class="btn btn-outline-secondary" data-b-cancel>Cancel</button>
+      <button type="button" class="btn btn-danger" data-b-go disabled><i class="bi bi-trash3" aria-hidden="true"></i> <span data-b-go-text>Delete</span></button>
+      <button type="button" class="btn btn-outline-danger" data-b-stop hidden>Stop</button>
+      <button type="button" class="btn btn-primary" data-b-done-btn hidden>Done</button>
+    </div>
+  </div></div>
+</div>
+<?php endif; ?>
 <?php layout_end();

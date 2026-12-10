@@ -1,0 +1,113 @@
+G-SMaRT Integrated Cooperative System - version 78 (2026-12-10)
+=================================================================
+
+The requests of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v35.xlsx (the file of 10 December 2026):
+  - Reading Entry: "allow user to input Previous reading, this is for the migration from Old to New system ... this
+    should be allowed a maximum of two instances after that, the previous reading is locked and the user cannot enter
+    anymore of the Previous Reading, only the Present Reading can be inputted";
+  - Collections (Cashier): "Please add Reading Entry for Individual Reading so that the user can input unrecorded
+    Reading of the Selected member and Bill the member of his/her Water Bill";
+  - Imported Records: "provide facility for Multiple delete of imported records, be it Savings, Share Capital, Time
+    Deposit, Loans" (and the water bills of the picture);
+and the message of the same day: "Upon clicking Add member or Add member & New please provide a message prompt if the
+entries cannot be saved and inform the user the particular error".
+
+This package holds only the files changed or added since version 77. Copy the folder over your installation, keeping
+the folder structure. config/config.php is not included and is never changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 77 must be in place first.
+
+What to run on the database
+---------------------------
+database/migrations/2027_06_27_typed_previous_reading.sql (back up the database first)
+    phpMyAdmin: click the database > Import > choose the file > Go
+    Navicat:    right-click the database > Execute SQL File
+    or:         mysql -u root -p your_database < database/migrations/2027_06_27_typed_previous_reading.sql
+It adds one column, bill_readings.prev_reading_typed (1 when the previous reading of a reading was typed), so the two
+times an account allows can be counted. The readings already on file count as not typed. Nothing is deleted and no
+amount changes. It can be run again safely. Until it is run, the program asks for it. Then press Ctrl+F5 once in the
+browser.
+A company of the platform: Platform > Companies > Update databases runs it.
+The bundled databases (database/accounting_system.sql and database/accounting_system_clean.sql, from which a new company
+is made) already have it.
+
+What changed
+------------
+Water Billing > Reading Entry: the Previous Reading typed, at most twice an account
+- The Previous Reading box can be typed for the migration from the former system, when the meter already shows a
+  reading the new system does not know. The note under the box says how many times are left for the account: "can be
+  typed 2 more times", "one more time", then "Locked: it was already typed twice for this account, so it comes from
+  the last reading". Once locked, only the Present Reading is typed.
+- A typed box is tinted amber; the Previous, Consumed and bill preview follow it as you type; Use the last reading
+  (N) puts the account's last reading back. The saved message says the previous reading was typed.
+- What counts as a time: a reading saved with a previous reading other than the account's last reading. Changing the
+  typed previous reading of the same unposted reading is not another time; typing the last reading itself is not a
+  time; deleting an unposted typed reading gives its time back. A deleted bill does not count.
+- The same rule in Batch Reading (the Prev Reading column can be typed on a row; a row shows Typed, or Locked; a note
+  above the table says so), in the Edit window of Recorded Readings, and in Reading Entry on Collections (Cashier).
+- The server checks it again on every save (a third typed previous reading is refused: "The previous reading of this
+  account was already typed twice, the most allowed: it is locked to the last reading (N). Only the present reading
+  can be typed."), and the present reading cannot be lower than the previous reading, typed or not.
+- A typed previous reading is marked "typed" on Recorded Readings, Reading History and Billing History, and kept in the
+  water audit log with the account's last reading beside it.
+- Reading Entry still refuses a period that starts before a later reading of the account (a bill of the former system
+  included): the first period of the new system starts after the last bill of the former system.
+
+Teller > Collections (Cashier) > Bill this member now > Reading Entry (new)
+- Reading Entry comes first in Bill this member now, beside Installment Billing, One-Time Billing and Fixed Share
+  Capital Billing (shown two by two). It opens over the collection form with the member under collection.
+- Billing period: the open periods. The one to bill is an open period that has ended without a reading of the account
+  (or with a reading not posted yet, to correct and bill). A period not ended yet ("its water bills are posted after
+  the period ends"), already billed, or followed by a later reading of the account is listed but cannot be chosen.
+- Previous reading (typed by the rule above), present reading, consumed; the water bill worked out as you type (water
+  charge, discount, the bill, the consumption and the billing method of the account's tariff).
+- Bill date (the date of the collection when it is on or after the end of the period, else today; not before the end
+  of the period, not later than today), Term (days) (the term the period's bills were posted with, else 15), Due date
+  (the end of the period plus the term, shown), Class of the bill.
+- Save reading and post the bill: the reading is saved as Reading Entry saves it and posted as Generate SOA / Post
+  Billing posts it (the same checks, the invoice of the account's customer, its journal entry, the audit), in one
+  transaction: when either is refused nothing is kept. The window closes and the new water bill is listed, marked New
+  and ticked, ready to be paid on the same receipt.
+- It takes the Create right on Reading Entry and the Create (or Edit) right on Generate SOA / Post Billing (Page
+  Access Configuration). A user without them does not see the button.
+- Generate SOA / Post Billing posts with the same code (common/waterReadingPostingHelpers.php); what it does is
+  unchanged.
+
+Members & Others > Imported Records: Delete selected (savings and share capital, loans, time deposits, water bills)
+- A box to tick on each record that can still be deleted, and one at the top for the whole page. The bar under the
+  list shows how many are chosen and their amount, with Clear and Delete selected. Choose all N found takes every
+  record the list finds with its tab and filters (all its pages, up to 20,000 a run).
+- Delete selected opens a window: what deleting does for the kind, how many records and their amount (or the filters),
+  one reason for all, and "I have checked the records: delete them". The records are then deleted a few at a time with
+  the progress shown and a Stop. At the end: how many were deleted, and Not deleted, each record that could not be
+  deleted (collected on, printed on the passbook, deleted by someone else ...) with why.
+- Each record is deleted exactly as its own Delete deletes it: its adjusting voucher (or its invoice voided), its line
+  in the corrections with the reason, the audit trail. It takes the Delete right on Imported Records.
+
+New member (and Member Information): why the member cannot be saved
+- Add member, Add member & New and Save member open a window when something is missing or wrong: "The member cannot
+  be added yet", each problem with its tab and box ("Personal > Last name: Enter the last name.", "Membership > Branch:
+  Choose the branch.", "Personal > E-mail: The e-mail address is not valid."). Show (or Show me for the first) opens the
+  tab and puts the cursor in the box; the box is outlined in red and the tab has a red dot until it is changed.
+- Before, a box required on a tab not shown (the Branch or Member type on Membership) stopped the save with nothing on
+  the screen. When a list has nothing to choose from, the window says so ("There is no branch to choose from yet").
+- A refusal of the server (a member no. already used, the same name and date of birth, a passbook number given)
+  comes back in the same window, with what was typed kept and Show me going to the box.
+- On every other form of the system, a required box on a tab not shown now opens that tab so the browser can say what
+  it needs, instead of stopping the save without a word.
+
+Help
+- The User's Manual: Member Information > When the member cannot be saved, and Imported Records > Deleting many records
+  at once (Delete selected), with three pictures; the search index.
+- The Water Billing Help Center: Record an individual meter reading, Record batch meter readings, Bill a member at the
+  cashier (Reading Entry), the questions on the previous reading and on Delete selected; the downloadable manual (Word
+  and PDF) made again.
+
+Tested
+------
+MariaDB 10.11 and MySQL 8: the cooperative tests (with 4 new ones, cases_v78: the typed previous reading and its two
+times, a reading posted at once at the cashier and collected, Delete selected on the four kinds, the update script),
+the end-to-end tests over HTTP (section v78, 31 checks), the platform tests. In a browser, on a computer, a tablet and
+a phone: Reading Entry (individual, batch, the Edit window), Collections (Cashier) > Reading Entry (saved, posted,
+ticked; refused before the end of the period), Imported Records > Delete selected (ticked, the page, all found, one not
+deletable), New member (the names, a branch missing on the Membership tab, a member no. already used).

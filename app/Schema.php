@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class Schema
 {
-    private const FLAG = 'schema_ok_2027_06_20';
+    private const FLAG = 'schema_ok_2027_06_27';
 
     /**
      * file => one cheap probe.
@@ -243,6 +243,10 @@ final class Schema
         // Members & Others > Batch Member Edit (version 74)
         'database/migrations/2027_06_20_batch_member_edit.sql' => [
             "SELECT COUNT(*) FROM pages WHERE page_key = 'coop.member_batch'", 1],
+        // Reading Entry (version 78): the previous reading typed by the user, at most twice an account (the query
+        // fails without the column)
+        'database/migrations/2027_06_27_typed_previous_reading.sql' =>
+            'SELECT COUNT(prev_reading_typed) FROM bill_readings WHERE 1 = 0',
     ];
 
     private static ?array $pending = null;

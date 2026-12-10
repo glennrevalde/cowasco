@@ -181,6 +181,15 @@ label.field-label { font-size: .75rem; font-weight: 600; color: var(--text-secon
 .input-suffix { position: absolute; right: 12px; font-size: .78rem; font-weight: 600; color: var(--text-muted); pointer-events: none; font-family: 'JetBrains Mono', monospace; }
 .input-wrap .form-control { padding-right: 38px; }
 select.form-control { cursor: pointer; }
+/* the Previous Reading typed for the migration from the former system, at most twice an account (version 78) */
+.prev-hint { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: .72rem; line-height: 1.45; color: var(--text-muted); }
+.prev-hint.is-open { color: var(--info); }
+.prev-hint.is-typed { color: #b45309; }
+.prev-hint[hidden] { display: none; }
+.prev-reset { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--info); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.prev-reset:hover { color: var(--accent); }
+.prev-reset[hidden] { display: none; }
+.form-control.is-typed, .form-control.is-typed:focus { border-color: #f59e0b; background: #fffbeb; color: #92400e; }
 
 /* ─── BUTTONS ──────────────────────────────────────────────────────── */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 18px; font-family: 'Sora', sans-serif; font-size: .8125rem; font-weight: 600; border-radius: var(--radius-sm); border: none; cursor: pointer; transition: all .15s; }
@@ -389,6 +398,13 @@ table.batch-table tr.row-billed { border-left: 3px solid var(--success); }
 .batch-reading-input[readonly] { background: var(--off-white); color: var(--text-muted); }
 .batch-reading-input.changed { border-color: var(--info); background: var(--info-bg); color: var(--info); }
 .batch-reading-input.error   { border-color: var(--error); background: var(--error-bg); }
+.batch-reading-input.typed:not(.error) { border-color: #f59e0b; background: #fffbeb; color: #92400e; }
+.batch-prev { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.batch-prev-note { font-size: .64rem; font-weight: 700; letter-spacing: .02em; color: var(--text-muted); white-space: nowrap; }
+.batch-prev-note.is-typed { color: #b45309; }
+.batch-prev-legend { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--off-white); font-size: .74rem; line-height: 1.5; color: var(--text-secondary); }
+.batch-prev-legend svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px; color: var(--info); }
+.rd-typed { display: block; margin-top: 2px; font-family: 'Sora', sans-serif; font-size: .64rem; font-weight: 700; color: #b45309; }
 .batch-empty { text-align: center; padding: 52px 24px; color: var(--text-muted); }
 .batch-empty svg { width: 40px; height: 40px; color: var(--border); margin: 0 auto 10px; display: block; }
 .batch-stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -785,14 +801,15 @@ table.bills-table tr.billed-row td { background: #f0fdf4; }
 
                         <div class="form-grid">
                             <div class="form-group">
-                                <label class="field-label">Previous Reading</label>
+                                <label class="field-label" for="prevReading">Previous Reading</label>
                                 <div class="input-wrap">
-                                    <input type="number" id="prevReading" class="form-control" readonly step="1">
+                                    <input type="number" id="prevReading" class="form-control" readonly tabindex="-1" step="1" min="0" inputmode="numeric" aria-describedby="prevNote">
                                     <span class="input-suffix">m³</span>
                                 </div>
+                                <div class="prev-hint" id="prevHint" hidden><span id="prevNote"></span><button type="button" class="prev-reset" id="prevReset" hidden>Use the last reading</button></div>
                             </div>
                             <div class="form-group">
-                                <label class="field-label">Present Reading <span style="color:var(--error)">*</span></label>
+                                <label class="field-label" for="presReading">Present Reading <span style="color:var(--error)">*</span></label>
                                 <div class="input-wrap">
                                     <input type="number" id="presReading" class="form-control" step="1" min="0" inputmode="numeric" placeholder="0">
                                     <span class="input-suffix">m³</span>
@@ -973,6 +990,10 @@ table.bills-table tr.billed-row td { background: #f0fdf4; }
                     </div>
                 </div>
 
+                <div class="batch-prev-legend" id="batchPrevLegend" hidden>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                    <span>Prev Reading comes from each account's last reading. For the migration from the former system it can be typed, at most twice for an account; after that it is locked (shown as Locked) and only the Present Reading is typed.</span>
+                </div>
                 <div class="batch-table-wrap" id="batchTableWrap">
                     <div class="batch-empty">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
@@ -1023,12 +1044,12 @@ table.bills-table tr.billed-row td { background: #f0fdf4; }
             <div class="rd-meta" id="rdMeta">—</div>
             <div id="rdEditPane">
                 <div class="rd-grid">
-                    <div><label for="rdPrev">Previous (m³)</label><input class="form-control" id="rdPrev" type="number" readonly tabindex="-1"></div>
+                    <div><label for="rdPrev">Previous (m³)</label><input class="form-control" id="rdPrev" type="number" step="1" min="0" inputmode="numeric" readonly tabindex="-1"></div>
                     <div><label for="rdPres">Present (m³)</label><input class="form-control" id="rdPres" type="number" step="1" min="0" inputmode="numeric"></div>
                     <div><label for="rdCons">Consumed (m³)</label><input class="form-control" id="rdCons" type="text" readonly tabindex="-1"></div>
                 </div>
                 <div class="rd-due"><span>Amount due (computed again when saved)</span><strong id="rdDue">—</strong></div>
-                <div class="rd-note">Only an unposted reading can be changed. The previous reading comes from the account's last reading before this period.</div>
+                <div class="rd-note" id="rdNote">Only an unposted reading can be changed. The previous reading comes from the account's last reading before this period.</div>
             </div>
             <div id="rdDeletePane" hidden>
                 <div class="rd-note" id="rdDeleteText">—</div>
@@ -1283,7 +1304,7 @@ function loadRecordedBills() {
                                 ID: ${escapeHtml(r.member_id)}${r.account_number ? ', Acct# ' + escapeHtml(r.account_number) : ''}
                             </small>
                         </td>
-                        <td style="font-family:'JetBrains Mono',monospace; text-align:right;">${Number(r.prev_reading).toFixed(2)}</td>
+                        <td style="font-family:'JetBrains Mono',monospace; text-align:right;">${Number(r.prev_reading).toFixed(2)}${Number(r.prev_reading_typed) === 1 ? '<span class="rd-typed" title="Typed for the migration from the former system">typed</span>' : ''}</td>
                         <td style="font-family:'JetBrains Mono',monospace; text-align:right;">${Number(r.pres_reading).toFixed(2)}</td>
                         <td style="font-family:'JetBrains Mono',monospace; text-align:right; color:var(--info); font-weight:600;">${Number(r.consumption).toFixed(2)}</td>
                         <td style="font-family:'JetBrains Mono',monospace; text-align:right; color:var(--accent); font-weight:700; background:#f8f9fb;">${fmtPeso(totalDue)}</td>
@@ -1519,6 +1540,44 @@ function renderMemberProfile(d) {
     $('memberProfile').style.display = 'block';
 }
 
+/* The Previous Reading box (version 78): from the account's last reading, or typed for the migration from the
+   former system, at most twice for an account (the server says whether it can be typed: prev_editable) */
+function prevCanType(d) {
+    return !!(d && (d.prev_editable === true || d.prev_editable === 1 || d.prev_editable === '1'));
+}
+function prevDerived(d) {
+    const v = d ? (d.prev_reading_derived ?? d.prev_reading) : 0;
+    return Number.parseInt(v, 10) || 0;
+}
+function setPrevBox(d, unlocked) {
+    const input = $('prevReading');
+    const open = prevCanType(d) && unlocked;
+    input.readOnly = !open;
+    input.tabIndex = open ? 0 : -1;
+    syncPrevTyped();
+}
+function syncPrevTyped() {
+    const input = $('prevReading');
+    const d = selectedMember;
+    const derived = prevDerived(d);
+    const raw = input.value.trim();
+    const typed = raw !== '' && Number(raw) !== derived;
+    input.classList.toggle('is-typed', typed);
+    $('prevReset').textContent = `Use the last reading (${derived})`;
+    $('prevReset').hidden = !typed || input.readOnly;
+    // what the box says: the server's words, or what typing it now uses of the account's two times
+    let note = d && d.prev_note ? String(d.prev_note) : '';
+    if (typed && !input.readOnly && d && !d.prev_typed) {
+        const left = Number(d.prev_typed_left) || 0;
+        note = left <= 1
+            ? 'Typed: this is the last time the previous reading can be typed for this account.'
+            : `Typed: this uses one of the ${left} times left for this account.`;
+    }
+    $('prevNote').textContent = note;
+    $('prevHint').hidden = !note;
+    $('prevHint').className = 'prev-hint ' + (typed || (d && d.prev_typed) ? 'is-typed' : (prevCanType(d) && !input.readOnly ? 'is-open' : 'is-locked'));
+}
+
 function renderReadingForm(d) {
     const prev = Number.parseInt(d.prev_reading, 10) || 0;
     $('prevReading').value = String(prev);
@@ -1539,12 +1598,14 @@ function renderReadingForm(d) {
         $('existingReadingMessage').textContent = editable
             ? ' — Enable draft editing to modify it before posting.'
             : ' — Historical readings are immutable and must be corrected through an approved adjustment workflow.';
+        setPrevBox(d, false);
     } else {
         $('presReading').value = '';
         $('presReading').disabled = false;
         $('billedBadge').style.display = 'none';
         $('overrideBox').style.display = 'none';
         $('overrideToggleWrap').style.display = 'block';
+        setPrevBox(d, true);
     }
 
     $('readingError').style.display = 'none';
@@ -1560,6 +1621,10 @@ function clearIndividualForm() {
     $('dispPrev').textContent = '—';
     $('dispPres').textContent = '—';
     $('dispCons').textContent = '—';
+    $('prevReading').readOnly = true;
+    $('prevReading').tabIndex = -1;
+    $('prevReading').classList.remove('is-typed');
+    $('prevHint').hidden = true;
     $('billPreviewBody').innerHTML = `<div class="preview-empty"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>Select a member and enter a present reading to see the bill preview.</div>`;
     $('readingError').style.display = 'none';
 }
@@ -1572,8 +1637,22 @@ $('overrideToggle').addEventListener('change', function () {
         return;
     }
     $('presReading').disabled = !this.checked;
+    if (!this.checked) $('prevReading').value = String(Number.parseInt(selectedMember.prev_reading, 10) || 0);
+    setPrevBox(selectedMember, this.checked);
+    $('dispPrev').textContent = $('prevReading').value || '—';
     if (this.checked) $('presReading').focus();
     updateBillPreview();
+});
+
+$('prevReading').addEventListener('input', () => {
+    $('dispPrev').textContent = $('prevReading').value.trim() || '—';
+    syncPrevTyped();
+    updateBillPreview();
+});
+$('prevReset').addEventListener('click', () => {
+    $('prevReading').value = String(prevDerived(selectedMember));
+    $('prevReading').dispatchEvent(new Event('input', { bubbles: true }));
+    $('prevReading').focus();
 });
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -1862,6 +1941,17 @@ function updateBillPreview() {
     const pres = rawPresent === '' ? NaN : Number(rawPresent);
     const errEl = $('readingError');
 
+    if (!$('prevReading').readOnly) {
+        const rawPrev = $('prevReading').value.trim();
+        if (rawPrev === '' || !Number.isInteger(Number(rawPrev)) || Number(rawPrev) < 0) {
+            errEl.textContent = '⚠ Previous reading must be a non-negative whole number.';
+            errEl.style.display = 'block';
+            $('dispCons').textContent = '—';
+            $('billPreviewBody').innerHTML = `<div class="preview-empty" style="color:var(--error);">Type the previous reading as a whole number.</div>`;
+            return;
+        }
+    }
+
     if (!Number.isFinite(pres)) {
         $('dispPres').textContent = '—';
         $('dispCons').textContent = '—';
@@ -1984,7 +2074,10 @@ $('btnSaveInd').addEventListener('click', () => {
     if (!selectedMember) return;
     const rawPresent = $('presReading').value.trim();
     const pres = rawPresent === '' ? NaN : Number(rawPresent);
-    const prev = Number.parseInt($('prevReading').value, 10) || 0;
+    const prevTyped = !$('prevReading').readOnly;
+    const rawPrev = $('prevReading').value.trim();
+    const prev = Number.parseInt(rawPrev, 10) || 0;
+    if (prevTyped && (rawPrev === '' || !Number.isInteger(Number(rawPrev)) || Number(rawPrev) < 0)) { showAlert('error', 'Previous reading must be a non-negative whole number.'); $('prevReading').focus(); return; }
     if (!Number.isInteger(pres) || pres < 0) { showAlert('error', 'Present reading must be a non-negative whole number.'); return; }
     if (pres < prev) { showAlert('error', `Present reading (${pres}) cannot be less than previous (${prev}).`); return; }
 
@@ -1998,6 +2091,8 @@ $('btnSaveInd').addEventListener('click', () => {
         pres_reading: pres,
         reading_id:   selectedMember.reading_id ?? null
     };
+    // the previous reading typed for the migration from the former system (the server allows it twice an account)
+    if (prevTyped) payload.prev_reading = Number(rawPrev);
 
     businessFetchJson('../process/saveIndividualReading.php', {
         method: 'POST',
@@ -2010,7 +2105,8 @@ $('btnSaveInd').addEventListener('click', () => {
 
         if (res.success) {
             const cons = Number(res.consumption ?? (pres - prev));
-            $('indSuccessSub').textContent = `Reading for ${[selectedMember.firstname, selectedMember.lastname].filter(Boolean).join(' ') || 'the account'} has been recorded.`;
+            $('indSuccessSub').textContent = `Reading for ${[selectedMember.firstname, selectedMember.lastname].filter(Boolean).join(' ') || 'the account'} has been recorded.`
+                + (res.prev_reading_typed ? ` The previous reading ${Number(res.prev_reading)} was typed (the account's last reading is ${Number(res.prev_reading_derived)}).` : '');
             $('indSuccessSummary').innerHTML = `
                 <div class="success-stat"><div class="success-stat-label">Consumption</div><div class="success-stat-value">${fmtM3(res.consumption ?? cons)}</div></div>
                 <div class="success-stat"><div class="success-stat-label">Water Charge</div><div class="success-stat-value">${fmtPeso(res.water_charge ?? 0)}</div></div>
@@ -2120,6 +2216,25 @@ function syncVisibleBatchValues() {
         const member = batchMembers.find(m => String(m.pkey) === String(inp.dataset.id));
         if (member) member._present_value = inp.value;
     });
+    document.querySelectorAll('.prev-input:not([readonly])').forEach(inp => {
+        const member = batchMembers.find(m => String(m.pkey) === String(inp.dataset.id));
+        if (member) member._prev_value = inp.value;
+    });
+}
+
+/* the previous reading of a batch row (version 78): typed for the migration from the former system where the server
+   allows it (prev_editable), else the account's last reading */
+function batchPrevCanType(m) {
+    return !!(m && m.editable && (m.prev_editable === true || m.prev_editable === 1 || m.prev_editable === '1'));
+}
+function batchPrevValue(m) {
+    if (batchPrevCanType(m) && m._prev_value !== undefined) return m._prev_value;
+    return String(Number.parseInt(m.prev_reading, 10) || 0);
+}
+function batchPrevNote(m) {
+    if (m.prev_typed) return 'Typed';
+    if (m.editable && !batchPrevCanType(m) && Number(m.prev_typed_left) === 0) return 'Locked';
+    return '';
 }
 
 function getFilteredBatchMembers() {
@@ -2174,8 +2289,13 @@ $('readingStatusFilter').addEventListener('change', applyBatchMemberFilters);
 $('batchMemberSearch').addEventListener('input', applyBatchMemberFilters);
 
 function renderBatchTable(members) {
+    $('batchPrevLegend').hidden = !members.some(m => batchPrevCanType(m) || m.prev_typed || batchPrevNote(m) === 'Locked');
     const rows = members.map(m => {
-        const prev    = m.prev_reading || 0;
+        const prevRaw = batchPrevValue(m);
+        const prev    = Number.parseInt(prevRaw, 10) || 0;
+        const prevCan = batchPrevCanType(m);
+        const prevDerivedVal = Number.parseInt(m.prev_reading_derived ?? m.prev_reading, 10) || 0;
+        const prevNote = batchPrevNote(m);
         const presVal = m._present_value !== undefined ? m._present_value : (m.pres_reading !== null ? m.pres_reading : '');
         const cons    = presVal !== '' ? String(Math.max(0, Number(presVal) - Number(prev))) : '—';
         const rowCls  = m.editable ? '' : 'row-billed';
@@ -2209,11 +2329,19 @@ function renderBatchTable(members) {
             </td>
             <td>${discTag}</td>
             <td style="text-align:right;">
-                <input class="batch-reading-input" type="number" value="${prev}" readonly data-prev="${prev}">
+                <div class="batch-prev">
+                    <input class="batch-reading-input prev-input${prevCan && String(prev) !== String(prevDerivedVal) ? ' typed' : ''}" type="number" value="${escapeHtml(prevRaw)}"
+                        step="1" min="0" inputmode="numeric"
+                        data-id="${escapeHtml(m.pkey)}" data-derived="${prevDerivedVal}"
+                        aria-label="Previous reading of ${escapeHtml(m.full_name)}"
+                        title="${escapeHtml(m.prev_note || '')}"
+                        ${prevCan ? '' : 'readonly tabindex="-1"'}>
+                    ${prevNote ? `<span class="batch-prev-note${prevNote === 'Typed' ? ' is-typed' : ''}">${prevNote}</span>` : ''}
+                </div>
             </td>
             <td style="text-align:right;">
                 <input class="batch-reading-input pres-input" type="number"
-                    step="1" min="${prev}" inputmode="numeric"
+                    step="1" min="0" inputmode="numeric"
                     value="${presVal}"
                     data-id="${m.pkey}"
                     data-rid="${m.reading_id ?? ''}"
@@ -2249,10 +2377,27 @@ function renderBatchTable(members) {
         <tbody>${rows}</tbody>
     </table>`;
 
+    // a typed previous reading: marked, then the row worked out again as for the present reading
+    document.querySelectorAll('.prev-input:not([readonly])').forEach(inp => {
+        inp.addEventListener('input', function () {
+            const member = batchMembers.find(m => String(m.pkey) === String(this.dataset.id));
+            if (member) member._prev_value = this.value.trim();
+            const raw = this.value.trim();
+            const bad = raw === '' || !Number.isInteger(Number(raw)) || Number(raw) < 0;
+            this.classList.toggle('error', bad);
+            this.classList.toggle('typed', !bad && Number(raw) !== (Number.parseInt(this.dataset.derived, 10) || 0));
+            const pres = document.querySelector(`.pres-input[data-id="${CSS.escape(String(this.dataset.id))}"]`);
+            if (pres) pres.dispatchEvent(new Event('input'));
+        });
+    });
+
     document.querySelectorAll('.pres-input').forEach(inp => {
         inp.addEventListener('input', function () {
             const memberId = this.dataset.id;
-            const prev = Number.parseInt(this.closest('tr').querySelector('[data-prev]').dataset.prev, 10) || 0;
+            const prevBox = this.closest('tr').querySelector('.prev-input');
+            const prevRawNow = prevBox ? prevBox.value.trim() : '0';
+            const prevBad = prevBox && !prevBox.readOnly && (prevRawNow === '' || !Number.isInteger(Number(prevRawNow)) || Number(prevRawNow) < 0);
+            const prev = Number.parseInt(prevRawNow, 10) || 0;
             const rawPresent = this.value.trim();
             const memberRecord = batchMembers.find(m => String(m.pkey) === String(memberId));
             if (memberRecord) memberRecord._present_value = rawPresent;
@@ -2260,7 +2405,11 @@ function renderBatchTable(members) {
             const consEl   = $('bcons-' + memberId);
             const billEl   = $('bbill-'  + memberId);
 
-            if (Number.isInteger(pres) && pres >= prev) {
+            if (prevBad) {
+                consEl.textContent = '—';
+                this.classList.remove('changed', 'error');
+                if (billEl) billEl.innerHTML = batchBillHtml(null);
+            } else if (Number.isInteger(pres) && pres >= prev) {
                 consEl.textContent = String(pres - prev);
                 this.classList.add('changed');
                 this.classList.remove('error');
@@ -2317,23 +2466,35 @@ $('btnSaveBatch').addEventListener('click', () => {
         if (rawValue === '' || rawValue === null || rawValue === undefined) return;
 
         const pres = Number(rawValue);
-        const prev = Number.parseInt(member.prev_reading, 10) || 0;
+        const prevCan = batchPrevCanType(member);
+        const prevRaw = String(batchPrevValue(member)).trim();
+        const prev = Number.parseInt(prevRaw, 10) || 0;
         const visibleInput = document.querySelector(`.pres-input[data-id="${CSS.escape(String(member.pkey))}"]`);
+        const visiblePrev = document.querySelector(`.prev-input[data-id="${CSS.escape(String(member.pkey))}"]`);
 
+        if (prevCan && (prevRaw === '' || !Number.isInteger(Number(prevRaw)) || Number(prevRaw) < 0)) {
+            if (visiblePrev) visiblePrev.classList.add('error');
+            hasError = true;
+            return;
+        }
         if (!Number.isInteger(pres) || pres < prev || pres < 0) {
             if (visibleInput) visibleInput.classList.add('error');
             hasError = true;
             return;
         }
         if (visibleInput) visibleInput.classList.remove('error');
-        readings.push({
+        if (visiblePrev) visiblePrev.classList.remove('error');
+        const item = {
             member_id: member.pkey,
             pres_reading: pres,
             reading_id: member.reading_id || null
-        });
+        };
+        // the previous reading typed for the migration (the server takes it as typed only when it is not the last reading)
+        if (prevCan) item.prev_reading = Number(prevRaw);
+        readings.push(item);
     });
 
-    if (hasError) { showAlert('warning', 'Some readings are invalid. Present readings must be whole numbers and cannot be lower than the previous reading.'); return; }
+    if (hasError) { showAlert('warning', 'Some readings are invalid. Previous and present readings must be whole numbers, and the present reading cannot be lower than the previous reading.'); return; }
     if (!readings.length) { showAlert('warning', 'No readings to save. Enter at least one present reading.'); return; }
 
     const isStreet  = $('filterStreet').checked;
@@ -2379,6 +2540,7 @@ $('btnClearBatch').addEventListener('click', () => {
     syncVisibleBatchValues();
     batchMembers.forEach(member => {
         if (member.editable) member._present_value = '';
+        delete member._prev_value;
     });
     applyBatchMemberFilters();
 });
@@ -2418,6 +2580,9 @@ const readingDialog = {
         $('rdDelete').disabled = false;
         if (mode === 'edit') {
             $('rdPrev').value = String(Number.parseInt(row.prev_reading, 10) || 0);
+            $('rdPrev').readOnly = true;
+            $('rdPrev').tabIndex = -1;
+            $('rdNote').textContent = 'Only an unposted reading can be changed. The previous reading comes from the account\'s last reading before this period.';
             $('rdPres').value = String(Number.parseInt(row.pres_reading, 10) || 0);
             $('rdCons').value = String(Number.parseInt(row.consumption, 10) || 0);
             $('rdDue').textContent = fmtPeso(Number(row.amount_due || 0));
@@ -2427,6 +2592,11 @@ const readingDialog = {
                     if (d.error) throw new Error(d.error);
                     this.member = d;
                     if (d.prev_reading !== undefined && d.prev_reading !== null) $('rdPrev').value = String(Number.parseInt(d.prev_reading, 10) || 0);
+                    // version 78: the previous reading typed for the migration, at most twice an account
+                    const prevOpen = d.prev_editable === true || d.prev_editable === 1 || d.prev_editable === '1';
+                    $('rdPrev').readOnly = !prevOpen;
+                    $('rdPrev').tabIndex = prevOpen ? 0 : -1;
+                    if (d.prev_note) $('rdNote').textContent = 'Only an unposted reading can be changed. Previous reading: ' + d.prev_note;
                     $('rdSave').disabled = false;
                     this.preview();
                 })
@@ -2450,6 +2620,8 @@ const readingDialog = {
         const raw = $('rdPres').value.trim();
         const pres = raw === '' ? NaN : Number(raw);
         $('rdErr').style.display = 'none';
+        const rawPrev = $('rdPrev').value.trim();
+        if (!$('rdPrev').readOnly && (rawPrev === '' || !Number.isInteger(Number(rawPrev)) || Number(rawPrev) < 0)) { $('rdCons').value = '—'; $('rdDue').textContent = '—'; this.fail('The previous reading must be a non-negative whole number.'); return false; }
         if (!Number.isInteger(pres) || pres < 0) { $('rdCons').value = '—'; $('rdDue').textContent = '—'; return false; }
         if (pres < prev) { $('rdCons').value = '—'; $('rdDue').textContent = '—'; this.fail(`The present reading (${pres}) cannot be lower than the previous reading (${prev}).`); return false; }
         $('rdCons').value = String(pres - prev);
@@ -2472,7 +2644,8 @@ const readingDialog = {
         $('rdSave').disabled = true;
         businessFetchJson('../process/saveIndividualReading.php', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ period_id: PERIOD_ID, member_id: Number(r.member_id), pres_reading: Number($('rdPres').value), reading_id: Number(r.reading_id) })
+            body: JSON.stringify(Object.assign({ period_id: PERIOD_ID, member_id: Number(r.member_id), pres_reading: Number($('rdPres').value), reading_id: Number(r.reading_id) },
+                $('rdPrev').readOnly ? {} : { prev_reading: Number($('rdPrev').value) }))
         }).then(res => {
             if (!res.success) throw new Error(res.message || 'The reading was not saved.');
             this.afterChange(`Reading of ${r.full_name || 'the account'} changed: ${Number(res.consumption)} m³ consumed, ${fmtPeso(res.amount_due ?? 0)} due.`);
@@ -2506,6 +2679,7 @@ const readingDialog = {
     });
 });
 $('rdPres').addEventListener('input', () => readingDialog.preview());
+$('rdPrev').addEventListener('input', () => readingDialog.preview());
 $('rdPres').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); readingDialog.save(); } });
 $('rdSave').addEventListener('click', () => readingDialog.save());
 $('rdDelete').addEventListener('click', () => readingDialog.remove());

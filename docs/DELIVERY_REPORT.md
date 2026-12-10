@@ -927,3 +927,29 @@ to the browser; cache names carry the folder); `offline.html`; `assets/icons/` (
 the water pages through their shared frame. The top bars of the cooperative, water, platform and manual pages stay on
 one row at every width. No migration. The User's Manual: Getting Started > Installing the system as an app. See
 `UPGRADE_v77.txt`.
+
+## 54. Version 78: the Previous Reading typed at most twice; Reading Entry on the cashier; Imported Records > Delete selected; why a member cannot be saved (workbook v35, second file)
+
+Asked (`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v35.xlsx` of 10 December 2026, mapped in
+`docs/ADDITIONAL_MODULE_V35_FILE2_CHECKLIST.md`): the Previous Reading typed for the migration from the former system,
+at most twice an account, then locked; "Reading Entry" in Collections (Cashier) > Bill this member now, to type a
+member's unrecorded reading and bill it; multiple delete of imported records (savings, share capital, time deposits,
+loans, water bills). And the message of the same day: a message prompt naming the error when Add member or Add member
+& New cannot save.
+
+Found: the previous reading was read only, taken from the account's last reading on the server; a reading is billed by
+Generate SOA / Post Billing once its period has ended; Imported Records deleted one record at a time; New member's
+required Branch and Member type sit on the Membership tab, so with another tab shown the browser stopped the save
+without a word.
+
+Built: `bill_readings.prev_reading_typed` (migration `2027_06_27_typed_previous_reading.sql`) and the rule in
+`wr_save_draft_reading` (a previous reading other than the last one counts as a time, two an account, refused after
+that; the same unposted reading changed again is the same time), with the box, its note and Use the last reading on
+Reading Entry, Batch Reading and the Edit window, and "typed" on the lists. `collectionReadingBill.php` and the
+Reading Entry pane of the cashier's billing window: an open period that has ended, the reading typed, the bill worked out,
+saved and posted in one transaction through the posting code now shared with Post Billing
+(`waterReadingPostingHelpers.php`), listed New and ticked. Imported Records: boxes, the box of the page, Choose all
+found, the bar, the window, deleted a few at a time (`ImportedRecords::deleteMany`, each as its own Delete) with the
+ones not deleted listed. `SaveProblems` (app.js): the window of New member (and Member Information) with each problem,
+its tab and box, Show; the server's refusal in it too; on other forms a required box on a hidden tab opens its tab.
+The User's Manual (two sections, three pictures) and the Water Help Center (and its Word and PDF). See `UPGRADE_v78.txt`.

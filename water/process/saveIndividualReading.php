@@ -3,7 +3,9 @@
  * Secure individual meter-reading entry.
  *
  * The server derives the previous reading from the chronological database
- * chain. Client-supplied previous readings and override flags are ignored.
+ * chain. Override flags are ignored. A previous reading typed by the user
+ * (version 78, for the migration from the former system) is taken only within
+ * the account's allowance of two (wr_save_draft_reading).
  */
 
 require_once '../database/config.php';
@@ -40,6 +42,10 @@ $presentReading = $input['pres_reading'] ?? null;
 $expectedReadingId = isset($input['reading_id']) && $input['reading_id'] !== ''
     ? (int)$input['reading_id']
     : null;
+// version 78: the Previous Reading typed for the migration from the former system (null: the account's last reading)
+$previousReading = array_key_exists('prev_reading', $input) && $input['prev_reading'] !== null && $input['prev_reading'] !== ''
+    ? $input['prev_reading']
+    : null;
 $username = (string)($_SESSION['username'] ?? $_SESSION['user_name'] ?? 'system');
 $userId = (int)($_SESSION['user_id'] ?? 0);
 
@@ -58,7 +64,8 @@ try {
         $username,
         $userId,
         $expectedReadingId,
-        null
+        null,
+        $previousReading
     );
     $pdo->commit();
 
@@ -68,6 +75,8 @@ try {
         'reading_id' => $result['reading_id'],
         'global_ref' => $result['global_ref_number'],
         'prev_reading' => $result['prev_reading'],
+        'prev_reading_typed' => $result['prev_reading_typed'],
+        'prev_reading_derived' => $result['prev_reading_derived'],
         'pres_reading' => $result['pres_reading'],
         'consumption' => $result['consumption'],
         'water_charge' => $result['base_charge'],

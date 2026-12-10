@@ -28,8 +28,9 @@ test('Version 66: the cashier bills the member under collection by the Create ri
     global $ids;
     Auth::actAs($GLOBALS['adminId']);
     Access::reset();
-    eq(collection_billing_rights(DB::pdo()), ['installment' => true, 'onetime' => true, 'sharecap' => ShareCapitalBilling::ready()], 'the administrator: the three billings');
-    eq(array_keys(collection_billing_kinds()), ['installment', 'onetime', 'sharecap'], 'in the order of the workbook: Installment, One-Time, Fixed Share Capital');
+    // (version 78 added Reading Entry: tested in cases_v78.php)
+    eq(collection_billing_rights(DB::pdo()), ['installment' => true, 'onetime' => true, 'sharecap' => ShareCapitalBilling::ready(), 'reading' => true], 'the administrator: the three billings (and Reading Entry, version 78)');
+    eq(array_keys(collection_billing_kinds()), ['installment', 'onetime', 'sharecap', 'reading'], 'in the order of the workbook: Installment, One-Time, Fixed Share Capital (then Reading Entry, version 78)');
     $u = (int)$ids['user.teller1'];
     v66Override($u, 'water_bills_collection', true, true);
     v66Override($u, 'installment_bill', false, false);
@@ -37,7 +38,7 @@ test('Version 66: the cashier bills the member under collection by the Create ri
     v66Override($u, 'share_capital_billing', true, true);
     Access::reset();
     Auth::actAs($u);
-    eq(collection_billing_rights(DB::pdo()), ['installment' => false, 'onetime' => false, 'sharecap' => ShareCapitalBilling::ready()],
+    eq(array_intersect_key(collection_billing_rights(DB::pdo()), ['installment' => 1, 'onetime' => 1, 'sharecap' => 1]), ['installment' => false, 'onetime' => false, 'sharecap' => ShareCapitalBilling::ready()],
         'a cashier: no Installment Billing (page closed), no One-Time Billing (opened without the Create right), Fixed Share Capital Billing (Create)');
     v66Override($u, 'one_time_billing', true, true);
     Access::reset();

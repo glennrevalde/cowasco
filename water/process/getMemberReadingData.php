@@ -31,6 +31,7 @@ unset($__processGuardPdo);
 require_once '../common/waterRateBillingHelpers.php';
 require_once '../common/billingPeriodHelpers.php';
 require_once '../common/memberAddressHelpers.php';
+require_once '../common/waterReadingWorkflowHelpers.php';
 
 header('Content-Type: application/json');
 $pdo = getDB();
@@ -153,8 +154,9 @@ try {
     $member['prev_reading'] = $prev ? (int)round((float)$prev['pres_reading']) : 0;
 
     // ── Current reading for this period (if already saved) ───────────────
+    $typedReady = wr_typed_previous_ready($pdo);
     $stmtCurr = $pdo->prepare("
-        SELECT reading_id, pres_reading, is_billed, is_paid, bill_lifecycle_status
+        SELECT reading_id, prev_reading, pres_reading, is_billed, is_paid, bill_lifecycle_status" . ($typedReady ? ', prev_reading_typed' : '') . "
         FROM   bill_readings
         WHERE  member_id = ? AND period_id = ?
     ");
@@ -167,6 +169,18 @@ try {
     $member['is_paid']      = $curr ? (int)$curr['is_paid']        : 0;
     $member['period_status'] = strtolower((string)$currPeriod['status']);
     $member['editable'] = !$curr || ((int)$curr['is_billed'] === 0 && (int)$curr['is_paid'] === 0 && strtolower((string)($curr['bill_lifecycle_status'] ?? 'active')) === 'active');
+
+    // ── The Previous Reading box (version 78): taken from the last reading, or typed for the migration from the
+    //    former system, at most twice for an account ──────────────────────────────────────────────────────────────
+    $prevState = wr_typed_previous_state($typedReady, (int)$member['prev_reading'], $curr ?: null, (bool)$member['editable'],
+        wr_typed_previous_used($pdo, $member_id, $curr ? (int)$curr['reading_id'] : null));
+    $member['prev_reading_derived'] = $prevState['derived'];
+    $member['prev_reading'] = $prevState['previous'];
+    $member['prev_typed'] = $prevState['typed'];
+    $member['prev_typed_left'] = $prevState['left'];
+    $member['prev_typed_max'] = $prevState['max'];
+    $member['prev_editable'] = $prevState['editable'];
+    $member['prev_note'] = $prevState['note'];
 
     // ── Water billing discount (exactly one deterministic assignment) ─────
     $member['discount'] = water_rate_get_member_discount($pdo, $member_id);

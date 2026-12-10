@@ -1,5 +1,6 @@
 /*
  * Collections (Cashier), version 66 (workbook v28): billing the member under collection.
+ * Version 78 (workbook v35): Reading Entry, the member's reading typed and posted as the water bill (water blue).
  * The bar under the receivables (Installment Billing, One-Time Billing, Fixed Share Capital Billing) and the window
  * each opens over the collection form. The page's own colours: the accent, the info blue and the colours of the
  * receivable types (installment violet, one-time amber, share capital green).
@@ -21,6 +22,10 @@
 .qb-bar-text strong { font-size: .86rem; font-weight: 800; color: var(--text-primary, #0f0f1a); }
 .qb-bar-text span { font-size: .74rem; color: var(--text-secondary, #6b7280); line-height: 1.45; }
 .qb-bar-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 8px; }
+/* four billings (Reading Entry with the three others): two by two rather than three and one */
+@media (min-width: 721px) {
+    .qb-bar-btns:has(> .qb-btn:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .qb-btn {
     --qb-c: var(--info, #2563eb);
@@ -54,6 +59,7 @@
 .qb-btn[data-qb="installment"], .qb-dialog[data-kind="installment"] { --qb-c: #7c3aed; --qb-bg: #f3e8ff; }
 .qb-btn[data-qb="onetime"], .qb-dialog[data-kind="onetime"] { --qb-c: #b45309; --qb-bg: #fffbeb; }
 .qb-btn[data-qb="sharecap"], .qb-dialog[data-kind="sharecap"] { --qb-c: #047857; --qb-bg: #ecfdf5; }
+.qb-btn[data-qb="reading"], .qb-dialog[data-kind="reading"] { --qb-c: #0369a1; --qb-bg: #e0f2fe; }
 
 /* the bill just made, in the list of receivables */
 .bill-card.is-new { border-color: #86efac; background: linear-gradient(180deg, #f7fef9, #fff); box-shadow: 0 0 0 3px #ecfdf5; }
@@ -227,6 +233,34 @@ body.wsh-body .qb-body .water-class-field, .qb-body .water-class-field { display
 .qb-empty strong { color: var(--text-primary, #0f0f1a); }
 .qb-empty a { color: var(--info, #2563eb); font-weight: 700; }
 
+/* Reading Entry (version 78): the meter reading, the bill it makes, the dates of the posting */
+.qb-reading {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; margin-top: 16px; padding: 14px;
+    border: 1px solid #d5e6f3; border-radius: 12px; background: linear-gradient(180deg, #f7fbfe 0%, #eef6fc 100%);
+    box-shadow: inset 0 1px 0 #fff;
+}
+.qb-static {
+    display: flex; align-items: center; min-height: 42px; padding: 9px 12px; border: 1.5px dashed #cbd5e1; border-radius: 9px;
+    background: rgba(255, 255, 255, .7); font-size: .86rem; font-weight: 700; color: var(--text-primary, #0f0f1a);
+}
+.qb-static.mono { font-family: 'JetBrains Mono', monospace; color: var(--qb-c); }
+.qb-reading-note { font-size: .72rem; line-height: 1.5; color: #0c4a6e; }
+.qb-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 800; color: var(--info, #2563eb); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.qb-link:hover { color: var(--accent, #1a1a2e); }
+.qb-input.is-typed, .qb-input.is-typed:focus { border-color: #f59e0b; background: #fffbeb; color: #92400e; }
+.qb-reading-bill { margin-top: 14px; }
+.qb-rb { border: 1px solid var(--border, #e8eaed); border-radius: 11px; overflow: hidden; background: #fff; }
+.qb-rb-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 13px; border-bottom: 1px dashed var(--border, #e8eaed); font-size: .8rem; color: var(--text-secondary, #6b7280); }
+.qb-rb-row strong { font-family: 'JetBrains Mono', monospace; color: var(--text-primary, #0f0f1a); white-space: nowrap; }
+.qb-rb-row.is-total { border-bottom: 0; background: #f6f9fc; font-weight: 800; color: var(--text-primary, #0f0f1a); }
+.qb-rb-row.is-total strong { font-size: .98rem; color: var(--qb-c); }
+.qb-rb-meta { padding: 8px 13px; border-top: 1px solid var(--border, #e8eaed); background: #fafbfc; font-size: .72rem; color: var(--text-muted, #9ca3af); }
+.qb-rb-wait { padding: 12px 13px; border: 1px dashed #d6dae1; border-radius: 11px; background: #fafbfc; font-size: .78rem; color: var(--text-secondary, #6b7280); }
+.qb-rb-wait.is-bad { border-color: #fecaca; background: var(--error-bg, #fef2f2); color: var(--error, #dc2626); font-weight: 700; }
+.qb-rlist { margin: 8px 0 0; padding-left: 18px; }
+.qb-rlist li { margin: 3px 0; }
+.qb-rlist li span { font-weight: 700; color: var(--text-primary, #0f0f1a); }
+
 /* the foot of the window */
 .qb-foot {
     display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 13px 20px;
@@ -260,6 +294,8 @@ body.wsh-body .qb-body .water-class-field, .qb-body .water-class-field { display
     .qb-head { padding: 12px 14px; }
     .qb-body { padding: 14px 14px 18px; }
     .qb-grid, .qb-grid.is-3 { grid-template-columns: minmax(0, 1fr); }
+    .qb-reading { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; }
+    .qb-reading > .qb-field:nth-child(3) { grid-column: 1 / -1; }
     .qb-foot { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); flex-wrap: wrap; }
     .qb-foot-note { flex: 1 1 100%; }
     .qb-cancel, .qb-save { flex: 1; }

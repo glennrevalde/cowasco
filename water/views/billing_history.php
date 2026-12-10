@@ -65,6 +65,8 @@ try {
         tbody tr:hover { background: #fafbfc; }
         
         .mono { font-family: 'JetBrains Mono', monospace; }
+        /* a previous reading typed for the migration from the former system (version 78) */
+        .prev-typed { display: block; margin-top: 2px; font-family: 'Sora', sans-serif; font-size: .66rem; font-weight: 700; color: #b45309; }
         
         .badge { font-size: .65rem; padding: 4px 8px; border-radius: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
         .badge-done   { background: var(--success-bg); color: var(--success); }
@@ -218,7 +220,7 @@ try {
                             <strong style="color:var(--text-primary); font-size: .85rem;">${e(r.full_name)}</strong>
                             <div class="mono" style="font-size: .7rem; color: var(--text-secondary); margin-top: 2px;">Acct: ${e(r.account_number)}</div>
                         </td>
-                        <td class="mono" style="text-align: right; color: var(--text-secondary);">${fmtReading(r.prev_reading)}</td>
+                        <td class="mono" style="text-align: right; color: var(--text-secondary);">${fmtReading(r.prev_reading)}${Number(r.prev_reading_typed) === 1 ? '<span class="prev-typed" title="Typed for the migration from the former system">typed</span>' : ''}</td>
                         <td class="mono" style="text-align: right; color: var(--text-primary); font-weight: 600;">${fmtReading(r.pres_reading)}</td>
                         <td class="mono" style="text-align: right; color: var(--info); font-weight: 700;">${fmtReading(r.consumption)}</td>
                         <td class="mono" style="text-align: right; font-weight: 700; color: var(--accent); background:#f8f9fb;">${fmtPeso(totalDue)}</td>

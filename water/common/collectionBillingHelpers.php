@@ -6,6 +6,9 @@
  * under collection filled in, to bill at once what was not billed yet. Each window saves through its own billing
  * page's endpoint (addInstallmentBill.php, addOneTimeBill.php, saveShareCapitalBilling.php), so the rules, the journal
  * entries and the rights are those of the billing page; the collection form then lists the new bill, ticked.
+ * Version 78 (workbook v35): Reading Entry, the member's reading not recorded yet typed for an open billing period that
+ * has ended and posted at once as the member's water bill (collectionReadingBill.php: the reading saved as Reading Entry
+ * saves it, the previous reading typed at most twice an account, then posted as Generate SOA / Post Billing posts it).
  */
 require_once __DIR__ . '/../database/config.php';
 require_once __DIR__ . '/../process/accessControlHelpers.php';
@@ -19,6 +22,7 @@ if (!function_exists('collection_billing_kinds')) {
             'installment' => ['Installment Billing', 'installment_bill', 'installment contracts'],
             'onetime' => ['One-Time Billing', 'one_time_billing', 'one-time bills'],
             'sharecap' => ['Fixed Share Capital Billing', 'share_capital_billing', 'fixed share capital billings'],
+            'reading' => ['Reading Entry', 'reading_entry', 'water bills from a meter reading'],
         ];
     }
 }
@@ -39,6 +43,15 @@ if (!function_exists('collection_billing_rights')) {
             }
             if ($kind === 'sharecap') {
                 $ok = $ok && ShareCapitalBilling::ready();
+            }
+            if ($kind === 'reading') {
+                // the reading is posted as a water bill at once: Generate SOA / Post Billing with its Create or Edit
+                // right too (the right postBilling.php takes)
+                $ok = $ok && userCanAccessPage($pdo, 'generate_soa');
+                if ($ok) {
+                    $key = access_resolve_key('generate_soa');
+                    $ok = $key === '' || ($key !== null && (Access::can($key, 'create') || Access::can($key, 'edit')));
+                }
             }
             $out[$kind] = $ok;
         }

@@ -30,6 +30,7 @@ unset($__processGuardPdo);
 require_once '../common/waterRateBillingHelpers.php';
 require_once '../common/billingPeriodHelpers.php';
 require_once '../common/memberAddressHelpers.php';
+require_once '../common/waterReadingWorkflowHelpers.php';
 
 header('Content-Type: application/json');
 $pdo = getDB();
@@ -55,6 +56,7 @@ try {
         exit;
     }
 
+    $typedReady = wr_typed_previous_ready($pdo);
     $sql = "
         SELECT
             m.pkey,
@@ -87,6 +89,8 @@ try {
             ) AS prev_reading,
 
             curr.reading_id,
+            curr.prev_reading AS curr_prev_reading,
+            " . ($typedReady ? 'curr.prev_reading_typed' : '0') . " AS prev_reading_typed,
             curr.pres_reading,
             curr.is_billed,
             curr.is_paid,
@@ -146,6 +150,9 @@ try {
     $stmt->execute($params);
     $members = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+    // the readings of each account whose previous reading was typed (version 78), this period's left out
+    $typedUsed = wr_typed_previous_used_map($pdo, array_column($members, 'pkey'), (int)$period_id);
+
     // ── Attach the canonical single water discount assignment ─────────────
     foreach ($members as &$m) {
         $m['prev_reading'] = $m['prev_reading'] !== null
@@ -161,6 +168,21 @@ try {
             && $m['is_paid'] === 0
             && strtolower((string)($m['bill_lifecycle_status'] ?? 'active')) === 'active'
         );
+        // the Previous Reading box (version 78): from the last reading, or typed at most twice for an account
+        $prevState = wr_typed_previous_state(
+            $typedReady,
+            $m['prev_reading'],
+            $m['reading_id'] !== null ? ['reading_id' => $m['reading_id'], 'prev_reading' => $m['curr_prev_reading'], 'prev_reading_typed' => $m['prev_reading_typed']] : null,
+            (bool)$m['editable'],
+            (int)($typedUsed[(int)$m['pkey']] ?? 0)
+        );
+        $m['prev_reading_derived'] = $prevState['derived'];
+        $m['prev_reading'] = $prevState['previous'];
+        $m['prev_typed'] = $prevState['typed'];
+        $m['prev_typed_left'] = $prevState['left'];
+        $m['prev_editable'] = $prevState['editable'];
+        $m['prev_note'] = $prevState['note'];
+        unset($m['curr_prev_reading'], $m['prev_reading_typed']);
         $m['discount'] = water_rate_get_member_discount($pdo, (int)$m['pkey']);
         $m['configuration_error'] = null;
         try {
@@ -180,6 +202,7 @@ try {
             );
         } catch (Throwable $configurationError) {
             $m['editable'] = false;
+            $m['prev_editable'] = false;
             $m['configuration_error'] = $configurationError->getMessage();
         }
     }

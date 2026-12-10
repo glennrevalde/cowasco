@@ -265,7 +265,7 @@
             "id": "individual-reading",
             "category": "Meter Reading",
             "title": "Record an individual meter reading",
-            "summary": "Enter a present reading while the system derives the authoritative previous reading and charge from stored data.",
+            "summary": "Enter a present reading; the previous reading comes from the account's last reading, or is typed for the migration from the former system (at most twice an account).",
             "keywords": [
                 "meter reading",
                 "individual",
@@ -274,7 +274,9 @@
                 "consumption",
                 "edit reading",
                 "delete reading",
-                "unposted reading"
+                "unposted reading",
+                "typed previous reading",
+                "migration"
             ],
             "page": "reading_entry",
             "page_file": "reading_entry.php",
@@ -282,14 +284,15 @@
                 "Open Billing Management, then Enter Readings.",
                 "Select Individual Entry and choose an open billing period.",
                 "Search and select the active member.",
-                "Review the previous reading supplied by the system. It comes from the latest valid earlier billing period and must not be typed manually.",
-                "Enter the nonnegative whole-number present reading. It cannot be lower than the previous reading unless a separate approved meter-reset workflow exists.",
+                "Review the previous reading. It comes from the account's last reading of an earlier billing period. For the migration from the former system (the meter already shows a reading the new system does not know), the Previous Reading can be typed: the note under it says how many times are left for the account (two at most). After the second time it is locked to the last reading and only the present reading is typed.",
+                "Enter the nonnegative whole-number present reading. It cannot be lower than the previous reading (typed or not).",
                 "Review the displayed consumption, tariff breakdown, free-water allowance, discount, and amount due.",
                 "Save the draft and verify it in Reading History before posting.",
-                "To correct a reading before it is posted, find it under Recorded Readings and choose Edit: type the right present reading (the consumption and the amount are worked out again as you type) and choose Save changes.",
+                "To correct a reading before it is posted, find it under Recorded Readings and choose Edit: type the right present reading, and the previous reading when it was typed or can still be typed (the consumption and the amount are worked out again as you type), then choose Save changes.",
                 "To remove a reading before it is posted, choose Delete, give the reason (at least 5 characters, kept in the audit log) and confirm. The account can then be read again for the period."
             ],
             "notes": [
+                "A typed previous reading is marked typed on Recorded Readings, Reading History and Billing History. Changing it on the same unposted reading is not another time; typing the account's last reading itself is not a time; a deleted unposted reading gives its time back.",
                 "Posted (billed) or paid readings show \"Posted, locked\" on Recorded Readings and cannot be edited or deleted; they are corrected through Billing Adjustments.",
                 "A reading cannot be deleted while the account has a reading of a later period: the later reading's previous reading came from it.",
                 "Edit needs the Create or Edit right on Reading Entry; Delete needs that and the Delete right.",
@@ -315,7 +318,7 @@
                 "Open Enter Readings and select Batch Entry.",
                 "Choose one open billing period and the required street or zone filter.",
                 "Load the member list and verify that every displayed account belongs to the selected area.",
-                "Enter each present reading. The system validates the stored previous reading and record ownership for every row.",
+                "Enter each present reading. Prev Reading comes from each account's last reading; for the migration from the former system it can be typed on a row, at most twice for an account (a row shows Typed, or Locked when its two times are used). The server checks every row again.",
                 "Review row-level errors before finalizing. Invalid rows are reported with specific reasons.",
                 "Save in manageable batches; the system limits a request to 500 rows.",
                 "Review Reading History and the Meter Reading List before posting."
@@ -591,8 +594,8 @@
         {
             "id": "bill-at-cashier",
             "category": "Collections",
-            "title": "Bill a member at the cashier, then collect the new bill",
-            "summary": "Installment Billing, One-Time Billing and Fixed Share Capital Billing for the member under collection, from Collections (Cashier): the bill is saved by its own page's rules and listed at once, ticked.",
+            "title": "Bill a member at the cashier (a reading not recorded, an installment, a one-time charge, share capital), then collect the new bill",
+            "summary": "Reading Entry, Installment Billing, One-Time Billing and Fixed Share Capital Billing for the member under collection, from Collections (Cashier): the bill is saved by its own page's rules and listed at once, ticked.",
             "keywords": [
                 "bill at the cashier",
                 "unbilled",
@@ -602,17 +605,21 @@
                 "share capital",
                 "fixed share capital",
                 "new bill",
-                "collection"
+                "collection",
+                "reading entry",
+                "unrecorded reading",
+                "water bill"
             ],
             "page": "water_bills_collection",
             "page_file": "water_bills_collection.php",
             "steps": [
                 "Search the member on Collections (Cashier) and choose the name (each name shows its Water Account No.). The search also finds a water-service account with nothing open yet (No open items), for a user who may bill it.",
-                "Under the receivables, Bill this member now offers Installment Billing, One-Time Billing and Fixed Share Capital Billing, each to a user whose role has the Create right of that billing page (Page Access Configuration).",
+                "Under the receivables, Bill this member now offers Reading Entry, Installment Billing, One-Time Billing and Fixed Share Capital Billing, each to a user whose role has the Create right of that billing page (Page Access Configuration). Reading Entry also needs Generate SOA / Post Billing with its Create or Edit right, because the reading is posted as the water bill at once.",
                 "Click the billing. Its form opens over the collection form with the member under collection filled in (the name, the Water Account No. and the account ID); the member cannot be changed there. The date of the transaction is the date of the bill (Date issued, Start date) and the class of the receipt, when chosen, is the class of the bill.",
                 "Fill in the form as on the billing page: the bill code, amount, term, payment mode, amortization type and start date of an installment contract, with its payments shown at once (a flexible schedule's payments are typed and must add up to the total); the charges ticked with their amounts, the date issued and the due date (or No due date) of one-time bills; the share capital account, frequency, amount, start date, posting day and term of a fixed share capital billing.",
-                "Click Save installment contract, Post charge or Save fixed billing. The bill is saved by the billing page's own rules, with its own journal entry (none for a share capital bill), exactly as if it were made on that page.",
-                "The window closes and the receivables are listed again: the new bill is marked New and ticked for this collection (the first payment of an installment contract; every one-time charge; the share capital bill posted today). What was ticked before stays ticked with its amounts.",
+                "Reading Entry (a reading not recorded): choose the billing period (an open period that has ended; one not ended yet, already billed, or followed by a later reading of the account is listed but cannot be chosen), type the present reading on the meter, and the previous reading when it can be typed (the migration from the former system, at most twice an account). The consumption and the water bill are worked out as you type. Check the bill date (on or after the end of the period, not later than today), the term in days (the due date is the end of the period plus the term) and the class, then click Save reading and post the bill. The reading is saved as Reading Entry saves it and posted as Generate SOA / Post Billing posts it, in one step: when either is refused nothing is kept.",
+                "Click Save reading and post the bill, Save installment contract, Post charge or Save fixed billing. The bill is saved by the billing page's own rules, with its own journal entry (none for a share capital bill), exactly as if it were made on that page.",
+                "The window closes and the receivables are listed again: the new bill is marked New and ticked for this collection (the water bill of the reading; the first payment of an installment contract; every one-time charge; the share capital bill posted today). What was ticked before stays ticked with its amounts.",
                 "Collect as usual: the class of the receipt, the amount tendered, Confirm Payment."
             ],
             "notes": [
@@ -910,8 +917,8 @@
         },
         {
             "problem": "Reading cannot be saved",
-            "checks": "Confirm the period is open, member is active, rate code is valid, reading is a whole number, and present reading is not below the database-derived previous reading.",
-            "avoid": "Do not alter previous-reading values in the browser or database."
+            "checks": "Confirm the period is open, member is active, rate code is valid, reading is a whole number, and the present reading is not below the previous reading. A typed previous reading is refused once the account has used its two times: it is then locked to the last reading.",
+            "avoid": "Do not alter previous-reading values in the database; type them on Reading Entry while the account allows it."
         },
         {
             "problem": "Tariff configuration is rejected",
@@ -956,7 +963,7 @@
         },
         {
             "question": "Can I type or change the previous meter reading?",
-            "answer": "No. The authoritative previous reading is derived from the latest valid earlier billing period in the database."
+            "answer": "For the migration from the former system, yes: the Previous Reading of an account can be typed at most twice (Reading Entry, Batch Reading, the Edit of an unposted reading, and Reading Entry on Collections (Cashier)). After that it is locked to the account's last reading and only the present reading is typed. The note under the box says how many times are left."
         },
         {
             "question": "Why must the final tariff tier be open-ended?",
@@ -1041,6 +1048,10 @@
         {
             "question": "How do I see only the water bill balances brought by the Consolidated Import, or those of one bill code?",
             "answer": "Open Members & Others > Imported Records, tab Water Bills. Choose the tab Consolidated Import above the list (All imports shows every import); choose the bill code in Bill code (type part of its code or name), or No bill code (fixed share capital) for the fixed share capital balances. The list follows at once, with how many each choice has."
+        },
+        {
+            "question": "Can I delete many imported bill balances (or savings, loans, time deposits) at once?",
+            "answer": "Yes. On Members & Others > Imported Records, tick the records (or the box at the top of the list for the whole page, then Choose all N found for every record the filters find) and click Delete selected. Give one reason, tick that you checked them, and click Delete. Each record is deleted as its own Delete deletes it, a few at a time with the progress shown; a record that can no longer be deleted (collected on, say) stays and is listed with why. It takes the Delete right on Imported Records."
         }
     ],
     "glossary": [
@@ -1070,7 +1081,7 @@
         },
         {
             "term": "Consumption",
-            "definition": "Current meter reading minus the authoritative previous reading, never below zero in the standard workflow."
+            "definition": "Current meter reading minus the previous reading (the account's last reading, or the one typed for the migration from the former system), never below zero in the standard workflow."
         },
         {
             "term": "Credit adjustment",
@@ -1405,7 +1416,7 @@
                         "Choose an open period.",
                         "Find the member: type any part of the name (first or last, in any order: \"maria santos\" or \"santos, maria\"), the account number or the street. Each word typed must match.",
                         "Select the member in the list (it shows the account number and address, and whether the reading is pending, encoded or billed).",
-                        "Review the system-derived previous reading.",
+                        "Review the previous reading: from the account's last reading, or typed for the migration from the former system (at most twice an account; the note under the box says how many times are left, then Locked).",
                         "Enter the whole-number present reading.",
                         "Review consumption and charge details: the preview names the computation of the member's rate code.",
                         "Save and verify in Reading History."
@@ -1416,7 +1427,7 @@
                     "steps": [
                         "Choose the open period and one street or zone.",
                         "Load the server-validated member list.",
-                        "Enter readings and resolve row-level errors.",
+                        "Enter readings (Prev Reading too where the row allows it: Typed, or Locked after two times) and resolve row-level errors.",
                         "Save up to 500 rows per request.",
                         "Review the saved records and Meter Reading List."
                     ]
@@ -1425,7 +1436,7 @@
                     "heading": "Editing or deleting an unposted reading",
                     "steps": [
                         "Open Reading Entry, choose the period and Individual, and find the reading under Recorded Readings.",
-                        "Edit: type the right present reading; the consumption and the amount are worked out again; choose Save changes.",
+                        "Edit: type the right present reading, and the previous reading when it was typed or can still be typed; the consumption and the amount are worked out again; choose Save changes.",
                         "Delete: give the reason (at least 5 characters) and choose Delete reading. The account can then be read again for the period.",
                         "A posted or paid reading shows \"Posted, locked\": correct it through Billing Adjustments."
                     ]
@@ -1708,10 +1719,11 @@
                     "heading": "Billing the member under collection",
                     "steps": [
                         "Search the member on Collections (Cashier) and choose the name (each name shows its Water Account No.). The search also finds a water-service account with nothing open yet (No open items), for a user who may bill it.",
-                        "Under the receivables, Bill this member now offers Installment Billing, One-Time Billing and Fixed Share Capital Billing, each to a user whose role has the Create right of that billing page (Page Access Configuration).",
+                        "Under the receivables, Bill this member now offers Reading Entry, Installment Billing, One-Time Billing and Fixed Share Capital Billing, each to a user whose role has the Create right of that billing page (Page Access Configuration). Reading Entry also needs Generate SOA / Post Billing with its Create or Edit right, because the reading is posted as the water bill at once.",
                         "Click the billing. Its form opens over the collection form with the member under collection filled in (the name, the Water Account No. and the account ID); the member cannot be changed there. The date of the transaction is the date of the bill (Date issued, Start date) and the class of the receipt, when chosen, is the class of the bill.",
-                        "Fill in the form as on the billing page: the bill code, amount, term, payment mode, amortization type and start date of an installment contract, with its payments shown at once (a flexible schedule's payments are typed and must add up to the total); the charges ticked with their amounts, the date issued and the due date (or No due date) of one-time bills; the share capital account, frequency, amount, start date, posting day and term of a fixed share capital billing.",
-                        "Click Save installment contract, Post charge or Save fixed billing. The bill is saved by the billing page's own rules, with its own journal entry (none for a share capital bill), exactly as if it were made on that page.",
+                        "Reading Entry (a reading not recorded): choose the billing period (an open period that has ended; one not ended yet, already billed, or followed by a later reading of the account is listed but cannot be chosen), type the present reading on the meter, and the previous reading when it can be typed (the migration from the former system, at most twice an account). The consumption and the water bill are worked out as you type. Check the bill date (on or after the end of the period, not later than today), the term in days (the due date is the end of the period plus the term) and the class, then click Save reading and post the bill. The reading is saved as Reading Entry saves it and posted as Generate SOA / Post Billing posts it, in one step: when either is refused nothing is kept.",
+                        "Click Save reading and post the bill, Save installment contract, Post charge or Save fixed billing. The bill is saved by the billing page's own rules, with its own journal entry (none for a share capital bill), exactly as if it were made on that page.",
+                        "The window closes and the receivables are listed again: the new bill is marked New and ticked for this collection (the water bill of the reading; the first payment of an installment contract; every one-time charge; the share capital bill posted today). What was ticked before stays ticked with its amounts.",
                         "The window closes and the receivables are listed again: the new bill is marked New and ticked for this collection (the first payment of an installment contract; every one-time charge; the share capital bill posted today). What was ticked before stays ticked with its amounts.",
                         "Collect as usual: the class of the receipt, the amount tendered, Confirm Payment."
                     ],

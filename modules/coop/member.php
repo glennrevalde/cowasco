@@ -420,7 +420,26 @@ if ($tab === 'profile'):
     $typeNames = Members::typeOptions(false);
     $plaqueType = mb_strtoupper((string)($typeNames[(int)$jv('member_type_id')] ?? ''));
 ?>
-<form method="post" enctype="multipart/form-data" data-once id="memberForm" class="member-form<?= $isJoint ? ' is-joint' : '' ?>">
+<?php
+  // version 78: when the member cannot be saved, a window names why (assets/js/app.js, data-save-problems): the boxes
+  // missing (on whichever tab they are), the names, and a refusal of the server with the box it is about
+  $saveError = (string)($GLOBALS['FORM_ERROR'] ?? '');
+  $saveErrorField = '';
+  if ($saveError !== '' && empty($GLOBALS['FORM_NOTICE'])) {
+      foreach (['member type' => 'member_type_id,j_member_type_id', 'last name and first name' => 'last_name,first_name', 'name of the joint account' => 'institution_name',
+                   'date of birth' => 'birth_date', 'membership date' => 'membership_date,j_membership_date', 'e-mail' => 'email', 'PMES' => 'pmes_date,j_pmes_date',
+                   'own branch' => 'branch_id,j_branch_id', 'same name and date of birth' => 'allowDup', 'Member number' => 'member_no', 'Passbook number' => 'passbook_no',
+                   'different person' => 'link_party_id', 'file' => 'photo,signature'] as $words => $fields) {
+          if (stripos($saveError, $words) !== false) {
+              $saveErrorField = $fields;
+              break;
+          }
+      }
+  }
+?>
+<form method="post" enctype="multipart/form-data" data-once id="memberForm" class="member-form<?= $isJoint ? ' is-joint' : '' ?>"
+  data-save-problems data-save-problems-check="memberSaveCheck" data-save-title="<?= h($m ? 'The member cannot be saved yet' : 'The member cannot be added yet') ?>"
+  <?= $saveError !== '' && empty($GLOBALS['FORM_NOTICE']) ? 'data-save-error="' . h($saveError) . '" data-save-error-field="' . h($saveErrorField) . '"' : '' ?>>
   <?= csrf_field() ?><input type="hidden" name="action" value="save">
   <fieldset <?= $canSave ? '' : 'disabled' ?>>
   <?php if (!$m && Party::ready()): ?>
@@ -866,6 +885,33 @@ if ($tab === 'profile'):
   <?php endif; ?>
 </form>
 <script>
+// version 78: the checks of the save made before the form is sent (the server makes them again): the names of an
+// individual, the name of a joint account or institution, the e-mail address. What is wrong is shown in a window
+// with the boxes the browser requires (assets/js/app.js, SaveProblems).
+window.memberSaveCheck = function (form) {
+  var items = [], kind = (document.getElementById('memberKind') || {}).value || 'individual';
+  var box = function (name) { return Array.prototype.find.call(form.querySelectorAll('[name="' + name + '"]'), function (x) { return !x.disabled; }) || null; };
+  var add = function (el, message) { if (el) items.push({el: el, where: SaveProblems.whereOf(el), label: SaveProblems.labelOf(el), message: message}); };
+  if (kind === 'individual') {
+    var last = box('last_name'), first = box('first_name');
+    if (last && last.value.trim() === '') add(last, 'Enter the last name.');
+    if (first && first.value.trim() === '') add(first, 'Enter the first name.');
+  } else {
+    var inst = box('institution_name');
+    if (inst && inst.value.trim() === '') add(inst, 'Enter the name of the ' + (kind === 'institutional' ? 'institution.' : 'joint account.'));
+  }
+  var mail = box('email');
+  if (mail && mail.value.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.value.trim())) add(mail, 'The e-mail address is not valid.');
+  // the boxes the browser requires and finds empty (on any tab)
+  Array.prototype.forEach.call(form.querySelectorAll('[required]'), function (el) {
+    if (!el.disabled && el.validity && !el.validity.valid && !items.some(function (it) { return it.el === el; })) {
+      var none = el.tagName === 'SELECT' && !Array.prototype.some.call(el.options, function (o) { return o.value !== ''; });
+      add(el, none ? 'There is no ' + SaveProblems.labelOf(el).toLowerCase() + ' to choose from yet: add one first (or ask the administrator to).'
+        : (el.tagName === 'SELECT' ? 'Choose the ' : 'Enter the ') + SaveProblems.labelOf(el).toLowerCase() + '.');
+    }
+  });
+  return items;
+};
 // the kind of member decides the form: an individual's boxes, or the joint account / institution's (the format of the
 // former program, without Family and beneficiaries, Financial and Loan and savings grouping). The boxes of the other
 // kind are hidden and switched off, so only one set is sent.

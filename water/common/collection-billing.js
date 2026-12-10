@@ -6,6 +6,11 @@
  * through the billing page's own endpoint (addInstallmentBill.php, addOneTimeBill.php, saveShareCapitalBilling.php):
  * the same checks, journal entries and rights as the billing pages. The collection form then lists the new bill,
  * ticked (window.CollectionBilling.open(kind, {member, date, classId, opener, onSaved})).
+ *
+ * Version 78 (workbook v35): Reading Entry, the member's reading not recorded yet for an open billing period that has
+ * ended, typed here and posted at once as the member's water bill (process/collectionReadingBill.php: the reading is
+ * saved as Reading Entry saves it, the previous reading typed at most twice an account, and posted as Generate SOA /
+ * Post Billing posts it, in one transaction).
  */
 (function () {
     'use strict';
@@ -30,6 +35,7 @@
     modal.querySelectorAll('[data-qb-pane]').forEach(p => { panes[p.dataset.qbPane] = p; });
 
     const KINDS = {
+        reading: {title: 'Reading Entry', icon: 'bi-speedometer2', endpoint: '../process/collectionReadingBill.php', options: '../process/collectionReadingBill.php?action=form'},
         installment: {title: 'Installment Billing', icon: 'bi-calendar2-range', endpoint: '../process/addInstallmentBill.php'},
         onetime: {title: 'One-Time Billing', icon: 'bi-receipt', endpoint: '../process/addOneTimeBill.php'},
         sharecap: {title: 'Fixed Share Capital Billing', icon: 'bi-piggy-bank', endpoint: '../process/saveShareCapitalBilling.php'},
@@ -116,7 +122,7 @@
         loadingEl.hidden = false;
         setError('');
         footNote.innerHTML = '';
-        setSave(kind === 'sharecap' ? 'Save fixed billing' : (kind === 'installment' ? 'Save installment contract' : 'Post charge'), false);
+        setSave(kind === 'sharecap' ? 'Save fixed billing' : (kind === 'installment' ? 'Save installment contract' : (kind === 'reading' ? 'Save reading and post the bill' : 'Post charge')), false);
 
         modal.hidden = false;
         document.documentElement.classList.add('qb-open');
@@ -124,7 +130,10 @@
         dialog.querySelector('.qb-x').focus();
 
         try {
-            const r = await fetch(`../process/getCollectionBillingOptions.php?type=${encodeURIComponent(kind)}&member_id=${encodeURIComponent(st.member.pkey)}`,
+            const optionsUrl = k.options
+                ? `${k.options}&member_id=${encodeURIComponent(st.member.pkey)}`
+                : `../process/getCollectionBillingOptions.php?type=${encodeURIComponent(kind)}&member_id=${encodeURIComponent(st.member.pkey)}`;
+            const r = await fetch(optionsUrl,
                 {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'});
             let data = null;
             try { data = await r.json(); } catch (e) { data = null; }
@@ -651,9 +660,169 @@
         fd.append('term_days', S.term.value.trim());
     }
 
-    const FILL = {installment: fillInstallment, onetime: fillOnetime, sharecap: fillSharecap};
-    const CHECK = {installment: checkInstallment, onetime: checkOnetime, sharecap: checkSharecap};
-    const BODY = {installment: bodyInstallment, onetime: bodyOnetime, sharecap: bodySharecap};
+    // ------------------------------------------------------------------ Reading Entry (version 78, workbook v35)
+    const R = {
+        empty: byId('qbrEmpty'), form: byId('qbrForm'), period: byId('qbrPeriod'), periodNote: byId('qbrPeriodNote'),
+        prev: byId('qbrPrev'), pres: byId('qbrPres'), cons: byId('qbrCons'), prevNote: byId('qbrPrevNote'), prevReset: byId('qbrPrevReset'),
+        bill: byId('qbrBill'), date: byId('qbrDate'), term: byId('qbrTerm'), due: byId('qbrDue'), dateNote: byId('qbrDateNote'),
+    };
+    const R_STATE = {posted: 'already billed', later: 'a later period is read', not_ended: 'not ended yet'};
+    let rSeq = 0;
+    let rTimer = null;
+    let rBill = null;   // the bill the reading makes: {key, amount_due, ...}
+    const rPeriod = () => ((st.data && st.data.periods) || []).find(p => String(p.period_id) === String(R.period.value)) || null;
+    const wholeOk = v => /^\d+$/.test(String(v ?? '').trim());
+    function rTyped(p) {
+        return !R.prev.readOnly && wholeOk(R.prev.value) && Number(R.prev.value) !== Number(p.prev_derived);
+    }
+    function rPrevNote() {
+        const p = rPeriod();
+        if (!p) return;
+        const typed = rTyped(p);
+        R.prev.classList.toggle('is-typed', typed || !!p.prev_typed);
+        let note = p.prev_note || '';
+        if (typed && !p.prev_typed) {
+            note = Number(p.prev_left) <= 1
+                ? 'Typed: this is the last time the previous reading can be typed for this account.'
+                : `Typed: this uses one of the ${Number(p.prev_left)} times left for this account.`;
+        }
+        R.prevNote.textContent = note;
+        R.prevReset.textContent = `Use the last reading (${Number(p.prev_derived)})`;
+        R.prevReset.hidden = R.prev.readOnly || !(wholeOk(R.prev.value) && Number(R.prev.value) !== Number(p.prev_derived));
+    }
+    function rDue() {
+        const p = rPeriod();
+        const t = parseInt(R.term.value, 10);
+        const end = p ? parseIso(p.end_date) : null;
+        R.due.textContent = end && Number.isInteger(t) && t >= 1 && t <= 3650 ? mdy(iso(addDays(end, t))) : '—';
+        rFoot();
+    }
+    function rFoot() {
+        footNote.innerHTML = rBill && rBill.amount_due !== undefined
+            ? `<strong>${peso(rBill.amount_due)}</strong> due ${esc(R.due.textContent)}`
+            : '';
+    }
+    function rUpdate() {
+        const p = rPeriod();
+        clearTimeout(rTimer);
+        rBill = null;
+        rPrevNote();
+        if (!p) return;
+        const prevOk = wholeOk(R.prev.value);
+        const presRaw = R.pres.value.trim();
+        if (!prevOk) { R.cons.textContent = '—'; R.bill.innerHTML = '<div class="qb-rb-wait">Type the previous reading as a whole number.</div>'; rFoot(); return; }
+        if (presRaw === '') { R.cons.textContent = '—'; R.bill.innerHTML = '<div class="qb-rb-wait">Type the present reading on the meter: the bill is worked out here.</div>'; rFoot(); return; }
+        if (!wholeOk(presRaw)) { R.cons.textContent = '—'; R.bill.innerHTML = '<div class="qb-rb-wait is-bad">The present reading is a whole number.</div>'; rFoot(); return; }
+        const prev = Number(R.prev.value), pres = Number(presRaw);
+        if (pres < prev) { R.cons.textContent = '—'; R.bill.innerHTML = `<div class="qb-rb-wait is-bad">The present reading (${pres}) cannot be lower than the previous reading (${prev}).</div>`; rFoot(); return; }
+        R.cons.textContent = `${(pres - prev).toLocaleString('en-US')} m³`;
+        R.bill.innerHTML = '<div class="qb-rb-wait">Working out the bill…</div>';
+        const seq = ++rSeq;
+        rTimer = setTimeout(async () => {
+            try {
+                const r = await fetch(`${KINDS.reading.endpoint}?action=preview&member_id=${encodeURIComponent(st.member.pkey)}&prev=${prev}&pres=${pres}`,
+                    {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'});
+                let d = null;
+                try { d = await r.json(); } catch (e) { d = null; }
+                if (seq !== rSeq) return;
+                if (!d || !d.success) throw new Error((d && d.error) || 'The bill could not be worked out.');
+                rBill = d;
+                const rows = [
+                    ['Water charge', peso(d.base_charge)],
+                    num(d.discount_amount) > 0 ? ['Discount', '- ' + peso(d.discount_amount)] : null,
+                ].filter(Boolean);
+                R.bill.innerHTML = `<div class="qb-rb">${rows.map(([k, v]) => `<div class="qb-rb-row"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}`
+                    + `<div class="qb-rb-row is-total"><span>Water bill</span><strong>${esc(peso(d.amount_due))}</strong></div>`
+                    + `<div class="qb-rb-meta">${esc(Number(d.consumption).toLocaleString('en-US'))} m³ consumed${Number(d.free_m3) > 0 ? ', ' + esc(d.free_m3) + ' m³ free' : ''}${d.method ? ', ' + esc(d.method) : ''}</div></div>`;
+                rFoot();
+            } catch (err) {
+                if (seq !== rSeq) return;
+                R.bill.innerHTML = `<div class="qb-rb-wait is-bad">${esc(err.message || 'The bill could not be worked out.')}</div>`;
+                rFoot();
+            }
+        }, 220);
+    }
+    function rSetPeriod() {
+        const p = rPeriod();
+        if (!p) return;
+        R.periodNote.textContent = p.why || '';
+        R.prev.value = String(p.prev ?? 0);
+        R.prev.readOnly = !p.prev_editable;
+        R.prev.tabIndex = p.prev_editable ? 0 : -1;
+        R.pres.value = p.present !== null && p.present !== undefined ? String(p.present) : '';
+        R.term.value = String(p.term_days || 15);
+        // the bill date: the date of this collection when it is on or after the period end (and not ahead of today)
+        const today = (st.data && st.data.today) || CFG.today || iso(new Date());
+        setDateValue(R.date, st.date >= p.end_date && st.date <= today ? st.date : today);
+        R.dateNote.textContent = `The bill date is on or after the end of the period (${p.end_text}), not later than today. The due date is the end of the period plus the term. ${p.term_note || ''}`;
+        rDue();
+        rUpdate();
+    }
+    if (R.period) {
+        R.period.addEventListener('change', rSetPeriod);
+        R.prev.addEventListener('input', rUpdate);
+        R.pres.addEventListener('input', rUpdate);
+        R.term.addEventListener('input', rDue);
+        R.prevReset.addEventListener('click', () => {
+            const p = rPeriod();
+            if (!p) return;
+            R.prev.value = String(p.prev_derived);
+            rUpdate();
+            R.prev.focus();
+        });
+    }
+    function fillReading(data) {
+        const periods = Array.isArray(data.periods) ? data.periods : [];
+        const open = periods.filter(p => p.can_bill);
+        rBill = null;
+        if (data.setup_error || !open.length) {
+            R.form.hidden = true;
+            R.empty.hidden = false;
+            R.empty.innerHTML = data.setup_error
+                ? `<strong>${esc(data.setup_error)}</strong>`
+                : (periods.length
+                    ? '<strong>No open billing period can be billed for this account now.</strong><ul class="qb-rlist">'
+                        + periods.map(p => `<li><span>${esc(p.label)}</span> ${esc(p.why)}</li>`).join('') + '</ul>'
+                    : '<strong>No billing period is open.</strong> A reading is billed in an open period that has ended (Bill Period Management).');
+            setSave('Save reading and post the bill', false);
+            footNote.innerHTML = '';
+            return;
+        }
+        R.form.hidden = false;
+        R.empty.hidden = true;
+        R.period.innerHTML = periods.map(p => `<option value="${esc(p.period_id)}"${p.can_bill ? '' : ' disabled'}>${esc(p.label)}${p.can_bill ? '' : ' (' + esc(R_STATE[p.state] || p.state) + ')'}</option>`).join('');
+        R.period.value = String(data.first);
+        setSave('Save reading and post the bill', true);
+        rSetPeriod();
+    }
+    function checkReading() {
+        const p = rPeriod();
+        const today = (st.data && st.data.today) || CFG.today || iso(new Date());
+        if (!p || !p.can_bill) return bad(R.period, 'Choose an open billing period that has ended.');
+        if (!R.prev.readOnly && !wholeOk(R.prev.value)) return bad(R.prev, 'Type the previous reading as a whole number, 0 or more.');
+        if (!wholeOk(R.pres.value)) return bad(R.pres, 'Type the present reading on the meter, a whole number.');
+        if (Number(R.pres.value) < Number(R.prev.value)) return bad(R.pres, 'The present reading cannot be lower than the previous reading.');
+        if (!parseIso(R.date.value)) return bad(R.date, 'Choose the bill date.');
+        if (R.date.value < p.end_date) return bad(R.date, `The bill date cannot be before the end of the period (${p.end_text}).`);
+        if (R.date.value > today) return bad(R.date, 'The bill date cannot be in the future.');
+        const t = R.term.value.trim();
+        if (!/^\d+$/.test(t) || Number(t) < 1 || Number(t) > 3650) return bad(R.term, 'The term is 1 to 3650 days.');
+        return null;
+    }
+    function bodyReading(fd) {
+        const p = rPeriod();
+        fd.append('action', 'save');
+        fd.append('period_id', String(p.period_id));
+        fd.append('reading_id', p.reading_id ? String(p.reading_id) : '');
+        if (!R.prev.readOnly) fd.append('prev_reading', R.prev.value.trim());
+        fd.append('pres_reading', R.pres.value.trim());
+        fd.append('billing_date', R.date.value);
+        fd.append('term_days', R.term.value.trim());
+    }
+
+    const FILL = {installment: fillInstallment, onetime: fillOnetime, sharecap: fillSharecap, reading: fillReading};
+    const CHECK = {installment: checkInstallment, onetime: checkOnetime, sharecap: checkSharecap, reading: checkReading};
+    const BODY = {installment: bodyInstallment, onetime: bodyOnetime, sharecap: bodySharecap, reading: bodyReading};
 
     // ------------------------------------------------------------------ saving
     form.addEventListener('submit', async ev => {

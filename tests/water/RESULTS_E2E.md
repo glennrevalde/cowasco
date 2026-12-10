@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-10 11:51:33 (16.8 s)
+- **Run:** 2026-12-10 15:02:27 (15.1 s)
 - **Server:** http://127.0.0.1:8097
-- **Database:** coop_e2e77 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e78 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 10.11.14-MariaDB-0ubuntu0.24.04.1
-- **Result:** 863 passed, 0 failed, 863 checks
+- **Result:** 894 passed, 0 failed, 894 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261210-115117-02BD | COL-20261210-115117-02BD | PASS |
+| payment number = official receipt number | COL-20261210-150213-C0BB | COL-20261210-150213-C0BB | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261210-115117-02BD | COL-20261210-115117-02BD | PASS |
+| retry of the same request returns the same receipt | COL-20261210-150213-C0BB | COL-20261210-150213-C0BB | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok 2ab3e B | E2E Purok 2ab3e B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok 76898 B | E2E Purok 76898 B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -947,7 +947,7 @@
 | Bill balances: the two balances of the accounts to record good | yes | yes | PASS |
 | ...the date of birth entered in the review: no line in red | 0 | 0 | PASS |
 | Save: the three members saved | yes | yes | PASS |
-| ...water accounts E70-74691A and E70-74691B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
+| ...water accounts E70-86143A and E70-86143B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
 | ...their bill balances posted to them | [640,180] | [640,180] | PASS |
 | ...no date of birth for the joint and institutional members, the regular member's as entered | [null,null,"1990-02-14"] | [null,null,"1990-02-14"] | PASS |
 | ...the savings account, time deposit and loan made with the numbers of the file | [1,1,1] | [1,1,1] | PASS |
@@ -1085,6 +1085,42 @@
 | a water page: the tags put in its head from the shared frame, and Install app in its top bar | yes | yes | PASS |
 | pwa.js: sw.js registered on https or localhost only; the browser's install window, or the steps for Chrome, Edge, Android, iPhone, with "needs https or localhost" | yes | yes | PASS |
 
+## v78 Reading Entry: the Previous Reading typed at most twice an account; Collections (Cashier) > Reading Entry billed at once; Imported Records > Delete selected; New member says why it cannot be saved
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Reading Entry: the Previous Reading box can be opened for typing, with its note and Use the last reading; the batch column and its note | yes | yes | PASS |
+| an account of the new system read for the first time: its box can be typed, 2 times left | yes | yes | PASS |
+| saved with the previous reading typed (2,000): 18 m3, marked typed | yes | yes | PASS |
+| ...Recorded Readings carries the mark (typed) | yes | yes | PASS |
+| the unposted typed reading can still be changed (the same time), whatever is left | yes | yes | PASS |
+| an account whose previous reading was typed twice: the box is locked, Locked said | yes | yes | PASS |
+| ...a typed previous reading sent anyway is refused by the server (422), nothing saved | yes | yes | PASS |
+| Batch Reading: each row says whether its Prev Reading can be typed (the typed one marked) | yes | yes | PASS |
+| reading_history.php: a typed previous reading is marked "typed" | yes | yes | PASS |
+| billing_history.php: a typed previous reading is marked "typed" | yes | yes | PASS |
+| Collections (Cashier): Reading Entry in Bill this member now, first, with its window | yes | yes | PASS |
+| its form: the open periods, the one ended without a reading of the account chosen first, its previous reading typeable | yes | yes | PASS |
+| ...a period not ended yet is listed but cannot be billed | yes | yes | PASS |
+| the bill worked out as the reading is typed (21 m3: the account's tariff) | yes | yes | PASS |
+| ...saved without the form token: refused, nothing saved | yes | yes | PASS |
+| ...a bill date before the end of the period: refused in words, nothing saved (one transaction) | yes | yes | PASS |
+| saved: the reading (previous typed 3,000, present 3,021) posted at once as the water bill, the period end + 15 days, the class | yes | yes | PASS |
+| ...its invoice posted, balanced | yes | yes | PASS |
+| ...listed in the receivables of the collection, ready to be paid | yes | yes | PASS |
+| ...the period is billed now: not offered again | yes | yes | PASS |
+| ...saved again: refused (already billed) | yes | yes | PASS |
+| the cashier without the rights of Reading Entry and Post Billing: refused, and no button | yes | yes | PASS |
+| Imported Records: a box to tick on each record, the box of the page, the bar and the window of Delete selected | yes | yes | PASS |
+| Choose all found: the ids of the records on file the filters find | yes | yes | PASS |
+| ...a user without the Delete right is refused | yes | yes | PASS |
+| ...without a reason: refused | yes | yes | PASS |
+| ...the two deleted at once (each with its reason), one not on file listed with why | yes | yes | PASS |
+| ...the page says so when shown again | yes | yes | PASS |
+| New member: the form names why it cannot be saved (the window of the boxes missing, on whichever tab) | yes | yes | PASS |
+| ...a refusal of the server comes back in the window, with the box it is about (Member no.) | yes | yes | PASS |
+| ...the window itself (app.js): the boxes missing on a hidden tab no longer stop the save without a word | yes | yes | PASS |
+
 ## Ledger integrity at the end
 
 | Check | Expected | Actual | Result |
@@ -1092,5 +1128,5 @@
 | trial balance: debits = credits | 0.00 | 0.00 | PASS |
 | every document balances | 0 | 0 | PASS |
 | no ledger document belongs to two water events | 0 | 0 | PASS |
-| A/R control account = open water invoices (subledger) | 14,378.05 | 14,378.05 | PASS |
-| water records open balance = A/R subledger for the accounts used | 14,378.05 | 14,378.05 | PASS |
+| A/R control account = open water invoices (subledger) | 15,223.05 | 15,223.05 | PASS |
+| water records open balance = A/R subledger for the accounts used | 15,223.05 | 15,223.05 | PASS |
