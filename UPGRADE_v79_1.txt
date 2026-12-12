@@ -1,0 +1,34 @@
+G-SMaRT Integrated Cooperative System - version 79.1 (2026-12-12)
+===================================================================
+
+Asked: the company's screen "Database update needed" (cowasco.g-smart.net), with no way to tell what was needed.
+
+This package holds only the files changed since version 79. Copy the folder over your installation, keeping the
+folder structure. config/config.php is not included and is never changed.
+Nothing to run on the database.
+
+What changed
+------------
+"Database update needed" appeared whenever any of the program's checks of the company database failed, for whatever
+reason. It now appears only when an update is really missing, and says which:
+- A company user sees the names of the updates needed under the message ("Updates needed: 2027_07_04_...").
+- When the database cannot be read (the server stopped or full of connections, the login refused, the database not
+  found, the rights on its tables changed, a lock or a time limit), the screen is "Company database not available",
+  with the reason in plain words and the server's own message for the administrator.
+- When some of the main tables of the company database are missing (users, roles, pages, modules, settings, accounts,
+  transactions, journal_lines), as after a restore or import that stopped part-way, the screen says so, names the
+  missing tables, and says not to run the updates: restore the database again from a complete backup.
+
+Platform > Database updates (Super Admin)
+- A company whose database cannot be read, or is incomplete, shows the reason in red instead of a list of updates,
+  and has no Run button.
+- "Update all companies" leaves such a company alone and says why. Before, the updates would have been run on an
+  incomplete database and could have added the missing tables back empty.
+
+Tested
+------
+MariaDB 10.11 and MySQL 8: the cooperative tests (with a new test, Version 79.1), the platform tests. The check on each
+case: up to date; the version 79 update not run; an unknown database; tables missing; a login without rights on the
+tables; a wrong password; the server stopped; the copy of cowasco_company_006 (up to date: no screen). In a browser,
+with several companies: a company user's screen with the updates needed, the Database updates page with an incomplete
+company (Update all companies updated the other two and left it unchanged), a company user's screen for a missing table.

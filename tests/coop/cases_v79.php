@@ -320,3 +320,38 @@ test('Version 79: the update script (MySQL 5.5), run twice', function () {
     $sql = (string)file_get_contents(APP_ROOT . '/database/migrations/2027_07_04_loans_advance_interest_purposes.sql');
     check(!preg_match('/\b(JSON_|WITH\s+\w+\s+AS\s*\(|OVER\s*\(|ADD COLUMN IF NOT EXISTS)/i', $sql), 'no syntax newer than MySQL 5.5');
 });
+
+test('Version 79.1: "Database update needed" only when an update is missing; a database that cannot be read or is incomplete is named as such and left alone', function () {
+    Schema::flush();
+    eq(Schema::pending(), [], 'this database is up to date');
+    eq(Schema::problem(), null, 'no problem reported');
+    $own = DB::databaseName();
+    eq(Schema::problemOn(Sql::to($own)), null, 'the platform sees no problem on it either');
+
+    // a database with only some of the main tables (a restore that stopped part-way)
+    $half = substr($own, 0, 50) . '_schk';
+    DB::run("DROP DATABASE IF EXISTS `$half`");
+    DB::run("CREATE DATABASE `$half` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    try {
+        $db = Sql::to($half);
+        $db->exec('CREATE TABLE users (id INT UNSIGNED NOT NULL PRIMARY KEY) ENGINE=InnoDB');
+        $db->exec('CREATE TABLE pages (id INT UNSIGNED NOT NULL PRIMARY KEY) ENGINE=InnoDB');
+        check(count(Schema::pendingOn($db)) > 0, 'its checks fail');
+        $why = Schema::problemOn($db);
+        check($why !== null && $why['stop'] === true, 'it is reported as incomplete, and the updates must not be run on it');
+        check(str_contains($why['what'], 'roles, modules, settings, accounts, transactions, journal_lines are missing'), 'the missing main tables are named: ' . ($why['what'] ?? ''));
+        check(!str_contains($why['what'], 'users,') && !str_contains($why['what'], 'pages,'), 'the tables it has are not named');
+    } finally {
+        DB::run("DROP DATABASE IF EXISTS `$half`");
+    }
+
+    // a database that cannot be reached at all is not "an update to run"
+    $gone = substr($own, 0, 50) . '_gone';
+    $failed = null;
+    try {
+        Sql::to($gone);
+    } catch (Throwable $e) {
+        $failed = $e->getMessage();
+    }
+    check($failed !== null && str_contains($failed, '1049'), 'an unknown database stops the connection with the server\'s message (shown on the platform page)');
+});

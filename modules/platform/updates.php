@@ -18,7 +18,14 @@ if (is_post()) {
             continue;
         }
         try {
-            $r = Migrator::runPending(Sql::to((string)$c['db_name']));
+            $cdb = Sql::to((string)$c['db_name']);
+            // a database that cannot be read, or is incomplete (a restore cut short), is left alone: the scripts would
+            // not help, and on an incomplete one they would add empty tables
+            if ($why = Schema::problemOn($cdb)) {
+                $problems[] = $c['name'] . ': not updated. ' . $why['what'] . ($why['detail'] !== '' ? ' (' . $why['detail'] . ')' : '');
+                continue;
+            }
+            $r = Migrator::runPending($cdb);
             $ran += count($r['ran']);
             if ($r['ran']) {
                 Master::log('database_updated', (int)$c['id'], 'Ran ' . implode(', ', array_map('basename', $r['ran'])));
@@ -42,8 +49,14 @@ $rows = [];
 $waiting = 0;
 foreach ($companies as $c) {
     try {
-        $pending = Schema::pendingOn(Sql::to((string)$c['db_name']));
+        $cdb = Sql::to((string)$c['db_name']);
+        $pending = Schema::pendingOn($cdb);
         $err = '';
+        if ($pending && ($why = Schema::problemOn($cdb))) {
+            // not an update missing: the database cannot be read, or is incomplete
+            $pending = [];
+            $err = $why['what'] . ($why['detail'] !== '' ? ' (' . $why['detail'] . ')' : '');
+        }
     } catch (Throwable $e) {
         $pending = [];
         $err = $e->getMessage();

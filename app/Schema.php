@@ -255,10 +255,18 @@ final class Schema
     ];
 
     private static ?array $pending = null;
+    private static ?array $problem = null;
+
+    /** The main tables of every company database: one missing means the database is incomplete, not out of date */
+    private const CORE_TABLES = ['users', 'roles', 'pages', 'modules', 'settings', 'accounts', 'transactions', 'journal_lines'];
+
+    /** MySQL errors of a missing table or column: an upgrade script not run yet */
+    private const MISSING = [1146, 1054];
 
     public static function flush(): void
     {
         self::$pending = null;
+        self::$problem = null;
     }
 
     /** Upgrade scripts still to be run on this request's database, oldest first (empty = up to date) */
@@ -273,11 +281,24 @@ final class Schema
         if ($inSession && !empty($_SESSION[$flag])) {
             return self::$pending = [];
         }
-        $out = self::pendingWith(fn(string $sql) => DB::value($sql));
+        $errors = [];
+        $out = self::pendingWith(fn(string $sql) => DB::value($sql), $errors);
+        self::$problem = $out ? self::diagnose(fn(string $sql) => DB::value($sql), $errors) : null;
         if (!$out && $inSession) {
             $_SESSION[$flag] = 1;
         }
         return self::$pending = $out;
+    }
+
+    /**
+     * When pending() is not empty: why, if it is not simply an upgrade script still to run (the database cannot be
+     * reached or read, or it is incomplete). null = the scripts listed are what is missing.
+     * @return array{what: string, detail: string, stop: bool}|null  stop = running the upgrade scripts would not help
+     *         and must not be tried (an incomplete database)
+     */
+    public static function problem(): ?array
+    {
+        return self::pending() ? self::$problem : null;
     }
 
     /** Upgrade scripts still to be run on another company's database (the platform's update page) */
@@ -286,13 +307,84 @@ final class Schema
         return self::pendingWith(fn(string $sql) => $db->value($sql));
     }
 
+    /** As problem(), for another company's database (the platform's update page) */
+    public static function problemOn(Sql $db): ?array
+    {
+        $errors = [];
+        $value = fn(string $sql) => $db->value($sql);
+        return self::pendingWith($value, $errors) ? self::diagnose($value, $errors) : null;
+    }
+
+    /**
+     * Why the checks failed, when it is not a script still to run: the database cannot be reached, a check failed for
+     * another reason than a missing table or column (rights, a lock, a time limit), or some of its main tables are
+     * missing (a restore or import that stopped part-way: running the scripts would add empty tables).
+     */
+    private static function diagnose(callable $value, array $errors): ?array
+    {
+        try {
+            $value('SELECT 1');
+        } catch (Throwable $e) {
+            return self::explain($e);
+        }
+        // first a check that failed for another reason than a missing table or column (rights, a lock, a time limit):
+        // a user without rights does not see the tables either, so this comes before the count of the main tables
+        foreach ($errors as $e) {
+            if (!in_array(self::code($e), self::MISSING, true)) {
+                return self::explain($e);
+            }
+        }
+        try {
+            $have = (string)$value("SELECT GROUP_CONCAT(table_name) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('"
+                . implode("', '", self::CORE_TABLES) . "')");
+        } catch (Throwable $e) {
+            return self::explain($e);
+        }
+        $missing = array_values(array_diff(self::CORE_TABLES, array_map('strtolower', array_filter(explode(',', $have)))));
+        if ($missing) {
+            return ['what' => 'The company database is incomplete: ' . (count($missing) === 1 ? 'its table ' . $missing[0] . ' is missing' : 'its tables '
+                . implode(', ', $missing) . ' are missing') . '. A restore or import of the database may have stopped part-way. '
+                . 'Do not run the database updates on it: restore the database again from a complete backup.',
+                'detail' => '', 'stop' => true];
+        }
+        return null;
+    }
+
+    /** The MySQL error number of an exception (0 when there is none) */
+    private static function code(Throwable $e): int
+    {
+        if ($e instanceof PDOException && isset($e->errorInfo[1]) && is_numeric($e->errorInfo[1])) {
+            return (int)$e->errorInfo[1];
+        }
+        return preg_match('/\[(\d{4})\]/', $e->getMessage(), $m) ? (int)$m[1] : 0;
+    }
+
+    /** A database error in plain words, with the server's own message for the administrator */
+    private static function explain(Throwable $e): array
+    {
+        $code = self::code($e);
+        $what = match (true) {
+            in_array($code, [2002, 2003, 2005, 2006, 2013], true) => 'The database server could not be reached (it may be stopped, restarting or busy).',
+            in_array($code, [1040, 1203], true) => 'The database server has too many connections open right now.',
+            in_array($code, [1044, 1045], true) => "The database server refused the system's database login for this company (the user name, password or rights in config/config.php).",
+            $code === 1049 => "This company's database was not found on the server (it may have been renamed, dropped, or not yet restored).",
+            in_array($code, [1142, 1143, 1227], true) => "The system's database user is not allowed to read this company's tables (its rights on the database were changed).",
+            in_array($code, [1205, 1213, 3024, 1317, 1969], true) => 'The database was busy and did not answer in time (a long operation such as an import, a backup or a large delete may still be running).',
+            $code === 1194 || $code === 1195 || $code === 145 => 'A table of the company database is marked as crashed and needs repair.',
+            default => 'The company database could not be read.',
+        };
+        $detail = trim((string)preg_replace('/^SQLSTATE\[[0-9A-Z]+\]:?\s*(\[[0-9]+\]\s*)?([A-Za-z ]+:\s*)?([0-9]{4}\s+)?/', '', $e->getMessage()));
+        return ['what' => $what, 'detail' => ($code ? 'MySQL error ' . $code . ': ' : '') . $detail, 'stop' => false];
+    }
+
     /** @return string[] every upgrade script the program knows, oldest first */
     public static function files(): array
     {
         return array_keys(self::MIGRATIONS);
     }
 
-    private static function pendingWith(callable $value): array
+    /** @param Throwable[] $errors receives the errors of the checks that failed */
+    private static function pendingWith(callable $value, array &$errors = []): array
     {
         $out = [];
         foreach (self::MIGRATIONS as $file => $probe) {
@@ -304,6 +396,7 @@ final class Schema
                 }
             } catch (Throwable $e) {
                 $out[] = $file;
+                $errors[] = $e;
             }
         }
         return $out;
