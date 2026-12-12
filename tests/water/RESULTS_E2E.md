@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-11 00:23:58 (18.9 s)
+- **Run:** 2026-12-13 00:30:58 (19.3 s)
 - **Server:** http://127.0.0.1:8097
-- **Database:** coop_e2e79 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e80 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 10.11.14-MariaDB-0ubuntu0.24.04.1
-- **Result:** 915 passed, 0 failed, 915 checks
+- **Result:** 947 passed, 0 failed, 947 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261211-002340-7F9B | COL-20261211-002340-7F9B | PASS |
+| payment number = official receipt number | COL-20261213-003039-A118 | COL-20261213-003039-A118 | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261211-002340-7F9B | COL-20261211-002340-7F9B | PASS |
+| retry of the same request returns the same receipt | COL-20261213-003039-A118 | COL-20261213-003039-A118 | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -261,7 +261,7 @@
 | ...and both carry the class chosen | 0 | 0 | PASS |
 | no charge ticked: nothing is issued | 3 | 3 | PASS |
 | the charge category of the bill changed | 5 | 5 | PASS |
-| ...and its date issued | 2026-12-10 | 2026-12-10 | PASS |
+| ...and its date issued | 2026-12-12 | 2026-12-12 | PASS |
 | ...its amount follows the new category (a material at its sales price) | 1,200.00 | 1,200.00 | PASS |
 | the first invoice is voided as replaced, not deleted | replaced | replaced | PASS |
 | the corrected invoice -R1 is posted on the new date issued | yes | yes | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok bdf2f B | E2E Purok bdf2f B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok a867d B | E2E Purok a867d B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -535,7 +535,7 @@
 |---|---|---|---|
 | the cashier page has the Loan Due panel (shown once an account is chosen) | yes | yes | PASS |
 | the cashier gets the loans due of a member's water-service account | yes | yes | PASS |
-| a date that is no date is today | 2026-12-11 | 2026-12-11 | PASS |
+| a date that is no date is today | 2026-12-13 | 2026-12-13 | PASS |
 | a non-member's account: no member, no loans (the panel stays hidden) | yes | yes | PASS |
 | not signed in: refused | yes | yes | PASS |
 | Sales by Customer Detail: the Member type filter (All members, the member types, Non-members) | yes | yes | PASS |
@@ -570,7 +570,7 @@
 | ...a material's balance moves no stock | 5.00 | 5.00 | PASS |
 | ...account A, not enrolled in the plan: its recurring balance on an ended subscription | ended | ended | PASS |
 | ...account F, enrolled: on its active subscription | active | active | PASS |
-| ...account B: three monthly installments of 300.00 from the due date | [["2026-12-23","300.00"],["2027-01-23","300.00"],["2027-02-23","300.00"]] | [["2026-12-23","300.00"],["2027-01-23","300.00"],["2027-02-23","300.00"]] | PASS |
+| ...account B: three monthly installments of 300.00 from the due date | [["2026-12-25","300.00"],["2027-01-25","300.00"],["2027-02-25","300.00"]] | [["2026-12-25","300.00"],["2027-01-25","300.00"],["2027-02-25","300.00"]] | PASS |
 | the upload listed with its lines, the bill each made and what is still unpaid | yes | yes | PASS |
 | the same file read again: every balance recorded is in red (uploaded already), with the two lines of before | 8 | 8 | PASS |
 | ...naming the upload | yes | yes | PASS |
@@ -665,12 +665,12 @@
 | ...the member whose cut-off date is not a date: in red, its cell | yes | yes | PASS |
 | ...corrected in the review: no line in red | 0 | 0 | PASS |
 | the time deposit line: its principal, accrued interest, date deposited, term and rate; dated by the member's cut-off date | yes | yes | PASS |
-| ...the savings line of the row under the member with a cut-off date of its own | [null,"2026-11-29",null] | [null,"2026-11-29",null] | PASS |
+| ...the savings line of the row under the member with a cut-off date of its own | [null,"2026-12-01",null] | [null,"2026-12-01",null] | PASS |
 | ...checked again: ready | yes | yes | PASS |
 | Save: both members saved | yes | yes | PASS |
-| the balances entered on their cut-off dates: the member's, the row's own, the date corrected | [["E58-001","time_deposit","2026-11-21","20000.00"],["E58-001","share_capital","2026-11-21","1000.00"],["E58-001","share | [["E58-001","time_deposit","2026-11-21","20000.00"],["E58-001","share_capital","2026-11-21","1000.00"],["E58-001","share_capital","2026-11-29","500.00"],["E58-0 | PASS |
-| the time deposit placed Active: principal, rate, term, date deposited, maturity date, accrued interest | ["20000.00","4.5000",180,"2026-10-22","2027-04-20","active","55.25"] | ["20000.00","4.5000",180,"2026-10-22","2027-04-20","active","55.25"] | PASS |
-| ...its accrued interest booked on the cut-off date | ["2026-11-21","55.25"] | ["2026-11-21","55.25"] | PASS |
+| the balances entered on their cut-off dates: the member's, the row's own, the date corrected | [["E58-001","time_deposit","2026-11-23","20000.00"],["E58-001","share_capital","2026-11-23","1000.00"],["E58-001","share | [["E58-001","time_deposit","2026-11-23","20000.00"],["E58-001","share_capital","2026-11-23","1000.00"],["E58-001","share_capital","2026-12-01","500.00"],["E58-0 | PASS |
+| the time deposit placed Active: principal, rate, term, date deposited, maturity date, accrued interest | ["20000.00","4.5000",180,"2026-10-24","2027-04-22","active","55.25"] | ["20000.00","4.5000",180,"2026-10-24","2027-04-22","active","55.25"] | PASS |
+| ...its accrued interest booked on the cut-off date | ["2026-11-23","55.25"] | ["2026-11-23","55.25"] | PASS |
 | ...every voucher balanced | yes | yes | PASS |
 | the page of the file: Saved, with its time deposit, a link to the Time Deposit Center | yes | yes | PASS |
 | ...the time deposit line with its certificate | yes | yes | PASS |
@@ -947,7 +947,7 @@
 | Bill balances: the two balances of the accounts to record good | yes | yes | PASS |
 | ...the date of birth entered in the review: no line in red | 0 | 0 | PASS |
 | Save: the three members saved | yes | yes | PASS |
-| ...water accounts E70-19833A and E70-19833B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
+| ...water accounts E70-93052A and E70-93052B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
 | ...their bill balances posted to them | [640,180] | [640,180] | PASS |
 | ...no date of birth for the joint and institutional members, the regular member's as entered | [null,null,"1990-02-14"] | [null,null,"1990-02-14"] | PASS |
 | ...the savings account, time deposit and loan made with the numbers of the file | [1,1,1] | [1,1,1] | PASS |
@@ -984,14 +984,14 @@
 | ...the review counts the 2 left out | 2 | 2 | PASS |
 | the water bill's code (in other capitals and spacing): good, its billing type Water Bill filled in, in the billing period of the former system | yes | yes | PASS |
 | a code no recurring plan bills, in small letters: One-Time, filled in | yes | yes | PASS |
-| a bill dated after the cut-off date: in red | ["The bill date 12/10/2026 is after the cut-off date (12/08/2026): a balance of the former system is of a bill made by t | ["The bill date 12/10/2026 is after the cut-off date (12/08/2026): a balance of the former system is of a bill made by then."] | PASS |
+| a bill dated after the cut-off date: in red | ["The bill date 12/12/2026 is after the cut-off date (12/10/2026): a balance of the former system is of a bill made by t | ["The bill date 12/12/2026 is after the cut-off date (12/10/2026): a balance of the former system is of a bill made by then."] | PASS |
 | the time deposit with no term: the product's term (365 days, not the 366 days between the dates) and its rate, filled in | yes | yes | PASS |
 | the review: the legend names the billing type worked out | yes | yes | PASS |
 | the late bill removed: no line in red | 0 | 0 | PASS |
 | Save: the member saved | yes | yes | PASS |
-| ...the water bill of the former system: posted, unpaid, 512.40, in the closed period FORMER-20261208 | [1,0,512.4,"FORMER-20261208","closed"] | [1,0,512.4,"FORMER-20261208","closed"] | PASS |
+| ...the water bill of the former system: posted, unpaid, 512.40, in the closed period FORMER-20261210 | [1,0,512.4,"FORMER-20261210","closed"] | [1,0,512.4,"FORMER-20261210","closed"] | PASS |
 | ...its invoice posted (collectible at the cashier) | yes | yes | PASS |
-| Collections (Cashier): the account's receivables list it as a water bill of the former system | ["Water Bill of the former system (FORMER-20261208)",512.4] | ["Water Bill of the former system (FORMER-20261208)",512.4] | PASS |
+| Collections (Cashier): the account's receivables list it as a water bill of the former system | ["Water Bill of the former system (FORMER-20261210)",512.4] | ["Water Bill of the former system (FORMER-20261210)",512.4] | PASS |
 | the Bill Accounts Center: "Water bill of the former system", its period | yes | yes | PASS |
 | Import Time Deposit: a blank term is the product's term | yes | yes | PASS |
 | Upload Bill Balances: its uploads show the water bills (a Water Bill column) | yes | yes | PASS |
@@ -1146,6 +1146,43 @@
 | Member Center: Per account Share Capital with Display Account Details: the products of share capital as columns under one heading, with their total and the totals of the members found | yes | yes | PASS |
 | ...without a Per account: the box cannot be ticked, nothing broken down | yes | yes | PASS |
 | Time Deposit > Certificate: the design of the workbook (one SVG page, its fonts with the program, the coop mark) | yes | yes | PASS |
+
+## v80 Installment invoices: the form, its terms in months with New and Edit, the downpayment received, the amortization schedule, the dues at Receive Payments and the POS, aging per amortization; New and Edit beside the Terms box
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Create Invoices: the Terms box has New and Edit (terms in days), no installment term on it | yes | yes | PASS |
+| ...New: the term is added and sent back | yes | yes | PASS |
+| ...Edit: renamed and changed | yes | yes | PASS |
+| ...the same name again: refused in words | yes | yes | PASS |
+| Customers > Create Installment Invoices: "New Invoice - Installment", numbered INS-, its Terms in months with New and Edit, the figures and View Amortization | yes | yes | PASS |
+| ...its terms: 3, 6, 12 and 24 Months | yes | yes | PASS |
+| ...New: 18 months, named "18 Months" by itself | yes | yes | PASS |
+| ...Edit with 0 months: refused in words | yes | yes | PASS |
+| ...the terms in days are not among them | yes | yes | PASS |
+| ...a term in days cannot be changed from the installment Terms box | yes | yes | PASS |
+| Preview: 60,000.00 less 12,000.00 = 48,000.00 in 12 monthly amortizations of 4,000.00 | yes | yes | PASS |
+| ...Semi-Monthly: 24 amortizations of 2,000.00 | yes | yes | PASS |
+| ...a downpayment of the whole amount: refused in words | yes | yes | PASS |
+| Save: the installment invoice is numbered INS-, with its plan (12 monthly amortizations of 4,000.00 from the first due date, penalty 2% a month after 5 days) | yes | yes | PASS |
+| ...its schedule: the downpayment and 12 amortizations | 13 | 13 | PASS |
+| ...the last amortization due 12 months after the first; the invoice due then | 2027-12-13 | 2027-12-13 | PASS |
+| ...the downpayment received as a Customer Payment of 12,000.00 applied to the invoice, both balanced | yes | yes | PASS |
+| ...only the balance is left on the invoice: 48,000.00 | 48,000.00 | 48,000.00 | PASS |
+| View: the installment card with its figures and its downpayment payment | yes | yes | PASS |
+| ...opened from Create Invoices: sent to Create Installment Invoices | yes | yes | PASS |
+| Amortization Schedule: the downpayment and the 12 amortizations, with Print, Export to Excel and Save as PDF | yes | yes | PASS |
+| ...Export to Excel: a workbook | yes | yes | PASS |
+| ...Save as PDF: a PDF | yes | yes | PASS |
+| ...Print: the page to print | yes | yes | PASS |
+| Customer Center: Installment invoice among the new forms of the customer | yes | yes | PASS |
+| Create Installment Invoices: the list of installment invoices with their balance | yes | yes | PASS |
+| Receive Payments: the invoice shows what is due on its amortizations | yes | yes | PASS |
+| POS > customer payment: the amortizations due are sent with the balance | yes | yes | PASS |
+| A/R Aging Detail: the invoice aged per amortization | yes | yes | PASS |
+| Assess Finance Charges opens (the penalty of unpaid amortizations is assessed there) | yes | yes | PASS |
+| ...a payment of 4,000.00 applied there pays the first amortization; the second is next | yes | yes | PASS |
+| ...Receive Payments then shows the next amortization due | yes | yes | PASS |
 
 ## Ledger integrity at the end
 

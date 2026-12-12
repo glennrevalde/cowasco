@@ -153,6 +153,10 @@ function seed_master_data(): void
     foreach ([['Due on receipt', 0, 0, 0], ['Net 15', 15, 0, 0], ['Net 30', 30, 0, 0], ['2% 10 Net 30', 30, 2, 10], ['Net 60', 60, 0, 0]] as [$n, $d, $p, $dd]) {
         $terms[$n] = DB::insert('terms', ['name' => $n, 'net_days' => $d, 'discount_pct' => $p, 'discount_days' => $dd]);
     }
+    // installment terms (version 80): the number of months of an installment invoice
+    foreach ([3, 6, 12, 24] as $mo) {
+        DB::insert('terms', ['name' => $mo . ' Months', 'net_days' => 0, 'discount_pct' => 0, 'discount_days' => 0, 'installment_months' => $mo]);
+    }
     $tax = [];
     $tax['VAT12'] = DB::insert('tax_codes', ['code' => 'VAT12', 'name' => 'VAT 12%', 'rate' => 12, 'sales_account_id' => $acct['2100'], 'purchase_account_id' => $acct['1300']]);
     $tax['ZR'] = DB::insert('tax_codes', ['code' => 'ZR', 'name' => 'Zero-rated', 'rate' => 0, 'sales_account_id' => $acct['2100'], 'purchase_account_id' => $acct['1300']]);
@@ -267,7 +271,7 @@ function seed_master_data(): void
             'pages' => [
                 'home:*' => 'P', 'coa:*' => 'CEDP', 'fa:*' => 'CEDP', 'bank:*' => 'CEDP',
                 'cust:report' => 'P', 'vend:report' => 'P', 'inv:report' => 'P', 'pos:report' => 'P',
-                'cust.center' => 'P', 'cust.payments' => 'P', 'cust.invoices' => 'P', 'vend.center' => 'P',
+                'cust.center' => 'P', 'cust.payments' => 'P', 'cust.invoices' => 'P', 'cust.installments' => 'P', 'vend.center' => 'P',
                 'vend.bill_tracker' => 'P', 'vend.bills' => 'P', 'vend.pay_bills' => 'P', 'vend.advances' => 'P', 'bir:*' => 'CEDP',
                 'inv.center' => 'P', 'inv.items' => 'P', 'inv.categories' => 'P', 'inv.adjust' => 'P', 'inv.process' => 'P', 'inv.formulas' => 'P', 'inv.uom' => 'P',
                 'admin.utilities' => 'P',
@@ -301,7 +305,7 @@ function seed_master_data(): void
         'Sales Representative' => [
             'desc' => 'Estimates, sales orders, and invoices, and the Sales reports.',
             'pages' => [
-                'home:*' => 'P', 'cust.center' => 'P', 'cust.estimates' => 'CEP', 'cust.sales_orders' => 'CEP', 'cust.invoices' => 'CEP',
+                'home:*' => 'P', 'cust.center' => 'P', 'cust.estimates' => 'CEP', 'cust.sales_orders' => 'CEP', 'cust.invoices' => 'CEP', 'cust.installments' => 'CEP',
                 'group:Sales Reports' => 'P', 'rpt.item_price_list' => 'P', 'rpt.inv_movement_txns' => 'P',
             ],
             'special' => ['view_costs' => '0', 'max_discount_pct' => '5', 'max_price_override_pct' => '0'],
@@ -594,6 +598,7 @@ function seed_master_data(): void
         ['inv_transfer', 'IT-', 1, 5], ['build', 'BLD-', 1, 5], ['asset', 'FA-', 1, 5], ['pos', 'POS-', 1, 6],
         ['processing', 'PRC-', 1, 5], ['cash_voucher', 'CAV-', 1, 5],
         ['maintenance', 'MNT-', 1, 5], ['debit_memo', 'DM-', 1, 5], ['vendor_advance', 'ADV-', 1, 5], ['advance_apply', 'AAP-', 1, 5],
+        ['installment_invoice', 'INS-', 1, 5],
     ] as [$k, $pfx, $next, $pad]) {
         DB::insert('sequences', ['seq_key' => $k, 'prefix' => $pfx, 'next_no' => $next, 'pad' => $pad]);
     }

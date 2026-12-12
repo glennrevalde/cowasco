@@ -30,11 +30,33 @@ function fc_last_charged(int $customerId): ?string
 function assess(string $asOf, float $rate, float $min, int $grace, bool $onCharges): array
 {
     $rows = [];
+    $plans = [];
     foreach (Aging::receivables($asOf) as $d) {
         if ($d['open'] <= 0 || !$d['due_date']) {
             continue;
         }
         if (!$onCharges && $d['txn_type'] === 'finance_charge') {
+            continue;
+        }
+        // an amortization of an installment invoice (version 80): its own penalty, a rate a month after its grace
+        // days (none when the invoice charges none), instead of the finance charge rate
+        if (isset($d['installment_seq'])) {
+            $plan = $plans[(int)$d['id']] ??= Installments::plan((int)$d['id']);
+            $top = (int)$d['top_id'];
+            $last = fc_last_charged($top);
+            if (!$plan || ($last !== null && $last >= $asOf)) {
+                continue;
+            }
+            $pen = Installments::penalty($plan, (float)$d['open'], (string)$d['due_date'], $asOf, $last);
+            if ($pen['charge'] <= 0) {
+                continue;
+            }
+            if (!isset($rows[$top])) {
+                $rows[$top] = ['customer_id' => $top, 'name' => $d['parent'] ?: $d['customer'], 'overdue' => 0.0, 'charge' => 0.0, 'docs' => [], 'last' => $last];
+            }
+            $rows[$top]['overdue'] += $d['open'];
+            $rows[$top]['charge'] += $pen['charge'];
+            $rows[$top]['docs'][] = $d['txn_no'] . ' (' . $pen['days'] . ' days, penalty ' . rtrim(rtrim(number_format((float)$plan['penalty_rate'], 4, '.', ''), '0'), '.') . '% a month)';
             continue;
         }
         $overdueFrom = date('Y-m-d', strtotime($d['due_date'] . " +$grace days"));
@@ -118,6 +140,7 @@ layout_start('Assess Finance Charges', ['actions' => btn_link(url($pageKey, ['a'
   Annual interest rate <strong><?= h(pct($rate)) ?></strong>, minimum charge <strong><?= money($min) ?></strong>, grace period <strong><?= $grace ?> days</strong> ,
   <?= $onCharges ? 'interest is charged on earlier finance charges' : 'earlier finance charges are not charged interest' ?>.
   Interest runs from the due date (or the last assessment) to the assessment date. A customer already charged on or after the assessment date is not charged again.
+  <?php if (Installments::ready()): ?>An amortization of an installment invoice is charged the penalty of its invoice instead (a rate a month after its grace days), and nothing when the invoice charges no penalty.<?php endif; ?>
 </div>
 <form method="get" class="row g-2 mb-3 filters">
   <input type="hidden" name="p" value="<?= h($pageKey) ?>">

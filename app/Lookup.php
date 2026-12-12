@@ -92,7 +92,8 @@ final class Lookup
 
     public static function terms(): array
     {
-        return self::$c['terms'] ??= DB::pairs('SELECT id, name FROM terms WHERE is_active = 1 ORDER BY net_days, name');
+        // the installment terms (a number of months) are offered on the installment invoices only
+        return self::$c['terms'] ??= DB::pairs('SELECT id, name FROM terms WHERE is_active = 1' . (Installments::ready() ? ' AND installment_months = 0' : '') . ' ORDER BY net_days, name');
     }
 
     public static function reps(): array

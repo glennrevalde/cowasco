@@ -286,7 +286,7 @@ layout_start('Customer Center', ['actions' => $actions]);
             : page_link($pageKey, ['a' => 'edit', 'id' => $sel['id']], 'Edit', 'btn-outline-primary', 'pencil', 'edit') ?>
         <?= !$sel['parent_id'] ? page_link($pageKey, ['a' => 'new', 'parent' => $sel['id']], 'Add job', 'btn-outline-primary', 'plus', 'create') : '' ?>
         <?php foreach ([
-            ['cust.estimates', 'Estimate'], ['cust.sales_orders', 'Sales order'], ['cust.invoices', 'Invoice'], ['cust.sales_receipts', 'Sales receipt'],
+            ['cust.estimates', 'Estimate'], ['cust.sales_orders', 'Sales order'], ['cust.invoices', 'Invoice'], ['cust.installments', 'Installment invoice'], ['cust.sales_receipts', 'Sales receipt'],
             ['cust.statement_charges', 'Statement charge'], ['cust.credit_memos', 'Credit memo'],
         ] as [$pk, $lbl]): ?>
           <?= page_link($pk, ['a' => 'new', 'customer_id' => $sel['id']], $lbl, 'btn-outline-success', 'plus', 'create') ?>

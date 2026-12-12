@@ -4727,3 +4727,110 @@ main:has(> .tdc-sheet) { padding: 0 !important; }
   .tdc-copy { font-size: 9pt; }
 }
 .mc-has-bd .mc-who { min-width: 14.5rem; }
+
+/* ============================================================== version 80: installment invoices, the Terms box */
+/* the Terms box with New and Edit beside it (assets/js/terms_pick.js) */
+.tp-pick .input-group > .form-select { min-width: 0; }
+.tp-pick .input-group > .btn { padding-left: .5rem; padding-right: .5rem; }
+.tp-msg { margin-top: .25rem; font-size: .78rem; color: #146c43; }
+.tp-modal-note { margin-top: .55rem; font-size: .8rem; color: var(--muted); }
+
+/* the installment part of the invoice form */
+.ins-form .card-header, .ins-card .card-header { background: linear-gradient(180deg, #f9fbff, #f1f5fc); }
+.ins-sub { font-size: .78rem; font-weight: 650; color: var(--ink-soft); margin: .35rem 0 .35rem; padding-top: .55rem; border-top: 1px dashed var(--line); }
+.ins-down .ins-sub { margin-top: .15rem; }
+.ins-figures { --bs-table-bg: transparent; font-variant-numeric: tabular-nums; }
+.ins-figures td { padding: .38rem .5rem; border-color: var(--line-soft); }
+.ins-figures td:first-child { color: var(--ink-soft); }
+.ins-figures tr.ins-net td { font-weight: 650; color: var(--ink); border-top: 1px solid var(--line); }
+.ins-figures tr.ins-pay td { font-weight: 700; color: var(--blue-deep); background: var(--blue-tint); border-bottom: 0; }
+.ins-figures tr.ins-pay td:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.ins-figures tr.ins-pay td:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.ins-form .col-lg-5 { position: relative; }
+@media (min-width: 992px) {
+  .ins-form .col-lg-5 { border-left: 1px solid var(--line-soft); padding-left: 1.25rem; }
+}
+
+/* the invoice view: where it stands */
+.ins-standing { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .5rem; }
+.ins-standing > div { background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--radius-sm); padding: .5rem .65rem; box-shadow: var(--inset); }
+.ins-standing span { display: block; font-size: .74rem; color: var(--muted); }
+.ins-standing strong { font-size: 1.02rem; font-variant-numeric: tabular-nums; }
+.ins-standing .is-late { background: #fff4f2; border-color: #f5c2bb; }
+.ins-standing .is-late strong { color: #b42318; }
+
+/* the schedule */
+.ins-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .35rem 1.25rem; }
+.ins-facts > div { display: flex; justify-content: space-between; gap: .75rem; padding: .3rem 0; border-bottom: 1px solid var(--line-soft); font-size: .88rem; }
+.ins-facts span { color: var(--muted); flex: none; }
+.ins-facts strong { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.ins-facts .is-key strong { color: var(--blue-deep); }
+.ins-sched { font-variant-numeric: tabular-nums; }
+.ins-sched tr.ins-paid td { color: var(--muted); }
+.ins-sched tr.ins-overdue td.ins-st { color: #b42318; font-weight: 650; }
+.ins-sched tr.ins-due td.ins-st { color: #9a6700; font-weight: 650; }
+.ins-sched tr.ins-paid td.ins-st { color: #146c43; }
+.ins-pay-note { color: var(--ink-soft); white-space: normal; max-width: 26rem; }
+.ins-pay-note.is-late { color: #b42318; }
+.ins-print-head { text-align: center; margin: 0 0 1rem; }
+.ins-print-head h1 { font-size: 1.25rem; margin: .6rem 0 .15rem; letter-spacing: .02em; }
+.ins-print-foot { margin-top: .75rem; color: var(--muted); }
+.ins-schedule.is-print { max-width: 8in; margin: 0 auto; padding: .35in .25in; }
+@media print {
+  .ins-schedule.is-print { padding: 0; }
+  .ins-schedule .card { box-shadow: none !important; border-color: #bbb !important; }
+}
+
+/* the POS: what the customer paying owes */
+.pos-dues { background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--radius-sm); padding: .45rem .6rem; }
+.pos-dues > div { display: flex; justify-content: space-between; gap: .5rem; }
+.pos-dues > div span { color: var(--muted); }
+.pos-dues ul { padding-left: 1rem; margin-top: .3rem; color: var(--ink-soft); }
+
+/* the list of installment invoices: a card for each on a phone */
+.ins-list td, .ins-list th { white-space: nowrap; }
+.ins-list td.ins-who { white-space: normal; min-width: 11rem; }
+.ins-list .ins-meta { display: block; font-size: .78rem; font-weight: 400; color: var(--muted); }
+@media (max-width: 991.98px) {
+  .ins-list thead { display: none; }
+  .ins-list, .ins-list > tbody, .ins-list > tfoot { display: block; width: 100%; }
+  .ins-list > tbody > tr, .ins-list > tfoot > tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .25rem .9rem; padding: .7rem .85rem; border-bottom: 1px solid var(--line); }
+  .ins-list > tbody > tr > td, .ins-list > tfoot > tr > td { display: flex; justify-content: space-between; gap: .5rem; padding: 0; border: 0; white-space: normal; text-align: right; }
+  .ins-list > tbody > tr > td::before, .ins-list > tfoot > tr > td[data-label]::before { content: attr(data-label); color: var(--muted); font-weight: 400; text-align: left; }
+  .ins-list > tbody > tr > td.ins-no, .ins-list > tbody > tr > td.ins-who { grid-column: 1 / -1; display: block; text-align: left; font-weight: 600; }
+  .ins-list > tbody > tr > td.ins-no::before, .ins-list > tbody > tr > td.ins-who::before { content: none; }
+  .ins-list > tbody > tr > td:empty { display: none; }
+  .ins-list > tbody > tr > td[colspan] { display: block; text-align: center; grid-column: 1 / -1; }
+  .ins-list > tbody > tr > td[colspan]::before { content: none; }
+  .ins-list > tfoot > tr > td:empty { display: none; }
+  .ins-list > tfoot > tr > td[colspan] { grid-column: 1 / -1; display: block; text-align: left; }
+  .ins-list.table-sm > tbody > tr > td:first-child, .ins-list.table-sm > tfoot > tr > td:first-child { padding-left: 0; }
+}
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .ins-list > tbody > tr, .ins-list > tfoot > tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem 1.4rem; }
+}
+@media (max-width: 767.98px) {
+  .ins-sched-wrap .ins-sched { font-size: .84rem; }
+  .ins-standing { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 575.98px) {
+  .ins-sched thead { display: none; }
+  .ins-sched, .ins-sched > tbody, .ins-sched > tfoot { display: block; width: 100%; }
+  .ins-sched > tbody > tr, .ins-sched > tfoot > tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .15rem .9rem; padding: .55rem .75rem; border-bottom: 1px solid var(--line); }
+  .ins-sched > tbody > tr > td, .ins-sched > tfoot > tr > td { display: flex; justify-content: space-between; gap: .5rem; padding: 0; border: 0; text-align: right; }
+  .ins-sched > tbody > tr > td::before { content: attr(data-label); color: var(--muted); text-align: left; }
+  .ins-sched > tbody > tr > td:empty { display: none; }
+  .ins-sched > tfoot > tr > td:empty { display: none; }
+  .ins-figures td { padding: .32rem .4rem; }
+}
+.ins-figures td.num { white-space: nowrap; }
+.ins-figures td.num .small { white-space: normal; }
+.ins-facts .is-wide { grid-column: 1 / -1; }
+@media (max-width: 575.98px) {
+  .ins-list > tbody > tr, .ins-list > tfoot > tr { grid-template-columns: minmax(0, 1fr); }
+  .ins-sched > tbody > tr > td.ins-no { grid-column: 1 / -1; display: block; text-align: left; font-weight: 650; color: var(--ink); }
+  .ins-sched > tbody > tr > td.ins-no::before { content: none; }
+  .ins-sched > tfoot > tr > td.ins-tot { grid-column: 1 / -1; display: block; text-align: left; }
+  .ins-sched > tfoot > tr > td[data-label]::before { content: attr(data-label); color: var(--muted); font-weight: 400; text-align: left; }
+  .ins-sched.table-sm > tbody > tr > td:first-child, .ins-sched.table-sm > tfoot > tr > td:first-child { padding-left: 0; }
+}

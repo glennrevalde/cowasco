@@ -134,7 +134,7 @@
 <td>Starts a new job under this customer (customers only)</td>
 </tr>
 <tr>
-<td><strong>Estimate</strong>, <strong>Sales order</strong>, <strong>Invoice</strong></td>
+<td><strong>Estimate</strong>, <strong>Sales order</strong>, <strong>Invoice</strong>, <strong>Installment invoice</strong></td>
 <td>Opens a new form for this customer</td>
 </tr>
 <tr>
@@ -166,7 +166,7 @@
 <p>The <strong>Transactions</strong> card lists the customer's documents, newest first (up to 300), including those of its jobs. Use the type drop-down to show one kind only (Estimates, Sales orders, Invoices, Sales receipts, Payments, Credit memos, Statement charges, Finance charges or Refunds) and the date box to change the starting date, which is 1 January of last year by default. The columns are <strong>Type</strong>, <strong>No.</strong>, <strong>Date</strong>, <strong>Job</strong> (filled for a job's document), <strong>Amount</strong>, <strong>Open</strong> (the unpaid part of an invoice or charge, or the unused part of a payment or credit memo) and <strong>Status</strong>. Click a number to open the document.</p>
 <p>The <strong>Notes and to-do reminders</strong> card shows the Notes field of the customer record first, then every note added here, with who added it and when. A to-do has a checkbox icon and a <strong>Done</strong> link; a done to-do is struck through. Open to-dos also appear under <strong>To-do reminders</strong> on the Home dashboard, overdue dates in red, so collection calls are not forgotten.</p>
 <h4 id="s-fields">Fields<a class="man-hash" href="#s-fields" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_center__new.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_center__new.jpg" alt="The blank New customer or job form" width="1094" height="757" loading="lazy" decoding="async"></a><figcaption>The blank New customer or job form</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_center__new.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_center__new.jpg" alt="The blank New customer or job form" width="1094" height="827" loading="lazy" decoding="async"></a><figcaption>The blank New customer or job form</figcaption></figure>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>
 <tr>
@@ -733,7 +733,7 @@
 </tr>
 <tr>
 <td><strong>Terms</strong></td>
-<td>Filled from the customer. Decides the due date and any early-payment discount.</td>
+<td>Filled from the customer. Decides the due date and any early-payment discount. <strong>+</strong> beside the box adds a term and <strong>Edit</strong> (the pencil) changes the one chosen; see <a href="#sec-terms-window">The Terms window</a>.</td>
 </tr>
 <tr>
 <td><strong>Due date (blank = from terms)</strong></td>
@@ -749,6 +749,10 @@
 </tr>
 </tbody>
 </table></div>
+<p id="sec-terms-window"><strong>The Terms window:</strong> the Terms box of invoices and of bills (Enter Bills) has <strong>+</strong> (New) and a pencil (Edit) beside it. The window asks the <strong>Name</strong>, the <strong>Net days</strong> (the invoice is due that many days after its date), and an optional early-payment <strong>Discount %</strong> <strong>If paid within</strong> so many days. Left empty, the name is made from the figures, for example "2% 10 Net 45" or "Net 20". <strong>Save</strong> adds the term to the list (Financial &gt; Terms, Tax Codes &amp; Other Lists, Terms tab), offers it at once in the Terms box and chooses it. A name already used is refused. Changing a term changes it for the customers and documents that use it from then on; dates already worked out stay. The installment invoice has its own Terms box in months, with the same window asking the <strong>Number of months</strong>; the terms in months are offered only there.</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_invoices__terms_window.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_invoices__terms_window.jpg" alt="The Terms window of an invoice: a new term "2% 10 Net 45"" width="500" height="308" loading="lazy" decoding="async"></a><figcaption>The Terms window of an invoice: a new term "2% 10 Net 45"</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_installments__terms_window.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_installments__terms_window.jpg" alt="The Terms window of an installment invoice: a new term of 18 months" width="500" height="256" loading="lazy" decoding="async"></a><figcaption>The Terms window of an installment invoice: a new term of 18 months</figcaption></figure>
+<p>Who can use it: users whose role may create (New) or edit (Edit) on Terms, Tax Codes &amp; Other Lists, or on the page of the form.</p>
 <p>If the customer has billable costs, a <strong>Billable time and costs for this customer</strong> card appears below the lines, with a <strong>Markup %</strong> box.</p>
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_invoices__new_filled.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_invoices__new_filled.jpg" alt="A new invoice for ABC Trading Corp., with its billable costs" width="1094" height="1028" loading="lazy" decoding="async"></a><figcaption>A new invoice for ABC Trading Corp., with its billable costs</figcaption></figure>
 <h4 id="s-step-by-step_3">Step by step<a class="man-hash" href="#s-step-by-step_3" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
@@ -833,6 +837,111 @@
 <li>The printed "Balance due" is the open balance; a pending invoice prints ₱0.00 there because it is not yet owed.</li>
 <li>To bill many customers the same items at once, use <a href="#pg-cust-batch_invoices">Create Batch Invoices</a>.</li>
 <li>Charge sales at the POS register also create invoices (see <a href="manual.php?c=point-of-sale">Point of Sale</a>).</li>
+</ul>
+<h2 id="pg-cust-installments">Create Installment Invoices<a class="man-hash" href="#pg-cust-installments" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
+<p>An installment invoice bills a customer who pays a sale in equal monthly or semi-monthly amortizations, like a loan but without interest. The downpayment is received (or applied) with the invoice, and only the balance is divided into amortizations. The program keeps the amortization schedule, shows what is due wherever the invoice is collected, ages the receivable by amortization and can charge a penalty on late amortizations.</p>
+<p><strong>Where to find it:</strong> Customers &gt; Create Installment Invoices, next to Create Invoices. Also <strong>Installment invoice</strong> in the Customer Center. An installment invoice opened from anywhere else (the Customer Center, a report, Create Invoices) opens here, with its plan.</p>
+<p>It is an invoice like the others: numbered on its own (INS-00001, INS-00002, …), it is on the customer's balance and statements, it posts like an <a href="#pg-cust-invoices">invoice</a>, and it is collected in <a href="#pg-cust-payments">Receive Payments</a> or at the <a href="manual.php?c=point-of-sale">Point of Sale</a>. The rights of the page are given in User Role Configuration like any other page; an upgraded database gives it the rights each role already had on Create Invoices.</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_installments__main.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_installments__main.jpg" alt="The list of installment invoices, with what is due now" width="1094" height="369" loading="lazy" decoding="async"></a><figcaption>The list of installment invoices, with what is due now</figcaption></figure>
+<p>The list shows each installment invoice with its date, customer and terms, amount, downpayment, payment due, what is paid, the balance and what is due now (in red with the number of amortizations overdue). <strong>Show</strong> narrows it to the invoices <strong>With a balance</strong>, <strong>With amortizations overdue</strong>, <strong>Fully paid</strong>, <strong>Void</strong> or <strong>All</strong>; <strong>Customer</strong> and <strong>Search</strong> (number, customer, memo) narrow it further. On a phone or a tablet each invoice is a card.</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_installments__new.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_installments__new.jpg" alt="New Invoice - Installment: a laptop and a monitor in 12 monthly amortizations, with a downpayment of 10,000.00" width="1094" height="1407" loading="lazy" decoding="async"></a><figcaption>New Invoice - Installment: a laptop and a monitor in 12 monthly amortizations, with a downpayment of 10,000.00</figcaption></figure>
+<h4 id="s-ins-fields">Fields<a class="man-hash" href="#s-ins-fields" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>The top of the form and the lines are those of an <a href="#pg-cust-invoices">invoice</a>; there is no Terms box or due date there, and no Pending box. The <strong>Installment</strong> card below the lines adds:</p>
+<div class="table-responsive man-table"><table class="table table-sm">
+<thead>
+<tr>
+<th>Field</th>
+<th>What to enter / what it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Terms (in months)</strong></td>
+<td>The number of months of the installment: 3, 6, 12 and 24 Months are ready. <strong>+</strong> beside the box adds a term (for example 18 months) and <strong>Edit</strong> (the pencil) changes the one chosen; see <a href="#sec-terms-window">The Terms window</a>.</td>
+</tr>
+<tr>
+<td><strong>Mode of Payment</strong></td>
+<td><strong>Monthly</strong>: one amortization a month, on the same day of the month as the first. <strong>Semi-Monthly</strong>: two a month, every 15 days, so 12 months make 24 amortizations.</td>
+</tr>
+<tr>
+<td><strong>First due date</strong></td>
+<td>The due date of the first amortization. It is proposed one month (or 15 days, semi-monthly) after the invoice date until you type another; it cannot be before the invoice date.</td>
+</tr>
+<tr>
+<td><strong>Downpayment: How</strong></td>
+<td><strong>No downpayment</strong>; <strong>Received now</strong>: the downpayment is received with the invoice (Amount, Payment method, Check / reference no. and Deposit to); or <strong>From a payment already received</strong>: a payment of the customer taken in Receive Payments and not yet applied (or a credit) is applied to this invoice as its downpayment. The last choice is offered only when the customer has one.</td>
+</tr>
+<tr>
+<td><strong>Penalty % a month</strong> and <strong>Grace days</strong></td>
+<td>Optional. The penalty charged on what is left of a late amortization, counted from its due date once it is more than the grace days late. It is charged with <a href="#pg-cust-finance_charges">Assess Finance Charges</a>. Leave 0 for no penalty.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The figures on the right follow what you type, as in the request of the cooperative:</p>
+<div class="table-responsive man-table"><table class="table table-sm">
+<thead>
+<tr>
+<th>Figure</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Amount</strong></td>
+<td>The total of the invoice, tax included.</td>
+</tr>
+<tr>
+<td><strong>Less: Downpayment</strong></td>
+<td>The downpayment received now or applied.</td>
+</tr>
+<tr>
+<td><strong>Net Amount for Installment</strong></td>
+<td>Amount less the downpayment: the part paid in amortizations.</td>
+</tr>
+<tr>
+<td><strong>Terms</strong></td>
+<td>The term, the mode of payment and the number of amortizations, for example "12 Months, Monthly (12)".</td>
+</tr>
+<tr>
+<td><strong>Monthly Payment Due</strong> (Semi-Monthly Payment Due)</td>
+<td>Net Amount for Installment divided by the number of amortizations, to the centavo. The last amortization takes the centavos left over, so the amortizations add up to the net amount exactly.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>View Amortization</strong> opens the schedule as it will be saved: the downpayment (due on the invoice date) and each amortization with its due date and amount.</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_installments__amortization.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_installments__amortization.jpg" alt="View Amortization before saving" width="800" height="854" loading="lazy" decoding="async"></a><figcaption>View Amortization before saving</figcaption></figure>
+<h4 id="s-ins-steps">Step by step<a class="man-hash" href="#s-ins-steps" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>To sell on installment:</p>
+<ol>
+<li>Click <strong>New installment invoice</strong> (or go to Customers &gt; Create Installment Invoices).</li>
+<li>Choose the <strong>Customer:Job</strong>, check the date and enter the lines as on an invoice.</li>
+<li>In the Installment card, choose the <strong>Terms (in months)</strong> and the <strong>Mode of Payment</strong>, and check the <strong>First due date</strong>.</li>
+<li>For a downpayment, choose <strong>Received now</strong> and type the amount, payment method and reference (the OR number), or choose <strong>From a payment already received</strong> and pick the payment.</li>
+<li>Type a penalty and grace days if the sale charges one.</li>
+<li>Check the figures and click <strong>View Amortization</strong> to see the schedule.</li>
+<li>Click <strong>Save</strong>. The message tells the number of amortizations, the amount of each and the first and last due dates, and the number of the Customer Payment of the downpayment.</li>
+</ol>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_installments__view.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_installments__view.jpg" alt="The saved installment invoice: its figures, what is paid, the balance and what is due now" width="1094" height="1426" loading="lazy" decoding="async"></a><figcaption>The saved installment invoice: its figures, what is paid, the balance and what is due now</figcaption></figure>
+<p>On the saved invoice the <strong>Installment</strong> card shows the figures, the downpayment's Customer Payment (click to open it), <strong>Paid</strong>, <strong>Balance</strong>, <strong>Due now</strong> (red when amortizations are overdue) and <strong>Amortizations paid</strong>, then what is due now and the next amortization. <strong>View Amortization</strong> opens the schedule page; <strong>Excel</strong> and <strong>PDF</strong> download it.</p>
+<h4 id="s-ins-schedule">The amortization schedule<a class="man-hash" href="#s-ins-schedule" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_installments__schedule.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_installments__schedule.jpg" alt="The Amortization Schedule of INS-00001 as of 12/13/2026" width="1094" height="906" loading="lazy" decoding="async"></a><figcaption>The Amortization Schedule of INS-00001 as of 12/13/2026</figcaption></figure>
+<p>The schedule lists the downpayment and every amortization with its due date, amount due, what is paid, its balance and its status: <strong>Paid</strong>, <strong>Partly paid</strong>, <strong>Due today</strong>, <strong>Overdue</strong> or <strong>Not yet due</strong>. <strong>Where it stands as of</strong> shows it on another date. <strong>Print</strong> opens a page made for paper (or Save as PDF from the print window), <strong>Export to Excel</strong> downloads a workbook and <strong>Save as PDF</strong> downloads a PDF; each one is recorded in the audit trail.</p>
+<p>Payments are applied to the amortizations oldest first: the downpayment, then amortization 1, then 2, and so on, whatever the payment says. A payment smaller than an amortization leaves it <strong>Partly paid</strong>.</p>
+<h4 id="s-ins-collect">Collecting the amortizations<a class="man-hash" href="#s-ins-collect" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<ul>
+<li><strong>Receive Payments:</strong> the invoice is listed with the label <strong>Installment</strong> and what is due now under its number; its <strong>Due</strong> date is that of the oldest unpaid amortization. Ticking it fills in what is due now (or the next amortization when nothing is due yet), not the whole balance; you can type more to pay ahead.</li>
+<li><strong>Point of Sale:</strong> in <strong>Customer paying an account balance</strong>, choosing the customer shows the balance and the amortizations due, and fills in the amount due now.</li>
+<li><strong>A/R aging:</strong> the A/R Aging Summary and Detail, Open Invoices, the Collections Report and the statements age an installment invoice by amortization: each unpaid amortization is aged from its own due date, so only the late ones are past due. In the Detail each one is listed as, for example, "INS-00001 (4 of 12)".</li>
+<li><strong>Penalty:</strong> <a href="#pg-cust-finance_charges">Assess Finance Charges</a> charges each late amortization the penalty of its invoice instead of the annual interest rate, and charges nothing for an invoice without a penalty.</li>
+</ul>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_payments__installment.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_payments__installment.jpg" alt="Receive Payments: the installment invoice with what is due now" width="1056" height="151" loading="lazy" decoding="async"></a><figcaption>Receive Payments: the installment invoice with what is due now</figcaption></figure>
+<h4 id="s-ins-good">Good to know<a class="man-hash" href="#s-ins-good" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<ul>
+<li>Editing an installment invoice rebuilds its schedule from the new figures. A downpayment already recorded is kept: it is a payment applied to the invoice, changed or removed in Receive Payments.</li>
+<li>The downpayment cannot be the whole amount, and the net amount must allow at least one centavo for each amortization. Messages you may see: "Choose the terms of the installment (the number of months).", "Enter the first due date.", "The first due date (…) cannot be before the invoice date (…).", "The downpayment (…) must be less than the amount of the invoice (…): the rest is what the amortizations pay.", "Enter the amount of the downpayment, or choose "No downpayment".", "Only … of … is not yet applied: the downpayment cannot be …."</li>
+<li>Like any invoice, an installment invoice with payments applied (its downpayment included) cannot be voided or deleted until they are removed from the payments.</li>
+<li>An installment invoice cannot be memorized, and it cannot be saved as pending.</li>
+<li>The amortizations carry no interest. For a sale with interest, use a loan (see <a href="manual.php?c=cooperative">Cooperative Management</a>).</li>
 </ul>
 <h2 id="pg-cust-batch_invoices">Create Batch Invoices<a class="man-hash" href="#pg-cust-batch_invoices" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
 <p>Create Batch Invoices bills the same items to many customers in one step, for example a monthly service fee to all your maintenance contract customers. Each customer gets a separate invoice with their own terms and prices.</p>
@@ -1231,6 +1340,7 @@
 <p>Finance charges appear on the next statement, in the aging reports and in Receive Payments.</p>
 <h4 id="s-good-to-know_8">Good to know<a class="man-hash" href="#s-good-to-know_8" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <ul>
+<li>Installment invoices: each late amortization is listed as, for example, "INS-00001 (2 of 12) (71 days, penalty 2% a month)" and charged the penalty of its invoice (the rate a month, for the days from its due date, once it is more than the invoice's grace days late) instead of the annual rate. The minimum charge applies to the customer's total as usual. An installment invoice without a penalty is not charged.</li>
 <li>If nobody is overdue, the page shows "No customers have overdue balances as of …".</li>
 <li>"Select at least one customer to charge." appears if you click <strong>Assess charges</strong> with every customer unticked or every amount at zero.</li>
 <li>A customer is never charged twice for the same period. After an assessment, the customers charged no longer appear for that date or any earlier one, and if the page is sent again (a double click, or a second user assessing at the same time) the program posts nothing more for them and says "Not charged again, already charged on or after …" with their names. To undo a charge, void it; the customer then appears again.</li>
@@ -1485,6 +1595,7 @@
 <p>Applying a credit moves no money and records no ledger entry: the credit memo or earlier payment already reduced Accounts Receivable. It only links the credit to the invoice, so both show as settled.</p>
 <h4 id="s-good-to-know_10">Good to know<a class="man-hash" href="#s-good-to-know_10" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <ul>
+<li>An installment invoice is listed as <strong>Installment</strong> with what is due now on its amortizations; ticking it fills in that amount rather than its whole balance (see <a href="#s-ins-collect">Collecting the amortizations</a>). The payment goes to its amortizations oldest first.</li>
 <li>The payments applied can never be more than the amount received. The <strong>Unapplied</strong> figure turns red, a message explains, and the save buttons are disabled until you correct it or click <strong>Auto-apply amount</strong>.</li>
 <li>Messages you may see: "Choose a customer.", "The amount received cannot be negative.", "The amount applied to INV-… is more than its open balance (…).", "You applied … but received only …. Lower the payments on the invoices, or correct the amount received.", "Credit … has only … available.", "Enter the amount received or choose credits to apply." and "The credits chosen (…) are more than the open invoices can take. Lower the credit amounts by …".</li>
 <li>Pending invoices are not listed; mark them final first.</li>
@@ -1668,6 +1779,8 @@
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/rpt_ar_aging_detail__report.jpg" title="Click to enlarge"><img src="assets/manual/img/rpt_ar_aging_detail__report.jpg" alt="The A/R Aging Detail as of 09/27/2026" width="1094" height="1100" loading="lazy" decoding="async"></a><figcaption>The A/R Aging Detail as of 09/27/2026</figcaption></figure>
 <p>Filters: <strong>As of</strong> and <strong>Customer</strong>. The groups are Current, 1 - 30 days past due, 31 - 60, 61 - 90 and &gt; 90, each with its total. The columns are <strong>Type</strong>, <strong>Date</strong>, <strong>Num</strong> (click to open), <strong>Customer</strong>, <strong>Terms</strong>, <strong>Due date</strong>, <strong>Days past due</strong> and <strong>Open balance</strong>. The report keeps its own order and cannot be re-sorted.</p>
 <p>The report can also be narrowed by <strong>Customer type</strong> and <strong>Member type</strong> (see <a href="manual.php?c=home-and-reports#sec-related-filters">Filters on related records</a>).</p>
+<p>An <a href="#pg-cust-installments">installment invoice</a> is aged by amortization: each unpaid amortization is a line of its own, such as "INS-00001 (4 of 12)", with its own due date and days past due. The amortizations not yet due are Current.</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/rpt_ar_aging_detail__installment.jpg" title="Click to enlarge"><img src="assets/manual/img/rpt_ar_aging_detail__installment.jpg" alt="A/R Aging Detail: the installment invoice INS-00001 aged by amortization" width="1025" height="1000" loading="lazy" decoding="async"></a><figcaption>A/R Aging Detail: the installment invoice INS-00001 aged by amortization</figcaption></figure>
 <h3 id="pg-rpt-customer_balance_summary">Customer Balance Summary<a class="man-hash" href="#pg-rpt-customer_balance_summary" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h3>
 <p>Shows the Accounts Receivable balance of every customer and job at a date, straight from the ledger.</p>
 <p><strong>Where to find it:</strong> Customers &gt; Reports &gt; Customer Balance Summary</p>

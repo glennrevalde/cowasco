@@ -12,6 +12,11 @@ require_once __DIR__ . '/_memorize.php';
 
 $type = $PARAMS['type'];
 $pageKey = $PAGE['key'];
+// Customers > Create Installment Invoices (version 80): the invoice form with its installment part (customers/installments.php)
+$installment = !empty($PARAMS['installment']) && $type === 'invoice';
+if ($installment) {
+    require_once APP_ROOT . '/modules/customers/_installments.php';
+}
 $ownedTypes = [$type];
 if ($type === 'bill' && g('credit')) {
     // vendor credits moved to their own page: Vendors > Supplier Debit Memos
@@ -23,8 +28,17 @@ if ($type === 'credit_memo') {
     $ownedTypes = ['check'];
 }
 
+// an installment invoice opened from Create Invoices: shown on Create Installment Invoices, with its plan
+if ($type === 'invoice' && !$installment && in_array(g('a'), ['view', 'print'], true) && Installments::ready() && Installments::isPlan(gint('id'))
+    && Access::can(Installments::PAGE, 'view')) {
+    redirect(url(Installments::PAGE, ['a' => g('a'), 'id' => gint('id')]));
+}
 if (txn_common_actions($pageKey, $ownedTypes)) {
     return;
+}
+// the window of the Terms box (New / Edit beside it): the terms in days of the invoices and bills
+if (g('a') === 'terms' && in_array($type, ['invoice', 'bill'], true)) {
+    TermsList::api($pageKey);
 }
 
 $a = g('a', 'list');
@@ -151,6 +165,10 @@ if ($a === 'edit') {
         flash('warning', Txn::ref($t) . ' is the release of loan ' . $rel['loan_no'] . ': it is not edited. Void it to cancel the release.');
         redirect(Txn::url($t));
     }
+    // an installment invoice is edited with its plan, on Create Installment Invoices
+    if (!$installment && $t['txn_type'] === 'invoice' && Installments::isPlan((int)$t['id'])) {
+        redirect(url(Installments::PAGE, ['a' => 'edit', 'id' => $t['id']]));
+    }
     $lines = Txn::lines((int)$t['id']);
 } else {
     Access::require($pageKey, 'create');
@@ -230,7 +248,7 @@ if (!$t && ($fromId = gint('from'))) {
 }
 
 // a new form filled from a memorized transaction ("Load Memorized Transaction")
-$mem = (!$t && !$source && !is_post() && gint('mem')) ? Memorized::forForm((int)gint('mem'), [$docType]) : null;
+$mem = (!$installment && !$t && !$source && !is_post() && gint('mem')) ? Memorized::forForm((int)gint('mem'), [$docType]) : null;
 if ($mem) {
     $lines = $mem['lines'];
 }
@@ -241,7 +259,7 @@ $vendorId = $t['vendor_id'] ?? ($mem['header']['vendor_id'] ?? gint('vendor_id')
 // a new document starts at the usual site of its line of business, else the first site
 $defaultSite = (BusinessUnits::ready() ? BusinessUnits::siteFor(BusinessUnits::defaultFor($docType)) : null) ?? array_key_first(Lookup::sites());
 
-handle_post(function () use ($t, $docType, $pageKey, $isSalesDoc, $type) {
+handle_post(function () use ($t, $docType, $pageKey, $isSalesDoc, $type, $installment) {
     $id = $t ? (int)$t['id'] : null;
     $h = [
         'txn_date' => pdate('txn_date'),
@@ -279,7 +297,8 @@ handle_post(function () use ($t, $docType, $pageKey, $isSalesDoc, $type) {
             $h['ship_date'] = pdate('ship_date');
         }
         if (in_array($docType, ['invoice', 'sales_receipt'], true)) {
-            $h['is_pending'] = p('is_pending') === '1' ? 1 : 0;
+            // an installment invoice posts at once: its schedule starts on its date
+            $h['is_pending'] = !$installment && p('is_pending') === '1' ? 1 : 0;
         }
         if ($docType === 'invoice') {
             $h['account_id'] = Accts::get('ar');
@@ -404,7 +423,29 @@ handle_post(function () use ($t, $docType, $pageKey, $isSalesDoc, $type) {
         $opt['audit_action'] = 'mark_final';
     }
 
-    $newId = Txn::save($docType, $h, $lines, $id, $opt);
+    $planNote = '';
+    if ($installment) {
+        // the invoice, its downpayment and its schedule: all of it, or none of it
+        $newId = DB::tx(function () use ($docType, $h, $lines, $id, $opt, $t, $pageKey, &$planNote) {
+            if (!$t && empty($h['txn_no'])) {
+                $h['txn_no'] = Seq::next(Installments::SEQ);
+            }
+            $nid = Txn::save($docType, $h, $lines, $id, $opt);
+            $r = Installments::savePlan($nid, [
+                'terms_id' => pint('terms_id'), 'pay_mode' => p('pay_mode'), 'first_due' => pdate('first_due') ?? '',
+                'penalty_rate' => p('penalty_rate', '0') ?: '0', 'penalty_grace_days' => (int)p('penalty_grace_days', '0'),
+                'down_how' => p('down_how', 'none'), 'down_amount' => p('down_amount', '0') ?: '0', 'down_method_id' => pint('down_method_id'),
+                'down_account_id' => pint('down_account_id'), 'down_ref_no' => p('down_ref_no'), 'down_payment_id' => pint('down_payment_id'),
+            ], $pageKey);
+            $sch = $r['schedule'];
+            $planNote = ' ' . $sch['count'] . ' ' . strtolower(Installments::modeLabel((string)p('pay_mode'))) . ' amortizations of ' . money($sch['each'])
+                . ', from ' . fdate((string)pdate('first_due')) . ' to ' . fdate($sch['last_due']) . '.'
+                . ($r['down_payment_id'] ? ' The downpayment is recorded as ' . Txn::ref(Txn::load((int)$r['down_payment_id'])) . '.' : '');
+            return $nid;
+        });
+    } else {
+        $newId = Txn::save($docType, $h, $lines, $id, $opt);
+    }
     $files = Attachments::claim($newId, $pageKey);
 
     if (!empty($opt['credit_override'])) {
@@ -444,7 +485,7 @@ handle_post(function () use ($t, $docType, $pageKey, $isSalesDoc, $type) {
         redirect(url($pageKey, ['a' => 'apply', 'id' => $newId]));
     }
 
-    flash('success', Txn::label($docType) . ' saved.' . ($files !== '' ? ' ' . $files : ''));
+    flash('success', ($installment ? 'Installment invoice saved.' . $planNote : Txn::label($docType) . ' saved.') . ($files !== '' ? ' ' . $files : ''));
     redirect_after_save(
         url($pageKey, ['a' => 'new']),
         url($pageKey, ['a' => 'view', 'id' => $newId])
@@ -469,13 +510,17 @@ if (is_post()) {
     }
 }
 
-$title = ($t ? 'Edit ' : 'New ') . Txn::label($docType) . ($t ? ' ' . $t['txn_no'] : '');
+$title = $installment ? ($t ? 'Edit Installment Invoice ' . $t['txn_no'] : 'New Invoice - Installment') : ($t ? 'Edit ' : 'New ') . Txn::label($docType) . ($t ? ' ' . $t['txn_no'] : '');
 // Memorize (any form) and Load memorized (a new form)
-[$memButton, $memBox] = in_array($docType, Memorized::TYPES, true)
+[$memButton, $memBox] = !$installment && in_array($docType, Memorized::TYPES, true)
     ? memorize_controls($docType, trim((string)Memorized::entityLabel($rec ?? []) . ' ' . Txn::label($docType)))
     : ['', ''];
-[$loadButton, $loadList] = !$t && in_array($docType, Memorized::TYPES, true) ? memorized_loader([$docType], $pageKey) : ['', ''];
-layout_start($title, ['actions' => $loadButton . ' ' . btn_link($t ? Txn::url($t) : url($pageKey), 'Cancel', 'btn-outline-secondary')]);
+[$loadButton, $loadList] = !$installment && !$t && in_array($docType, Memorized::TYPES, true) ? memorized_loader([$docType], $pageKey) : ['', ''];
+$pageJs = in_array($docType, ['invoice', 'bill', 'vendor_credit'], true) ? ['js/terms_pick.js'] : [];
+if ($installment) {
+    $pageJs[] = 'js/installments.js';
+}
+layout_start($title, ['actions' => $loadButton . ' ' . btn_link($t ? Txn::url($t) : url($pageKey), 'Cancel', 'btn-outline-secondary'), 'js' => $pageJs]);
 echo memorized_loaded_note($mem);
 
 $custInfo = $customerId ? DB::row('SELECT * FROM customers WHERE id = :id', ['id' => $customerId]) : null;
@@ -501,7 +546,7 @@ if ($source && !is_post()) {
 <?php if ($isSalesDoc): ?>
   <?= select_field('customer_id', 'Customer:Job', Lookup::customerOptions(), fv('customer_id', $rec, $customerId), ['blank' => '— choose —', 'required' => true, 'class' => 'col-md-4', 'extra' => 'id="customerSel" data-combo']) ?>
   <?= input_field('txn_date', 'Date', fv('txn_date', $rec, today()), ['type' => 'date', 'class' => 'col-md-2', 'required' => true]) ?>
-  <?= input_field('txn_no', 'Number', fv('txn_no', $rec, ''), ['class' => 'col-md-2', 'extra' => 'placeholder="' . h($t ? '' : Seq::peek(Txn::TYPES[$docType][2]) . ' (auto)') . '"']) ?>
+  <?= input_field('txn_no', 'Number', fv('txn_no', $rec, ''), ['class' => 'col-md-2', 'extra' => 'placeholder="' . h($t ? '' : Seq::peek($installment ? Installments::SEQ : Txn::TYPES[$docType][2]) . ' (auto)') . '"']) ?>
   <?php if (in_array($docType, ['invoice', 'sales_order'], true)): ?>
     <?= input_field('ref_no', 'Customer P.O. No.', fv('ref_no', $rec, $source['ref_no'] ?? ''), ['class' => 'col-md-2']) ?>
   <?php elseif ($docType === 'sales_receipt'): ?>
@@ -509,8 +554,8 @@ if ($source && !is_post()) {
   <?php else: ?>
     <?= input_field('ref_no', 'Reference', fv('ref_no', $rec), ['class' => 'col-md-2']) ?>
   <?php endif; ?>
-  <?php if (in_array($docType, ['invoice', 'statement_charge'], true)): ?>
-    <?php if ($docType === 'invoice'): ?><?= select_field('terms_id', 'Terms', Lookup::terms(), fv('terms_id', $rec, $custInfo['terms_id'] ?? ''), ['blank' => '', 'class' => 'col-md-2', 'extra' => 'id="termsSel"']) ?><?php endif; ?>
+  <?php if (in_array($docType, ['invoice', 'statement_charge'], true) && !$installment): ?>
+    <?php if ($docType === 'invoice'): ?><?= TermsList::field($pageKey, 'days', Lookup::terms(), fv('terms_id', $rec, $custInfo['terms_id'] ?? ''), 'Terms', 'col-md-2', 'termsSel') ?><?php endif; ?>
     <?= input_field('due_date', 'Due date (blank = from terms)', fv('due_date', $rec, ''), ['type' => 'date', 'class' => 'col-md-2']) ?>
   <?php endif; ?>
   <?php if ($docType === 'estimate'): ?>
@@ -530,7 +575,7 @@ if ($source && !is_post()) {
     <?= select_field('payment_method_id', 'Payment method', Lookup::paymentMethods(), fv('payment_method_id', $rec, $custInfo['payment_method_id'] ?? ''), ['blank' => '', 'class' => 'col-md-2']) ?>
     <?= select_field('account_id', 'Deposit to', Accts::depositTo(), fv('account_id', $rec, Accts::get('undeposited_funds')), ['class' => 'col-md-3']) ?>
   <?php endif; ?>
-  <?php if (in_array($docType, ['invoice', 'sales_receipt'], true)): ?>
+  <?php if (in_array($docType, ['invoice', 'sales_receipt'], true) && !$installment): ?>
     <?= check_field('is_pending', 'Pending (non-posting until marked final)', fv('is_pending', g('finalize') ? ['is_pending' => 0] : $t, 0), 'col-md-3') ?>
     <?php if (g('finalize')): ?><div class="col-md-3 small text-warning d-flex align-items-end">Pending is unticked — saving posts this sale.</div><?php endif; ?>
   <?php endif; ?>
@@ -561,7 +606,8 @@ if ($source && !is_post()) {
       <?= input_field('ref_no', "Vendor's invoice / reference no.", fv('ref_no', $rec), ['class' => 'col-md-2']) ?>
     <?php endif; ?>
     <?php if (in_array($docType, ['bill', 'vendor_credit'], true)): ?>
-      <?= select_field('terms_id', 'Terms', Lookup::terms(), fv('terms_id', $rec, $vendInfo['terms_id'] ?? ''), ['blank' => '', 'class' => 'col-md-2']) ?>
+      <?= $docType === 'bill' ? TermsList::field($pageKey, 'days', Lookup::terms(), fv('terms_id', $rec, $vendInfo['terms_id'] ?? ''), 'Terms', 'col-md-2', 'termsSel')
+          : select_field('terms_id', 'Terms', Lookup::terms(), fv('terms_id', $rec, $vendInfo['terms_id'] ?? ''), ['blank' => '', 'class' => 'col-md-2']) ?>
       <?= input_field('due_date', 'Due date (blank = from terms)', fv('due_date', $rec, ''), ['type' => 'date', 'class' => 'col-md-2']) ?>
     <?php endif; ?>
     <?php if ($docType === 'purchase_order'): ?>
@@ -622,6 +668,8 @@ if ($docType === 'invoice' && $customerId):
   </div>
 </div>
 <?php endif; endif; ?>
+
+<?= $installment ? installment_form_card($t, $rec, $customerId ? (int)$customerId : null, $pageKey) : '' ?>
 
 <?php if ($docType === 'vendor_credit'):
     $openBills = $vendorId ? Balances::openPayables((int)$vendorId) : [];

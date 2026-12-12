@@ -60,6 +60,18 @@ final class Aging
             if (abs($open) < 0.005) {
                 continue;
             }
+            // an installment invoice (version 80): aged by its amortizations, each on its own due date
+            if ($open > 0 && $t['txn_type'] === 'invoice' && Installments::isPlan((int)$t['id'])) {
+                $pieces = Installments::agingPieces($t, $asOf);
+                if ($pieces) {
+                    foreach ($pieces as $pc) {
+                        $out[] = ['open' => $pc['open'], 'due_date' => $pc['due_date'], 'txn_no' => $t['txn_no'] . ' (' . $pc['part'] . ')',
+                            'installment_seq' => $pc['seq_no'], 'installment_part' => $pc['part'],
+                            'bucket' => self::bucket($pc['due_date'], $asOf), 'days' => self::daysPastDue($pc['due_date'], $asOf)] + $t;
+                    }
+                    continue;
+                }
+            }
             $t['open'] = $open;
             $t['bucket'] = $open < 0 ? 'current' : self::bucket($t['due_date'], $asOf);
             $t['days'] = $open < 0 ? 0 : self::daysPastDue($t['due_date'], $asOf);

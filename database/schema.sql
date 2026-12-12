@@ -270,6 +270,7 @@ CREATE TABLE terms (
   net_days      INT          NOT NULL DEFAULT 0,
   discount_pct  DECIMAL(5,2) NOT NULL DEFAULT 0,
   discount_days INT          NOT NULL DEFAULT 0,
+  installment_months SMALLINT UNSIGNED NOT NULL DEFAULT 0,   -- an installment term: its number of months (0 = an ordinary term in days)
   is_active     TINYINT(1)   NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -811,6 +812,40 @@ CREATE TABLE payment_applications (
   KEY ix_pa_target (target_txn_id),
   CONSTRAINT fk_pa_payment FOREIGN KEY (payment_txn_id) REFERENCES transactions(id) ON DELETE CASCADE,
   CONSTRAINT fk_pa_target  FOREIGN KEY (target_txn_id) REFERENCES transactions(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Installment invoices (version 80): an invoice paid in equal amortizations, less a downpayment (Customers > Create
+-- Installment Invoices). The plan of the invoice, and its schedule: the downpayment (no. 0) and each amortization.
+DROP TABLE IF EXISTS installment_schedule;
+DROP TABLE IF EXISTS installment_plans;
+CREATE TABLE installment_plans (
+  txn_id              BIGINT UNSIGNED   NOT NULL PRIMARY KEY,
+  terms_id            INT UNSIGNED      NULL,
+  months              SMALLINT UNSIGNED NOT NULL,
+  pay_mode            VARCHAR(20)       NOT NULL DEFAULT 'monthly',   -- monthly | semi_monthly
+  first_due           DATE              NOT NULL,
+  downpayment         DECIMAL(15,2)     NOT NULL DEFAULT 0.00,
+  downpayment_txn_id  BIGINT UNSIGNED   NULL,                         -- the customer payment it came from (Receive Payments)
+  installments        SMALLINT UNSIGNED NOT NULL,
+  installment_amount  DECIMAL(15,2)     NOT NULL DEFAULT 0.00,
+  penalty_rate        DECIMAL(7,4)      NOT NULL DEFAULT 0.0000,      -- % a month of an overdue amortization (0 = none)
+  penalty_grace_days  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  created_by          INT UNSIGNED      NULL,
+  created_at          TIMESTAMP         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at          DATETIME          NULL,
+  KEY ix_ip_dp (downpayment_txn_id),
+  CONSTRAINT fk_ip_txn FOREIGN KEY (txn_id) REFERENCES transactions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE installment_schedule (
+  id        INT UNSIGNED      NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  txn_id    BIGINT UNSIGNED   NOT NULL,
+  seq_no    SMALLINT UNSIGNED NOT NULL,                              -- 0 = the downpayment
+  due_date  DATE              NOT NULL,
+  amount    DECIMAL(15,2)     NOT NULL,
+  UNIQUE KEY uq_is_txn_seq (txn_id, seq_no),
+  KEY ix_is_due (due_date),
+  CONSTRAINT fk_is_txn FOREIGN KEY (txn_id) REFERENCES transactions (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Withholding Tax Table (BIR Reports): the taxes a payment can have withheld

@@ -1316,7 +1316,8 @@ final class Report
         if (!$type || !$id) {
             return null;
         }
-        return Access::page(Txn::page($type)) ? url(Txn::page($type), ['a' => 'view', 'id' => $id]) : null;
+        $page = Txn::pageOf(['txn_type' => $type, 'id' => (int)$id]);
+        return Access::page($page) ? url($page, ['a' => 'view', 'id' => $id]) : null;
     }
 
     public static function group(string $label, int $span = 0): array

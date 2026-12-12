@@ -977,3 +977,28 @@ a payment of interest on the release voucher and its place on the statements, th
 `TdCertificate` (SVG, bundled OFL fonts, the coop mark); `Coop::searchMembers` by words with the marks and the remote
 Combo (`coop_member_col`); the Export of Loan Accounts Center; `Members::accountBreakdown` and Display Account Details.
 The User's Manual (sections, 15 pictures, the search index). See `UPGRADE_v79.txt`.
+
+## 56. Version 80: installment invoices (workbook v37)
+
+Asked (`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v37.xlsx` of 12 December 2026, mapped in
+`docs/ADDITIONAL_MODULE_V37_CHECKLIST.md`): Customers > Create Installment Invoices, a type of invoice made separately,
+"New Invoice - Installment"; Terms in months and a Mode of Payment, Monthly or Semi-Monthly; a facility to add or edit
+the terms; the figures Amount, Less: Downpayment, Net Amount for Installment, Terms, Monthly Payment Due and View
+Amortization; the downpayment connected to Receive Payments so that only the balance is put in installments; the logic
+of loans without interest; an amortization schedule printed, exported to Excel or saved as PDF; the dues shown in
+Receive Payments and at the Point of Sale; the A/R aging based on the schedule; an optional penalty on unpaid
+amortizations.
+
+Found: the Terms box of invoices and bills could only choose from the list; an invoice had one due date, so its whole
+balance was aged from it.
+
+Built: `Installments` (the schedule, the status of each amortization as of a date, the dues, the plan saved with its
+downpayment, the aging pieces, the penalty), `installment_plans` and `installment_schedule`, `terms.installment_months`
+with 3, 6, 12 and 24 Months, the numbering INS- and the page `cust.installments` (migration
+`2027_07_11_installment_invoices.sql`); the invoice form in installment mode with the Installment card, its figures and
+View Amortization (`assets/js/installments.js`); the downpayment received as a Customer Payment or applied from one
+already received; the list, the Installment card of the saved invoice and the Amortization Schedule page with Print,
+Excel and PDF; the dues in Receive Payments and the POS; the aging per amortization (`Aging::receivables`); the penalty
+in Assess Finance Charges; `TermsList` and the Terms window (`assets/js/terms_pick.js`) beside the Terms box of
+invoices, bills and installment invoices. The User's Manual (a new section, notes, 9 pictures, the search index). See
+`UPGRADE_v80.txt`.

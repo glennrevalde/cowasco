@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class Schema
 {
-    private const FLAG = 'schema_ok_2027_07_04';
+    private const FLAG = 'schema_ok_2027_07_11';
 
     /**
      * file => one cheap probe.
@@ -252,6 +252,12 @@ final class Schema
             "SELECT (SELECT COUNT(*) FROM pages WHERE page_key = 'loan.purposes')
                     + 0 * (SELECT COUNT(advance_interest) FROM loan_accounts WHERE 1 = 0)
                     + 0 * (SELECT COUNT(advance_interest_terms) FROM loan_products WHERE 1 = 0)", 1],
+        // version 80: installment invoices (the page is added last)
+        'database/migrations/2027_07_11_installment_invoices.sql' => [
+            "SELECT (SELECT COUNT(*) FROM pages WHERE page_key = 'cust.installments')
+                    + 0 * (SELECT COUNT(installment_months) FROM terms WHERE 1 = 0)
+                    + 0 * (SELECT COUNT(*) FROM installment_plans WHERE 1 = 0)
+                    + 0 * (SELECT COUNT(*) FROM installment_schedule WHERE 1 = 0)", 1],
     ];
 
     private static ?array $pending = null;

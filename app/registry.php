@@ -123,6 +123,7 @@ $registryOut = [
         'cust.estimates'         => ['cust', 'Create Estimates', 'transaction', 'Transactions', 'txn/page.php', ['type' => 'estimate'], 1],
         'cust.sales_orders'      => ['cust', 'Create Sales Orders', 'transaction', 'Transactions', 'txn/page.php', ['type' => 'sales_order'], 1],
         'cust.invoices'          => ['cust', 'Create Invoices', 'transaction', 'Transactions', 'txn/page.php', ['type' => 'invoice'], 1],
+        'cust.installments'      => ['cust', 'Create Installment Invoices', 'transaction', 'Transactions', 'customers/installments.php', [], 1],
         'cust.batch_invoices'    => ['cust', 'Create Batch Invoices', 'transaction', 'Transactions', 'customers/batch_invoices.php', [], 1],
         'cust.sales_receipts'    => ['cust', 'Enter Sales Receipts', 'transaction', 'Transactions', 'txn/page.php', ['type' => 'sales_receipt'], 1],
         'cust.statement_charges' => ['cust', 'Enter Statement Charges', 'transaction', 'Transactions', 'txn/page.php', ['type' => 'statement_charge'], 1],

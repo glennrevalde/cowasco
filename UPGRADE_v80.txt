@@ -1,0 +1,121 @@
+G-SMaRT Integrated Cooperative System - version 80 (2026-12-13)
+=================================================================
+
+The requests of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v37.xlsx (the file of 12 December 2026), drawn on the New
+Invoice page of cowasco.g-smart.net:
+  - "Claude, please add this to the installment Invoice": Terms "In Months", Mode of Payment "Semi-Monthly" or
+    "Monthly";
+  - "Claude, please provide a facility that the user can add or edit the terms" (the Terms box and its list);
+  - "Claude, add "Create Installment Invoices"" (the Customers menu, by Create Invoices), the title "New Invoice -
+    Installment";
+  - "Claude, this should be the logic of Installment Invoice": Amount, Less: Downpayment, Net Amount for Installment,
+    Terms, Monthly Payment Due, View Amortization;
+  - "Claude, please connect this downpayment to the Receive payment that can be applied to the Installment invoice so
+    that only the balance can be included in the Installment invoice computation";
+  - "the logic of Installment Invoice is more or less the same with Loans but with no Interest computation"; "The
+    system should produce Amortization Schedule that can be printed, exported to excel or saved as PDF"; "The Accounts
+    Receivable can be collected in the "Receive Payments" or "Point of Sale", the due should be displayed here"; "The
+    Aging of Accounts Receivalble will be based on the amortization schedule"; "There maybe an option to charge penalty
+    of unpaid amortization"; "Please create this type of Invocie separately".
+
+This package holds only the files changed or added since version 79.1. Copy the folder over your installation, keeping
+the folder structure. config/config.php is not included and is never changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 79.1 must be in place first.
+
+What to run on the database
+---------------------------
+database/migrations/2027_07_11_installment_invoices.sql (back up the database first)
+    phpMyAdmin: click the database > Import > choose the file > Go
+    Navicat:    right-click the database > Execute SQL File
+    or:         mysql -u root -p your_database < database/migrations/2027_07_11_installment_invoices.sql
+It adds:
+- the column terms.installment_months (0 = a term in days, as all the terms on file are; more than 0 = an installment
+  term of that many months) and the installment terms 3 Months, 6 Months, 12 Months and 24 Months;
+- two tables: installment_plans (the plan of an installment invoice: its terms, mode of payment, first due date,
+  downpayment and the payment that paid it, the number and amount of the amortizations, the penalty) and
+  installment_schedule (the due date and amount of the downpayment and of each amortization);
+- the numbering INS-00001 of the installment invoices;
+- the page Customers > Create Installment Invoices, with the rights each role already has on Create Invoices.
+Nothing is deleted and no amount changes: the invoices on file stay ordinary invoices. It can be run again safely
+(the terms and the rights are added only the first time). Until it is run, the program asks for it. Then press Ctrl+F5
+once in the browser.
+A company of the platform: Platform > Database updates (Super Admin) runs it.
+The bundled databases (database/accounting_system.sql and database/accounting_system_clean.sql, from which a new company
+is made) already have it.
+
+What changed
+------------
+Customers > Create Installment Invoices (new, under Create Invoices)
+- An installment invoice is an invoice of its own kind: its own menu item, list, form ("New Invoice - Installment")
+  and numbering (INS-00001, INS-00002, ...). It is an invoice in the books: it posts like one (Accounts Receivable,
+  sales, output tax, the cost of goods and the stock), is on the customer's balance, statements and reports, and is
+  collected in Receive Payments or at the Point of Sale. Opened from anywhere (the Customer Center, a report, Create
+  Invoices), it opens on this page with its plan.
+- The form is the invoice form (customer, date, class, site, lines) with an Installment card below the lines:
+  Terms (in months), with New and Edit beside the box; Mode of Payment, Monthly or Semi-Monthly (every 15 days, so 12
+  months make 24 amortizations); First due date (proposed one month or 15 days after the invoice date); Downpayment;
+  Penalty % a month and Grace days (optional).
+- Its figures, as drawn in the workbook, follow what is typed: Amount (the total of the invoice), Less: Downpayment,
+  Net Amount for Installment, Terms ("12 Months, Monthly (12)"), Monthly Payment Due (Semi-Monthly Payment Due), and
+  under them the number of amortizations and the first and last due dates. No interest is added: the net amount is
+  divided into equal amortizations to the centavo, the last one taking the centavos left over. View Amortization opens
+  the schedule as it will be saved.
+- The downpayment is connected to Receive Payments, so only the balance is put in installments:
+  "Received now" saves it as a Customer Payment (the amount, payment method, reference and deposit account, dated the
+  invoice date) applied to the invoice; "From a payment already received" applies a payment of the customer taken in
+  Receive Payments and not yet applied (or a credit memo) as the downpayment. Either way the downpayment is a payment
+  applied to the invoice, so the open balance is the net amount for installment. The schedule has it as its first row,
+  due on the invoice date.
+- On saving, the message gives the number of amortizations, the amount of each, the first and last due dates and the
+  Customer Payment of the downpayment. Editing rebuilds the schedule; a downpayment already recorded is kept (it is
+  changed in Receive Payments). An installment invoice cannot be pending or memorized. Like any invoice, it cannot be
+  voided while payments are applied to it.
+- The saved invoice shows the Installment card: the figures, the downpayment's payment, Paid, Balance, Due now (red
+  when amortizations are overdue), Amortizations paid, what is due now and the next amortization, and the penalty.
+- The list: number and date, customer and terms, amount, downpayment, payment due, paid, balance, due now (with the
+  number overdue) and next due, totalled; shown With a balance, With amortizations overdue, Fully paid, Void or All, by
+  customer and by search. On a phone and a tablet each invoice is a card.
+
+The amortization schedule
+- View Amortization on the invoice opens the Amortization Schedule: the downpayment and each amortization with its due
+  date, amount due, paid, balance and status (Paid, Partly paid, Due today, Overdue, Not yet due), totalled, as of any
+  date. Print (a page for paper), Export to Excel and Save as PDF, each recorded in the audit trail.
+- Payments are applied to the amortizations oldest first, as on loans.
+
+Collection, aging and penalty
+- Receive Payments: an installment invoice is marked Installment with what is due now and the next amortization; its
+  due date is that of the oldest unpaid amortization; ticking it fills in what is due now (or the next amortization),
+  not the whole balance.
+- Point of Sale > Customer paying an account balance: choosing the customer shows the balance and the amortizations
+  due, and fills in what to collect.
+- A/R Aging Summary and Detail, Open Invoices, the Collections Report and the statements age an installment invoice by
+  its schedule: each unpaid amortization from its own due date ("INS-00001 (4 of 12)"), so only the late ones are past
+  due.
+- Assess Finance Charges charges a late amortization the penalty of its invoice (the rate a month for the days from its
+  due date, once it is more than the grace days late) instead of the annual interest rate, and nothing for an
+  installment invoice without a penalty.
+
+Terms: New and Edit beside the Terms box
+- The Terms box of invoices and of Enter Bills has New (+) and Edit (the pencil): a window with the name, the net days
+  and an optional discount % if paid within so many days. The term is added to Financial > Terms, Tax Codes & Other
+  Lists, offered at once and chosen. A name already used is refused; an empty name is made from the figures ("2% 10
+  Net 45"). Who may: the users with the New or Edit right on Terms, Tax Codes & Other Lists or on the page of the form.
+- The installment invoice's Terms box lists only the terms in months, with the same window asking the number of
+  months; the terms in months are not offered on the other forms. Terms, Tax Codes & Other Lists shows the number of
+  months of each term.
+
+Help
+- The User's Manual: Create Installment Invoices (new section: the fields, the figures, step by step, the schedule,
+  collecting the amortizations, good to know), the Terms window under Create Invoices, Receive Payments, Assess Finance
+  Charges, A/R Aging Detail and the Point of Sale; 9 new pictures; the search index.
+
+Tested
+------
+MariaDB 10.11 and MySQL 8: the cooperative tests (with 6 new ones, cases_v80: the schedule and its refusals; a
+downpayment received, the dues, the payments oldest first, the ledger; a downpayment from a payment already received,
+another customer's refused, an edit keeping it, the void; aging by amortization, the summary and the penalty; the Terms
+window's rules and rights; the update script run twice and its rights), the end-to-end tests over HTTP (section v80),
+the platform tests. In a browser, on a computer, a tablet and a phone: the Terms window on an invoice; an installment
+invoice made, viewed, scheduled, printed, exported to Excel and PDF; Receive Payments, the Point of Sale, the aging and
+Assess Finance Charges with it.

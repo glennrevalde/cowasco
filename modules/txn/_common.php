@@ -586,6 +586,7 @@ function render_txn_view(array $t, string $pageKey): void
     $credit = in_array($type, array_merge(Balances::CUSTOMER_CREDITS, Balances::VENDOR_CREDITS), true) ? Balances::creditRemaining($t) : null;
     $advLeft = $type === 'vendor_advance' ? Advances::remaining($t) : null;
     $voided = (int)$t['is_voided'] === 1;
+    $isInstallment = $type === 'invoice' && Installments::isPlan($id);
 
     $actions = [];
     // finance charges and the documents the system makes itself have no edit form of their own: they are corrected by
@@ -646,7 +647,8 @@ function render_txn_view(array $t, string $pageKey): void
             [$qy, $qq] = Withholding::quarter((string)$t['txn_date']);
             $actions[] = btn_link(url('bir.form_2307', ['vendor_id' => $t['vendor_id'], 'year' => $qy, 'quarter' => $qq]), 'BIR Form 2307', 'btn-outline-secondary', 'file-earmark-text');
         }
-        if (in_array($type, Memorized::TYPES, true) && !$releaseOf && (int)$t['is_voided'] === 0 && Access::can('coa.memorized_txns', 'create')) {
+        // an installment invoice is not memorized: a copy would come back without its plan
+        if (in_array($type, Memorized::TYPES, true) && !$releaseOf && !$isInstallment && (int)$t['is_voided'] === 0 && Access::can('coa.memorized_txns', 'create')) {
             $actions[] = '<button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#memorizeModal"><i class="bi bi-bookmark-plus"></i> Memorize</button>';
         }
         if ($type === 'vendor_credit' && (int)$t['is_voided'] === 0 && Access::can('vend.debit_memos', 'edit')) {
@@ -688,7 +690,7 @@ function render_txn_view(array $t, string $pageKey): void
     if ($releaseOf && Access::page('loan.accounts')) {
         array_splice($actions, max(0, count($actions) - 1), 0, [btn_link(url('loan.accounts', ['id' => $releaseOf['id']]), 'Loan ' . $releaseOf['loan_no'], 'btn-outline-secondary', 'cash-coin')]);
     }
-    layout_start(Txn::ref($t), ['actions' => implode(' ', $actions)]);
+    layout_start(($isInstallment ? 'Installment ' : '') . Txn::ref($t), ['actions' => implode(' ', $actions)]);
     if ($voided) {
         echo '<div class="alert alert-dark"><strong>VOID</strong> — ' . h($t['void_reason']) . ' (' . h(fdatetime($t['voided_at'])) . ')</div>';
     }
@@ -784,6 +786,7 @@ function render_txn_view(array $t, string $pageKey): void
           <?php endforeach; ?>
           </div>
         </div></div>
+        <?php if ($isInstallment) { require_once APP_ROOT . '/modules/customers/_installments.php'; echo installment_card($t); } ?>
         <?php if ($lines): ?>
         <?= $groupSwitch !== '' ? '<div class="mb-2">' . $groupSwitch . '</div>' : '' ?>
         <div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0">

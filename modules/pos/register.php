@@ -9,6 +9,34 @@ $fbMode = ($POS_MODE ?? '') === 'fb' && FbPos::ready();
 $pageKey = $fbMode ? 'pos.fb' : 'pos.register';
 $a = g('a');
 
+// ------------------------------------------------------------------ a customer paying a balance: what is owed and due
+// (version 80): the open balance, and on installment invoices what is due now and the next amortization
+if ($a === 'dues') {
+    $cid = gint('customer_id');
+    if (!$cid) {
+        json_out(['ok' => false]);
+    }
+    $open = Balances::openReceivables($cid);
+    $balance = r2(array_sum(array_column($open, 'open_balance')));
+    $ins = Installments::duesOf($cid);
+    $dueNow = 0.0;
+    $lines = [];
+    foreach ($ins as $st) {
+        $dueNow += Installments::collectNow($st);
+        $lines[] = $st['txn_no'] . ': ' . Installments::duesText($st);
+    }
+    // what to collect: the installments due (or the next one), and every other open document in full
+    $other = 0.0;
+    foreach ($open as $d) {
+        if (!isset($ins[(int)$d['id']])) {
+            $other += (float)$d['open_balance'];
+        }
+    }
+    $suggest = r2(min($balance, $dueNow + $other));
+    json_out(['ok' => true, 'balance' => money($balance), 'balance_raw' => number_format($balance, 2, '.', ''),
+        'suggest' => number_format($suggest, 2, '.', ''), 'installments' => $lines, 'docs' => count($open)]);
+}
+
 if ($tid = gint('terminal')) {
     if (isset(Pos::terminals()[$tid])) {
         $_SESSION['pos_terminal_id'] = $tid;
@@ -578,8 +606,9 @@ if ($fbMode) {
       <?= csrf_field() ?><input type="hidden" name="do" value="payment">
       <div class="card-header small fw-semibold">Customer paying an account balance</div>
       <div class="card-body row g-2">
-        <div class="col-12"><select class="form-select form-select-sm" name="pay_customer_id" required><?= options(Lookup::customerOptions(false), null, 'Customer…') ?></select></div>
-        <div class="col-6"><input class="form-control form-control-sm text-end" name="pay_amount" placeholder="Amount" required></div>
+        <div class="col-12"><select class="form-select form-select-sm" name="pay_customer_id" id="posPayCust" required data-dues="<?= h(url($pageKey, ['a' => 'dues'])) ?>"><?= options(Lookup::customerOptions(false), null, 'Customer…') ?></select></div>
+        <div class="col-12 pos-dues small" id="posDues" role="status" hidden></div>
+        <div class="col-6"><input class="form-control form-control-sm text-end" name="pay_amount" id="posPayAmt" placeholder="Amount" required inputmode="decimal"></div>
         <div class="col-6"><select class="form-select form-select-sm" name="pay_method_id"><?= options(array_column($methods, 'name', 'id'), null) ?></select></div>
         <div class="col-8"><input class="form-control form-control-sm" name="pay_ref" placeholder="Reference"></div>
         <div class="col-4"><button class="btn btn-sm btn-outline-success w-100">Receive</button></div>
@@ -587,6 +616,30 @@ if ($fbMode) {
     </form>
   </div>
 </div>
+<script>
+// a customer paying a balance: the balance and the installments due show, and the amount takes what is due
+(function () {
+  const sel = document.getElementById('posPayCust');
+  const box = document.getElementById('posDues');
+  const amt = document.getElementById('posPayAmt');
+  if (!sel || !box) return;
+  let typed = false;
+  amt.addEventListener('input', () => { typed = amt.value.trim() !== ''; });
+  sel.addEventListener('change', () => {
+    box.hidden = true;
+    if (!sel.value) return;
+    fetch(sel.dataset.dues + '&customer_id=' + encodeURIComponent(sel.value), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then((r) => r.json()).then((d) => {
+        if (!d || !d.ok) return;
+        const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
+        box.innerHTML = '<div><span>Open balance</span><strong>' + esc(d.balance) + '</strong></div>'
+          + (d.installments.length ? '<ul class="mb-0">' + d.installments.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul>' : '');
+        box.hidden = false;
+        if (!typed && parseFloat(d.suggest) > 0) amt.value = d.suggest;
+      }).catch(() => {});
+  });
+})();
+</script>
 <script>
 (function () {
   const items = <?= json_encode($itemsJs) ?>;

@@ -316,7 +316,10 @@ $lead = 6 + ($showJob ? 1 : 0) + ($showEarly ? 1 : 0) + 2;   // columns before C
     <thead><tr><th><input type="checkbox" class="form-check-input" id="payAll" title="Select all"></th><th>Date</th><th>Type / No.</th><?php if ($showJob): ?><th>Job</th><?php endif; ?><th>Due</th><th class="num">Original</th><th class="num">Open</th><?php if ($showEarly): ?><th class="num">Disc. avail.</th><?php endif; ?><th class="num">Discount</th><th class="num">Withholding</th><?php if ($credits): ?><th class="num">Credits</th><?php endif; ?><th class="num">Payment</th></tr></thead>
     <tbody>
     <?php if (!$docs): ?><tr><td colspan="12" class="text-center text-muted">No open invoices.</td></tr><?php endif; ?>
-    <?php foreach ($docs as $d):
+    <?php
+    // installment invoices (version 80): what is due now on each, and its next amortization
+    $insDues = Installments::duesOf((int)$customerId, true, $payDate);
+    foreach ($docs as $d):
         $tid = (int)$d['id'];
         $er = $appRows[$tid] ?? null;
         $post = $_POST['apply'][$tid] ?? null;
@@ -327,13 +330,25 @@ $lead = 6 + ($showJob ? 1 : 0) + ($showEarly ? 1 : 0) + 2;   // columns before C
         $ticked = $post ? isset($post['selected']) : (bool)$er;
         $early = Balances::earlyDiscount($d, $payDate);
         $overdue = $d['due_date'] && $d['due_date'] < today();
+        $ins = $insDues[$tid] ?? null;
+        $insDue = $d['due_date'];
+        if ($ins) {
+            // the due date shown: the oldest amortization not fully paid
+            foreach ($ins['rows'] as $ir) {
+                if ($ir['open'] >= 0.005) {
+                    $insDue = $ir['due_date'];
+                    break;
+                }
+            }
+            $overdue = $ins['overdue'] > 0;
+        }
     ?>
-      <tr data-doc="<?= $tid ?>" data-open="<?= h(number_format((float)$d['available'], 2, '.', '')) ?>">
+      <tr data-doc="<?= $tid ?>" data-open="<?= h(number_format((float)$d['available'], 2, '.', '')) ?>"<?= $ins ? ' data-due="' . h(number_format(min((float)$d['available'], Installments::collectNow($ins)), 2, '.', '')) . '"' : '' ?>>
         <td><input type="checkbox" class="form-check-input pay-cb" name="apply[<?= $tid ?>][selected]" value="1" <?= $ticked ? 'checked' : '' ?>></td>
         <td><?= h(fdate($d['txn_date'])) ?></td>
-        <td><?= h(Txn::label($d['txn_type'])) ?> <?= Txn::link($d) ?></td>
+        <td><?= h($ins ? 'Installment' : Txn::label($d['txn_type'])) ?> <?= Txn::link($d) ?><?php if ($ins): ?><div class="small ins-pay-note<?= $ins['overdue'] > 0 ? ' is-late' : '' ?>"><?= h(Installments::duesText($ins)) ?></div><?php endif; ?></td>
         <?php if ($showJob): ?><td class="small"><?= (int)$d['customer_id'] !== $customerId ? h(DB::value('SELECT name FROM customers WHERE id = :id', ['id' => $d['customer_id']])) : '' ?></td><?php endif; ?>
-        <td class="<?= $overdue ? 'text-danger' : '' ?>"><?= h(fdate($d['due_date'])) ?></td>
+        <td class="<?= $overdue ? 'text-danger' : '' ?>"><?= h(fdate($insDue)) ?></td>
         <td class="num"><?= money($d['total']) ?></td>
         <td class="num fw-semibold"><?= money($d['available']) ?></td>
         <?php if ($showEarly): ?><td class="num small"><?= $early > 0 ? money($early) : '' ?></td><?php endif; ?>
@@ -459,7 +474,8 @@ $lead = 6 + ($showJob ? 1 : 0) + ($showEarly ? 1 : 0) + 2;   // columns before C
   function tick(tr, on) {
     cb(tr).checked = on;
     if (!on) { put(f(tr, 'amount'), 0); put(f(tr, 'credit'), 0); pullCredits(); syncReceived(); return; }
-    const room = roomFor(tr, 'amount');
+    // an installment invoice is paid what is due on it now (data-due), not its whole balance
+    const room = tr.dataset.due !== undefined && num(tr.dataset.due) > 0 ? Math.min(roomFor(tr, 'amount'), num(tr.dataset.due)) : roomFor(tr, 'amount');
     if (!typed) { put(f(tr, 'amount'), room); syncReceived(); return; }
     const left = Math.max(0, r2(num(amt.value) - applied(tr)));
     put(f(tr, 'amount'), Math.min(room, left));

@@ -106,9 +106,18 @@ final class Txn
         return self::label($t['txn_type']) . ' ' . ($t['txn_no'] ?: ('#' . $t['id']));
     }
 
+    /** The page of a document: an installment invoice is on Create Installment Invoices (version 80) */
+    public static function pageOf(array $t): string
+    {
+        if (($t['txn_type'] ?? '') === 'invoice' && isset($t['id']) && Installments::isPlan((int)$t['id'])) {
+            return Installments::PAGE;
+        }
+        return self::page((string)$t['txn_type']);
+    }
+
     public static function url(array $t, string $action = 'view'): string
     {
-        return url(self::page($t['txn_type']), ['a' => $action, 'id' => $t['id']]);
+        return url(self::pageOf($t), ['a' => $action, 'id' => $t['id']]);
     }
 
     /** Drill-down link, shown only when the user may open the page behind it. */
@@ -121,7 +130,7 @@ final class Txn
             }
         }
         $text ??= $t['txn_no'] ?: ('#' . $t['id']);
-        if (!Access::page(self::page($t['txn_type']))) {
+        if (!Access::page(self::pageOf($t))) {
             return h($text);
         }
         return '<a href="' . h(self::url($t)) . '">' . h($text) . '</a>';

@@ -29,6 +29,10 @@ $lists = [
     'item_categories' => ['Item categories', ['name' => ['Name', 'text']]],
     'billing_groups' => ['Billing groups', ['name' => ['Name', 'text']]],
 ];
+// installment terms (version 80): a term with a number of months is offered on the installment invoices only
+if (Installments::ready()) {
+    $lists['terms'][1] = array_slice($lists['terms'][1], 0, 4, true) + ['installment_months' => ['Installment months (0 = terms in days)', 'int']] + array_slice($lists['terms'][1], 4, null, true);
+}
 $tab = array_key_exists(g('tab'), $lists) ? g('tab') : 'terms';
 [$title, $fields] = $lists[$tab];
 $edit = gint('id') ? DB::row("SELECT * FROM `$tab` WHERE id = :id", ['id' => gint('id')]) : null;

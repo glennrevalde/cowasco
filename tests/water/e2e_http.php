@@ -3500,6 +3500,111 @@ if ($td79) {
         && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
 }
 
+// ======================================================================================== v80
+Checks::section('v80 Installment invoices: the form, its terms in months with New and Edit, the downpayment received, the amortization schedule, the dues at Receive Payments and the POS, aging per amortization; New and Edit beside the Terms box');
+// the ordinary invoice: New and Edit beside its Terms box; the installment terms are not on it
+$admin->get('index.php?p=cust.invoices&a=new');
+Checks::true('Create Invoices: the Terms box has New and Edit (terms in days), no installment term on it', $admin->status === 200 && str_contains($admin->body, 'data-terms-pick') && str_contains($admin->body, 'data-kind="days"')
+    && str_contains($admin->body, 'js/terms_pick.js') && !preg_match('/<option[^>]*>\s*12 Months\s*</', $admin->body) && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+$admin->post('index.php?p=cust.invoices&a=terms&kind=days', ['_csrf' => $admin->csrf(), 'name' => 'E2E80 Net 21', 'net_days' => '21'], $fetch64);
+$t80d = (int)($admin->json['saved']['id'] ?? 0);
+Checks::true('...New: the term is added and sent back', ($admin->json['ok'] ?? false) === true && $t80d > 0 && (int)$q('SELECT net_days FROM terms WHERE id = :i', ['i' => $t80d]) === 21, substr($admin->body, 0, 300));
+$admin->post('index.php?p=cust.invoices&a=terms&kind=days', ['_csrf' => $admin->csrf(), 'id' => (string)$t80d, 'name' => 'E2E80 Net 28', 'net_days' => '28'], $fetch64);
+Checks::true('...Edit: renamed and changed', ($admin->json['ok'] ?? false) === true && (string)$q('SELECT name FROM terms WHERE id = :i', ['i' => $t80d]) === 'E2E80 Net 28' && (int)$q('SELECT net_days FROM terms WHERE id = :i', ['i' => $t80d]) === 28);
+$admin->post('index.php?p=cust.invoices&a=terms&kind=days', ['_csrf' => $admin->csrf(), 'name' => 'e2e80 net 28', 'net_days' => '28'], $fetch64);
+Checks::true('...the same name again: refused in words', ($admin->json['ok'] ?? null) === false && str_contains((string)($admin->json['error'] ?? ''), 'already'), substr($admin->body, 0, 300));
+// the installment form
+$admin->get('index.php?p=cust.installments&a=new');
+Checks::true('Customers > Create Installment Invoices: "New Invoice - Installment", numbered INS-, its Terms in months with New and Edit, the figures and View Amortization', $admin->status === 200
+    && str_contains($admin->body, 'New Invoice - Installment') && str_contains($admin->body, 'INS-') && str_contains($admin->body, 'data-kind="months"') && str_contains($admin->body, 'id="insView"')
+    && str_contains($admin->body, 'Net Amount for Installment') && str_contains($admin->body, 'Monthly Payment Due') && str_contains($admin->body, 'js/installments.js') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+$admin->get('index.php?p=cust.installments&a=terms&kind=months');
+$m80 = array_column((array)($admin->json['rows'] ?? []), 'id', 'name');
+Checks::true('...its terms: 3, 6, 12 and 24 Months', isset($m80['3 Months'], $m80['6 Months'], $m80['12 Months'], $m80['24 Months']), substr($admin->body, 0, 300));
+$admin->post('index.php?p=cust.installments&a=terms&kind=months', ['_csrf' => $admin->csrf(), 'name' => '', 'months' => '18'], $fetch64);
+$t80m = (int)($admin->json['saved']['id'] ?? 0);
+Checks::true('...New: 18 months, named "18 Months" by itself', ($admin->json['ok'] ?? false) === true && (string)$q('SELECT name FROM terms WHERE id = :i', ['i' => $t80m]) === '18 Months'
+    && (int)$q('SELECT installment_months FROM terms WHERE id = :i', ['i' => $t80m]) === 18, substr($admin->body, 0, 300));
+$admin->post('index.php?p=cust.installments&a=terms&kind=months', ['_csrf' => $admin->csrf(), 'id' => (string)$t80m, 'name' => '', 'months' => '0'], $fetch64);
+Checks::true('...Edit with 0 months: refused in words', ($admin->json['ok'] ?? null) === false && (string)($admin->json['error'] ?? '') !== '', substr($admin->body, 0, 300));
+$admin->get('index.php?p=cust.installments&a=terms&kind=months');
+$m80b = array_column((array)($admin->json['rows'] ?? []), 'id', 'name');
+Checks::true('...the terms in days are not among them', isset($m80b['18 Months']) && !isset($m80b['E2E80 Net 28']) && !isset($m80b['Net 30']), implode('; ', array_keys($m80b)));
+$admin->post('index.php?p=cust.installments&a=terms&kind=months', ['_csrf' => $admin->csrf(), 'id' => (string)$t80d, 'name' => 'E2E80 Net 28', 'months' => '6'], $fetch64);
+Checks::true('...a term in days cannot be changed from the installment Terms box', ($admin->json['ok'] ?? null) === false && str_contains((string)($admin->json['error'] ?? ''), 'term in days'), substr($admin->body, 0, 300));
+// preview: the logic of the workbook
+$admin->get('index.php?p=cust.installments&a=preview&txn_date=' . $today . '&terms_id=' . (int)$m80['12 Months'] . '&pay_mode=monthly&total=60000&down=12000&first_due=' . date('Y-m-d', strtotime($today . ' +1 month')));
+Checks::true('Preview: 60,000.00 less 12,000.00 = 48,000.00 in 12 monthly amortizations of 4,000.00', ($admin->json['ok'] ?? false) === true && (int)$admin->json['count'] === 12
+    && str_replace(',', '', (string)$admin->json['net']) === '48000.00' && str_replace(',', '', (string)$admin->json['each']) === '4000.00', substr($admin->body, 0, 300));
+$admin->get('index.php?p=cust.installments&a=preview&txn_date=' . $today . '&terms_id=' . (int)$m80['12 Months'] . '&pay_mode=semi_monthly&total=60000&down=12000&first_due=' . $today);
+Checks::true('...Semi-Monthly: 24 amortizations of 2,000.00', ($admin->json['ok'] ?? false) === true && (int)$admin->json['count'] === 24 && str_replace(',', '', (string)$admin->json['each']) === '2000.00');
+$admin->get('index.php?p=cust.installments&a=preview&txn_date=' . $today . '&terms_id=' . (int)$m80['12 Months'] . '&pay_mode=monthly&total=60000&down=60000&first_due=' . $today);
+Checks::true('...a downpayment of the whole amount: refused in words', ($admin->json['ok'] ?? null) === false && (string)($admin->json['error'] ?? '') !== '');
+// save one: a service sold in 12 monthly amortizations, its downpayment received in cash
+$c80 = (int)$q("SELECT id FROM customers WHERE is_active = 1 AND parent_id IS NULL ORDER BY id LIMIT 1");
+$i80 = (int)$q("SELECT id FROM items WHERE item_type IN ('service', 'non_inventory', 'other_charge') AND is_active = 1 AND income_account_id IS NOT NULL ORDER BY item_type = 'service' DESC, id LIMIT 1");
+$cash80 = (int)$q("SELECT id FROM payment_methods WHERE name = 'Cash'");
+$first80 = date('Y-m-d', strtotime($today . ' +1 month'));
+$admin->get('index.php?p=cust.installments&a=new');
+preg_match('/<select[^>]*name="class_id"[^>]*>.*?<option value="(\d+)"/s', $admin->body, $cls80);
+$admin->post('index.php?p=cust.installments&a=new', ['_csrf' => $admin->csrf(), 'save' => 1, 'txn_date' => $today, 'customer_id' => $c80, 'class_id' => $cls80[1] ?? '', 'site_id' => $site,
+    'lines' => [['item_id' => $i80, 'description' => 'E2E80 installment sale', 'qty' => 1, 'rate' => 60000, 'amount' => 60000, 'site_id' => $site]],
+    'terms_id' => (int)$m80['12 Months'], 'pay_mode' => 'monthly', 'first_due' => $first80, 'down_how' => 'receive', 'down_amount' => '12000', 'down_method_id' => $cash80, 'down_ref_no' => 'OR-E2E80',
+    'penalty_rate' => '2', 'penalty_grace_days' => '5']);
+$ins80 = $row("SELECT t.* FROM transactions t JOIN installment_plans p ON p.txn_id = t.id WHERE t.customer_id = :c ORDER BY t.id DESC LIMIT 1", ['c' => $c80]);
+$plan80 = $ins80 ? $row('SELECT * FROM installment_plans WHERE txn_id = :t', ['t' => $ins80['id']]) : null;
+Checks::true('Save: the installment invoice is numbered INS-, with its plan (12 monthly amortizations of 4,000.00 from the first due date, penalty 2% a month after 5 days)', $ins80 && str_starts_with((string)$ins80['txn_no'], 'INS-')
+    && (int)$plan80['installments'] === 12 && Dec::cmp((string)$plan80['installment_amount'], '4000') === 0 && (string)$plan80['first_due'] === $first80 && Dec::cmp((string)$plan80['penalty_rate'], '2') === 0
+    && (int)$plan80['penalty_grace_days'] === 5, preg_match('/alert-danger[^>]*>(.*?)<\/div>/s', $admin->body, $mm80) ? trim(strip_tags($mm80[1])) : substr(strip_tags($admin->body), 0, 300));
+if ($ins80) {
+    $iid80 = (int)$ins80['id'];
+    $dp80 = (int)$plan80['downpayment_txn_id'];
+    Checks::eq('...its schedule: the downpayment and 12 amortizations', 13, (int)$q('SELECT COUNT(*) FROM installment_schedule WHERE txn_id = :t', ['t' => $iid80]));
+    Checks::eq('...the last amortization due 12 months after the first; the invoice due then', date('Y-m-d', strtotime($first80 . ' +11 months')), (string)$q('SELECT due_date FROM transactions WHERE id = :t', ['t' => $iid80]));
+    Checks::true('...the downpayment received as a Customer Payment of 12,000.00 applied to the invoice, both balanced', $dp80 > 0 && (string)$q('SELECT txn_type FROM transactions WHERE id = :t', ['t' => $dp80]) === 'payment'
+        && Dec::cmp((string)$q('SELECT COALESCE(SUM(amount), 0) FROM payment_applications WHERE payment_txn_id = :p AND target_txn_id = :t', ['p' => $dp80, 't' => $iid80]), '12000') === 0
+        && $txnBalanced($iid80) && $txnBalanced($dp80));
+    Checks::eq('...only the balance is left on the invoice: 48,000.00', 48000.0, $openOf($iid80));
+    // the invoice, its card and the schedule
+    $admin->get('index.php?p=cust.installments&a=view&id=' . $iid80);
+    Checks::true('View: the installment card with its figures and its downpayment payment', $admin->status === 200 && str_contains($admin->body, 'Installment') && str_contains($admin->body, 'Net Amount for Installment')
+        && str_contains($admin->body, 'View Amortization') && str_contains($admin->body, '4,000.00') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+    $admin->get('index.php?p=cust.invoices&a=view&id=' . $iid80);
+    Checks::true('...opened from Create Invoices: sent to Create Installment Invoices', str_contains($admin->url, 'cust.installments'), $admin->url);
+    $admin->get('index.php?p=cust.installments&a=schedule&id=' . $iid80);
+    Checks::true('Amortization Schedule: the downpayment and the 12 amortizations, with Print, Export to Excel and Save as PDF', $admin->status === 200 && substr_count($admin->body, 'class="ins-no"') >= 13
+        && str_contains($admin->body, 'Export to Excel') && str_contains($admin->body, 'Save as PDF') && str_contains($admin->body, 'format=print') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+    $admin->get('index.php?p=cust.installments&a=schedule&id=' . $iid80 . '&format=xlsx');
+    Checks::true('...Export to Excel: a workbook', $admin->status === 200 && str_starts_with($admin->body, 'PK') && str_contains($admin->body, 'xl/worksheets/sheet1.xml'), substr($admin->body, 0, 80));
+    $admin->get('index.php?p=cust.installments&a=schedule&id=' . $iid80 . '&format=pdf');
+    Checks::true('...Save as PDF: a PDF', $admin->status === 200 && str_starts_with($admin->body, '%PDF'), substr($admin->body, 0, 80));
+    $admin->get('index.php?p=cust.installments&a=schedule&id=' . $iid80 . '&format=print');
+    Checks::true('...Print: the page to print', $admin->status === 200 && str_contains($admin->body, 'window.print') && !$bad64($admin->body));
+    $admin->get('index.php?p=cust.center&id=' . $c80);
+    Checks::true('Customer Center: Installment invoice among the new forms of the customer', $admin->status === 200 && str_contains($admin->body, 'p=cust.installments&amp;a=new&amp;customer_id=' . $c80) && !$bad64($admin->body));
+    // the list
+    $admin->get('index.php?p=cust.installments');
+    Checks::true('Create Installment Invoices: the list of installment invoices with their balance', $admin->status === 200 && str_contains($admin->body, (string)$ins80['txn_no']) && str_contains($admin->body, 'ins-list') && !$bad64($admin->body));
+    // the dues where it is collected
+    $admin->get('index.php?p=cust.payments&customer_id=' . $c80);
+    Checks::true('Receive Payments: the invoice shows what is due on its amortizations', $admin->status === 200 && str_contains($admin->body, 'ins-pay-note') && str_contains($admin->body, (string)$ins80['txn_no']) && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+    $admin->get('index.php?p=pos.register&a=dues&customer_id=' . $c80);
+    Checks::true('POS > customer payment: the amortizations due are sent with the balance', ($admin->json['ok'] ?? false) === true && count((array)($admin->json['installments'] ?? [])) >= 1, substr($admin->body, 0, 300));
+    // aging per amortization
+    $admin->get('index.php?p=rpt.ar_aging_detail');
+    Checks::true('A/R Aging Detail: the invoice aged per amortization', $admin->status === 200 && str_contains($admin->body, $ins80['txn_no'] . ' (1 of 12)') && str_contains($admin->body, $ins80['txn_no'] . ' (12 of 12)') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+    $admin->get('index.php?p=cust.finance_charges');
+    Checks::true('Assess Finance Charges opens (the penalty of unpaid amortizations is assessed there)', $admin->status === 200 && !$bad64($admin->body));
+    // a payment received on Receive Payments goes to the oldest amortization
+    $admin->post('index.php?p=cust.payments', ['_csrf' => $admin->csrf(), 'customer_id' => $c80, 'txn_date' => $today, 'amount' => '4000', 'payment_method_id' => $cash80, 'ref_no' => 'OR-E2E80-2',
+        'apply' => [$iid80 => ['selected' => '1', 'amount' => '4000']]]);
+    $paid80 = Installments::status(Txn::load($iid80), $first80);
+    Checks::true('...a payment of 4,000.00 applied there pays the first amortization; the second is next', abs($openOf($iid80) - 44000) < 0.005 && (int)($paid80['paid_count'] ?? 0) === 1 && (int)($paid80['next']['seq_no'] ?? 0) === 2,
+        json_encode(['open' => $openOf($iid80), 'paid_count' => $paid80['paid_count'] ?? null, 'next' => $paid80['next'] ?? null]));
+    $admin->get('index.php?p=cust.payments&customer_id=' . $c80);
+    Checks::true('...Receive Payments then shows the next amortization due', str_contains($admin->body, fdate(date('Y-m-d', strtotime($first80 . ' +1 month')))), substr(strip_tags($admin->body), 0, 300));
+}
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());
