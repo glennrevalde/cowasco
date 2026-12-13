@@ -455,12 +455,12 @@
 <ul>
 <li><strong>Discount item</strong>: with a percentage, it takes that percent off the line just above it; without one, it takes off the amount in its <strong>Rate</strong> (or its sales price). Its amount is negative.</li>
 <li><strong>Subtotal item</strong>: adds up the lines above it, back to the previous subtotal, and shows the total under its description. Put a discount item right after a subtotal to discount a group of lines.</li>
-<li><strong>Group item</strong>: a set of items sold together. When you save, it is replaced by its member items, each priced for the customer.</li>
+<li><strong>Group item</strong>: a set of items sold together. When you save, it is replaced by its member items, each priced for the customer and taxed with the <strong>Tax</strong> of the group line.</li>
 <li><strong>Payment item</strong>: money received on the document itself. Type the amount in <strong>Rate</strong>; it reduces the total due and is recorded in Undeposited Funds.</li>
 </ul>
 <h4 id="sec-item-group-sales">Item groups on sales documents<a class="man-hash" href="#sec-item-group-sales" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <p>An item group (for example GRP-WFH Work-from-Home Bundle: a laptop, a mouse and a backpack) is sold on one line of an estimate, sales order, invoice, sales receipt, statement charge or credit memo, and at the POS. Pick the group: <strong>Qty</strong> is the number of groups and <strong>Rate</strong> is the price of one group, its <strong>Group price</strong> (with the customer's price level), or the sum of the prices of its items when <strong>Adopt the Group Price in the Item Group</strong> is cleared or the group has no group price (see <a href="manual.php?c=inventory#sec-item-groups">Item groups: group price and price variance</a>). A discount on the line is taken off the group.</p>
-<p>When the document is saved, the group line is recorded as the items in it, each at its own price, so stock, cost of sales and the sales of each item are kept as always, plus one line <strong>Price variance: Work-from-Home Bundle</strong> for the group price less the prices of its items, posted to the group's <strong>Price variance GL account</strong>. The document total is the group price times the quantity. A group sold for less than its price, or at another price, needs the same supervisor approval as an item.</p>
+<p>When the document is saved, the group line is recorded as the items in it, each at its own price, so stock, cost of sales and the sales of each item are kept as always, plus one line <strong>Price variance: Work-from-Home Bundle</strong> for the group price less the prices of its items, posted to the group's <strong>Price variance GL account</strong>. The document total is the group price times the quantity. The <strong>Tax</strong> chosen on the group line goes to every item of the group and to its price variance, so the tax the form shows is the tax that is saved: a group line set to ZR (0%) charges no tax on any of its items, and VAT12 taxes the whole group. A group sold for less than its price, or at another price, needs the same supervisor approval as an item.</p>
 <p>A document with item groups has two buttons above its lines, on its page and on its edit form:</p>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>
@@ -476,7 +476,7 @@
 </tr>
 <tr>
 <td><strong>View item details</strong></td>
-<td>Every item of each group on a line of its own, at its own price, with the price variance line and "In item group ..." under the description. Each line can be edited on its own.</td>
+<td>Every item of each group on a line of its own, at its own price, with the price variance line and "In item group ..." under the description. Each line can be edited on its own, its Tax included: use this view to tax the items of a group differently. When the items of a group on a document have different taxes, its edit form opens this way, with a note, so that saving keeps the tax of each item.</td>
 </tr>
 </tbody>
 </table></div>
@@ -869,7 +869,7 @@
 </tr>
 <tr>
 <td><strong>Downpayment: How</strong></td>
-<td><strong>No downpayment</strong>; <strong>Received now</strong>: the downpayment is received with the invoice (Amount, Payment method, Check / reference no. and Deposit to); or <strong>From a payment already received</strong>: a payment of the customer taken in Receive Payments and not yet applied (or a credit) is applied to this invoice as its downpayment. The last choice is offered only when the customer has one.</td>
+<td><strong>No downpayment</strong>; <strong>Received now</strong>: the downpayment is received with the invoice (Amount, Payment method, Check / reference no. and Deposit to); or <strong>From a payment already received</strong>: a payment of the customer taken in Receive Payments and not yet applied (or a credit) is applied to this invoice as its downpayment, offered only when the customer has one. On a saved invoice whose downpayment is not paid there is also <strong>Not received yet</strong>: the downpayment stays on the schedule, due on the invoice date (see <a href="#s-ins-down-edit">When the downpayment's payment is deleted</a>).</td>
 </tr>
 <tr>
 <td><strong>Penalty % a month</strong> and <strong>Grace days</strong></td>
@@ -892,7 +892,7 @@
 </tr>
 <tr>
 <td><strong>Less: Downpayment</strong></td>
-<td>The downpayment received now or applied.</td>
+<td>The downpayment: received now, applied from a payment, or not received yet.</td>
 </tr>
 <tr>
 <td><strong>Net Amount for Installment</strong></td>
@@ -922,7 +922,7 @@
 <li>Click <strong>Save</strong>. The message tells the number of amortizations, the amount of each and the first and last due dates, and the number of the Customer Payment of the downpayment.</li>
 </ol>
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_installments__view.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_installments__view.jpg" alt="The saved installment invoice: its figures, what is paid, the balance and what is due now" width="1094" height="1426" loading="lazy" decoding="async"></a><figcaption>The saved installment invoice: its figures, what is paid, the balance and what is due now</figcaption></figure>
-<p>On the saved invoice the <strong>Installment</strong> card shows the figures, the downpayment's Customer Payment (click to open it), <strong>Paid</strong>, <strong>Balance</strong>, <strong>Due now</strong> (red when amortizations are overdue) and <strong>Amortizations paid</strong>, then what is due now and the next amortization. <strong>View Amortization</strong> opens the schedule page; <strong>Excel</strong> and <strong>PDF</strong> download it.</p>
+<p>On the saved invoice the <strong>Installment</strong> card shows the figures, the downpayment's Customer Payment (click to open it) or <strong>Not yet received</strong> when it is not paid, <strong>Paid</strong>, <strong>Balance</strong>, <strong>Due now</strong> (red when amortizations are overdue) and <strong>Amortizations paid</strong>, then what is due now and the next amortization. <strong>View Amortization</strong> opens the schedule page; <strong>Excel</strong> and <strong>PDF</strong> download it.</p>
 <h4 id="s-ins-schedule">The amortization schedule<a class="man-hash" href="#s-ins-schedule" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_installments__schedule.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_installments__schedule.jpg" alt="The Amortization Schedule of INS-00001 as of 12/13/2026" width="1094" height="906" loading="lazy" decoding="async"></a><figcaption>The Amortization Schedule of INS-00001 as of 12/13/2026</figcaption></figure>
 <p>The schedule lists the downpayment and every amortization with its due date, amount due, what is paid, its balance and its status: <strong>Paid</strong>, <strong>Partly paid</strong>, <strong>Due today</strong>, <strong>Overdue</strong> or <strong>Not yet due</strong>. <strong>Where it stands as of</strong> shows it on another date. <strong>Print</strong> opens a page made for paper (or Save as PDF from the print window), <strong>Export to Excel</strong> downloads a workbook and <strong>Save as PDF</strong> downloads a PDF; each one is recorded in the audit trail.</p>
@@ -935,9 +935,18 @@
 <li><strong>Penalty:</strong> <a href="#pg-cust-finance_charges">Assess Finance Charges</a> charges each late amortization the penalty of its invoice instead of the annual interest rate, and charges nothing for an invoice without a penalty.</li>
 </ul>
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_payments__installment.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_payments__installment.jpg" alt="Receive Payments: the installment invoice with what is due now" width="1056" height="151" loading="lazy" decoding="async"></a><figcaption>Receive Payments: the installment invoice with what is due now</figcaption></figure>
+<h4 id="s-ins-down-edit">When the downpayment's payment is deleted<a class="man-hash" href="#s-ins-down-edit" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p>While the downpayment's Customer Payment is applied to the invoice, the edit form shows the downpayment fixed, with its payment: it is changed in Receive Payments. Once that payment is deleted or voided, or taken off the invoice in Receive Payments, the downpayment is not paid any more. It stays on the schedule, due on the invoice date, shows as <strong>Due now</strong>, and the edit form lets you change it again:</p>
+<ol>
+<li>Open the invoice and click <strong>Edit</strong>. Above the downpayment, a yellow note says it is not paid and why (for example "Its payment PMT-00012 is void.").</li>
+<li>In <strong>How</strong>, keep <strong>Not received yet</strong> to leave it as it is (what the customer pays next goes to it first), choose <strong>Received now</strong> and enter the correct amount and payment, choose <strong>From a payment already received</strong>, or choose <strong>No downpayment</strong> so the amortizations pay the whole amount.</li>
+<li>Click <strong>Save</strong>. The amortizations are worked out again from the new downpayment.</li>
+</ol>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_installments__down_open.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_installments__down_open.jpg" alt="Edit: the downpayment's payment was deleted, so the downpayment can be changed again" width="1046" height="463" loading="lazy" decoding="async"></a><figcaption>Edit: the downpayment's payment was deleted, so the downpayment can be changed again</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/cust_installments__down_view.jpg" title="Click to enlarge"><img src="assets/manual/img/cust_installments__down_view.jpg" alt="The invoice: the downpayment not yet received, due now" width="692" height="399" loading="lazy" decoding="async"></a><figcaption>The invoice: the downpayment not yet received, due now</figcaption></figure>
 <h4 id="s-ins-good">Good to know<a class="man-hash" href="#s-ins-good" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <ul>
-<li>Editing an installment invoice rebuilds its schedule from the new figures. A downpayment already recorded is kept: it is a payment applied to the invoice, changed or removed in Receive Payments.</li>
+<li>Editing an installment invoice rebuilds its schedule from the new figures. A change of the items or of their Tax changes the amount, so the amortizations follow: a line changed from VAT12 to ZR (0%) takes the tax off the amortizations. A downpayment whose payment is applied to the invoice is kept as it is; once that payment is deleted, voided or taken off the invoice, it is changed on the invoice again.</li>
 <li>The downpayment cannot be the whole amount, and the net amount must allow at least one centavo for each amortization. Messages you may see: "Choose the terms of the installment (the number of months).", "Enter the first due date.", "The first due date (…) cannot be before the invoice date (…).", "The downpayment (…) must be less than the amount of the invoice (…): the rest is what the amortizations pay.", "Enter the amount of the downpayment, or choose "No downpayment".", "Only … of … is not yet applied: the downpayment cannot be …."</li>
 <li>Like any invoice, an installment invoice with payments applied (its downpayment included) cannot be voided or deleted until they are removed from the payments.</li>
 <li>An installment invoice cannot be memorized, and it cannot be saved as pending.</li>

@@ -3605,6 +3605,70 @@ if ($ins80) {
     Checks::true('...Receive Payments then shows the next amortization due', str_contains($admin->body, fdate(date('Y-m-d', strtotime($first80 . ' +1 month')))), substr(strip_tags($admin->body), 0, 300));
 }
 
+// ======================================================================================== v81
+Checks::section('v81 Editing an installment invoice: the Tax of an item group line on all its items (ZR saves no tax, the amortizations follow); the downpayment edited again once its payment is deleted');
+require_once APP_ROOT . '/modules/txn/_common.php';
+$g81 = (int)$q("SELECT id FROM items WHERE code = 'GRP-WFH' AND item_type = 'group'");
+$vat81 = (int)$q("SELECT id FROM tax_codes WHERE code = 'VAT12'");
+$zr81 = (int)$q("SELECT id FROM tax_codes WHERE code = 'ZR'");
+$c81 = (int)$q("SELECT id FROM customers WHERE is_active = 1 AND parent_id IS NULL ORDER BY id DESC LIMIT 1");
+$cash81 = (int)$q("SELECT id FROM payment_methods WHERE name = 'Cash'");
+$m81 = (int)$q('SELECT id FROM terms WHERE installment_months = 12 AND is_active = 1 ORDER BY id LIMIT 1');
+$first81 = date('Y-m-d', strtotime($today . ' +1 month'));
+if ($g81 && $vat81 && $zr81 && $c81 && $m81) {
+    // stock for the items of the group
+    $v81 = (int)$q('SELECT id FROM vendors WHERE is_active = 1 ORDER BY id LIMIT 1');
+    $mem81 = DB::all('SELECT i.id, i.cost FROM item_components ic JOIN items i ON i.id = ic.component_item_id WHERE ic.parent_item_id = :g', ['g' => $g81]);
+    Txn::save('bill', ['txn_date' => $today, 'vendor_id' => $v81, 'account_id' => Accts::get('ap'), 'site_id' => $site, 'due_date' => $today],
+        parse_item_lines(array_map(fn($m) => ['item_id' => (int)$m['id'], 'qty' => 5, 'rate' => max(1, (float)$m['cost']), 'site_id' => $site], $mem81), 'purchase'));
+    $admin->get('index.php?p=cust.installments&a=new');
+    preg_match('/<select[^>]*name="class_id"[^>]*>.*?<option value="(\d+)"/s', $admin->body, $cls81);
+    $form81 = fn(array $line, array $down) => ['_csrf' => $admin->csrf(), 'save' => 1, 'txn_date' => $today, 'customer_id' => $c81, 'class_id' => $cls81[1] ?? '', 'site_id' => $site,
+        'memo' => 'E2E81', 'lines' => [$line + ['item_id' => $g81, 'description' => 'Laptop + mouse + backpack', 'qty' => 1, 'rate' => 41488, 'amount' => 41488, 'site_id' => $site]],
+        'terms_id' => $m81, 'pay_mode' => 'monthly', 'first_due' => $first81, 'penalty_rate' => '2', 'penalty_grace_days' => '15', 'posted_change_reason' => 'E2E81 edit'] + $down;
+    $admin->post('index.php?p=cust.installments&a=new', $form81(['tax_code_id' => $vat81], ['down_how' => 'receive', 'down_amount' => '5488', 'down_method_id' => $cash81]));
+    $ins81 = $row("SELECT t.* FROM transactions t JOIN installment_plans p ON p.txn_id = t.id WHERE t.customer_id = :c AND t.memo = 'E2E81' ORDER BY t.id DESC LIMIT 1", ['c' => $c81]);
+    $plan81 = $ins81 ? $row('SELECT * FROM installment_plans WHERE txn_id = :t', ['t' => $ins81['id']]) : null;
+    Checks::true('An installment invoice of the item group GRP-WFH at 41,488.00 + VAT12: 46,466.56, less 5,488.00 received, 12 of 3,414.88 (as on the workbook)', $ins81
+        && Dec::cmp((string)$ins81['total'], '46466.56') === 0 && Dec::cmp((string)$plan81['installment_amount'], '3414.88') === 0 && (int)$plan81['downpayment_txn_id'] > 0,
+        preg_match('/alert-danger[^>]*>(.*?)<\/div>/s', $admin->body, $mm81) ? trim(strip_tags($mm81[1])) : substr(strip_tags($admin->body), 0, 300));
+}
+if (!empty($ins81)) {
+    $iid81 = (int)$ins81['id'];
+    $dp81 = (int)$plan81['downpayment_txn_id'];
+    $admin->get('index.php?p=cust.installments&a=edit&id=' . $iid81);
+    Checks::true('Edit: the downpayment is fixed while its payment is applied, named with its payment (no ", .")', $admin->status === 200 && str_contains($admin->body, 'paid by')
+        && str_contains($admin->body, 'name="down_how" value="keep"') && !str_contains($admin->body, 'id="insDownHow"') && !preg_match('/<strong>5,488\.00<\/strong>\s*,\s*\./', $admin->body) && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+    // the downpayment payment deleted in Receive Payments
+    $admin->post('index.php?p=cust.payments&a=delete&id=' . $dp81, ['_csrf' => $admin->csrf(), 'reason' => 'E2E81 wrong amount']);
+    Checks::true('Receive Payments: the downpayment payment deleted; the invoice lets go of it', !$q('SELECT id FROM transactions WHERE id = :t', ['t' => $dp81])
+        && $q('SELECT downpayment_txn_id FROM installment_plans WHERE txn_id = :t', ['t' => $iid81]) === null, substr(strip_tags($admin->body), 0, 300));
+    $admin->get('index.php?p=cust.installments&a=edit&id=' . $iid81);
+    Checks::true('...Edit: the downpayment can be edited again: not paid, "Not received yet" chosen with its 5,488.00, the other ways offered', $admin->status === 200 && str_contains($admin->body, 'id="insDownHow"')
+        && str_contains($admin->body, 'is not paid') && (bool)preg_match('/<option value="later"[^>]*selected/', $admin->body) && str_contains($admin->body, 'value="5488.00"')
+        && str_contains($admin->body, '<option value="receive"') && str_contains($admin->body, '<option value="none"') && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+    $admin->get('index.php?p=cust.installments&a=view&id=' . $iid81);
+    Checks::true('...View: the downpayment "Not yet received", due now', str_contains($admin->body, 'Not yet received') && !$bad64($admin->body));
+    // the workbook's edit: Tax ZR (0%) on the group line, the downpayment kept
+    $ids81 = (string)(array_values(array_filter(ItemGroups::collapse(Txn::lines($iid81)), fn($l) => !empty($l['_group'])))[0]['group_line_ids'] ?? '');
+    $admin->post('index.php?p=cust.installments&a=edit&id=' . $iid81, $form81(['tax_code_id' => $zr81, 'group_ref' => 1, 'group_line_ids' => $ids81], ['down_how' => 'later', 'down_amount' => '5488.00']));
+    Installments::reset();
+    $t81 = Txn::load($iid81);
+    $p81 = $row('SELECT * FROM installment_plans WHERE txn_id = :t', ['t' => $iid81]);
+    Checks::true('...saved with ZR (0%): no tax, 41,488.00 less 5,488.00 = 36,000.00 in 12 of 3,000.00', Dec::cmp((string)$t81['tax_total'], '0') === 0 && Dec::cmp((string)$t81['total'], '41488') === 0
+        && Dec::cmp((string)$p81['downpayment'], '5488') === 0 && Dec::cmp((string)$p81['installment_amount'], '3000') === 0 && $txnBalanced($iid81),
+        json_encode(['tax' => $t81['tax_total'] ?? null, 'total' => $t81['total'] ?? null, 'each' => $p81['installment_amount'] ?? null, 'err' => preg_match('/alert-danger[^>]*>(.*?)<\/div>/s', $admin->body, $mm81b) ? trim(strip_tags($mm81b[1])) : '']));
+    Checks::eq('...every item of the group saved ZR', [$zr81], array_values(array_unique(array_map('intval', DB::column('SELECT tax_code_id FROM transaction_lines WHERE txn_id = :t AND group_ref IS NOT NULL', ['t' => $iid81])))));
+    $admin->get('index.php?p=cust.installments&a=edit&id=' . $iid81);
+    Checks::true('...Edit again: the group line shows ZR', (bool)preg_match('/name="lines\[\d+\]\[tax_code_id\]"[^>]*>.*?<option value="' . $zr81 . '"[^>]*selected/s', $admin->body), substr(strip_tags($admin->body), 0, 200));
+    // received now: a new payment, fixed again
+    $admin->post('index.php?p=cust.installments&a=edit&id=' . $iid81, $form81(['tax_code_id' => $zr81, 'group_ref' => 1, 'group_line_ids' => $ids81],
+        ['down_how' => 'receive', 'down_amount' => '6000', 'down_method_id' => $cash81]));
+    $p81b = $row('SELECT * FROM installment_plans WHERE txn_id = :t', ['t' => $iid81]);
+    Checks::true('...the downpayment received again (6,000.00): a new payment applied, fixed on the form again', (int)$p81b['downpayment_txn_id'] > 0 && (int)$p81b['downpayment_txn_id'] !== $dp81
+        && Dec::cmp((string)$p81b['downpayment'], '6000') === 0 && abs($openOf($iid81) - 35488) < 0.005);
+}
+
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');
 Checks::eq('trial balance: debits = credits', 0.0, $tbDiff());

@@ -130,8 +130,13 @@ function parse_item_lines(array $rows, string $mode, array $ctx = []): array
         }
         $type = $item['item_type'] ?? null;
 
+        if ($type === 'group' && !array_key_exists('tax_code_id', $r)) {
+            // a group line given without a Tax box (imports, scripts): the tax its items mostly have, as the form proposes
+            $taxId = ItemGroups::taxCode($item);
+        }
         if ($type === 'group' && $groupsOn) {
-            // one group line: the items of the group at their own prices, and the price variance (ItemGroups::expand)
+            // one group line: the items of the group at their own prices, and the price variance (ItemGroups::expand),
+            // all with the Tax chosen on the group line
             $gq = $qtyEntered != 0.0 ? $qtyEntered : 1.0;
             $grate = trim((string)($r['rate'] ?? '')) === '' ? ItemGroups::price($itemId, $ctx['customer_id'] ?? null) : $rateEntered;
             $gross = r2($gq * $grate);
@@ -158,7 +163,7 @@ function parse_item_lines(array $rows, string $mode, array $ctx = []): array
                     'item_id' => (int)$m['id'], 'description' => $m['description'] ?: $m['name'], 'unit' => $m['unit'],
                     'qty' => $q, 'rate' => $price, 'discount_kind' => 'pct', 'discount_pct' => 0, 'discount_amount' => 0, 'amount' => $amt,
                     'uom_id' => null, 'uom_factor' => 1, 'uom_qty' => $q, 'uom_rate' => $price,
-                    'tax_code_id' => $m['tax_code_id'], 'tax_amount' => r2($amt * tax_rate($m['tax_code_id'] ? (int)$m['tax_code_id'] : null) / 100),
+                    'tax_code_id' => $taxId, 'tax_amount' => r2($amt * tax_rate($taxId) / 100),
                 ]);
                 unset($out[array_key_last($out)]['id']);
                 $prevAmount = $amt;

@@ -1,0 +1,91 @@
+G-SMaRT Integrated Cooperative System - version 81 (2026-12-13)
+=================================================================
+
+The requests of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v38.xlsx (the file of 13 December 2026), drawn on the
+installment invoice INS-00001 of cowasco.g-smart.net:
+  - "Claude when the advance payment is deleted in the Installment Invoice / This downpaymnet should be available for
+    editing and not locked for editing" (an arrow to the Downpayment of the edit form);
+  - "Claude, please check the editing / Eventhough I edited the tax to Zero 0%, the result still has a Tax in it / and
+    the amortization is different, it includes tax" (the edit form with the line on ZR (0%) and 3,000.00 a month; the
+    invoice saved with Tax 4,978.56, Total 46,466.56 and 12 monthly amortizations of 3,414.88).
+
+This package holds only the files changed or added since version 80. Copy the folder over your installation, keeping
+the folder structure. config/config.php is not included and is never changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 80 must be in place first.
+
+What to run on the database
+---------------------------
+Nothing. There is no database update in this version. Press Ctrl+F5 once in the browser.
+
+What changed
+------------
+1. The Tax of an item group line (the cause of "the result still has a Tax in it")
+- The line on the workbook's invoice is the item group GRP-WFH (Work-from-Home Bundle: laptop, mouse, backpack). An
+  item group line is saved as the items in it plus a price variance line. Before, each item kept its own tax code
+  (VAT12) whatever was chosen on the group line, and only the price variance line took the Tax of the line. So the
+  form showed the line on ZR (0%) and 3,000.00 a month, and the invoice was saved with 12% VAT (4,978.56) and
+  3,414.88 a month.
+- Now the Tax chosen on a group line goes to every item of the group and to its price variance. The tax the form
+  shows is the tax that is saved: ZR (0%) charges no tax on any item of the group, VAT12 taxes the whole group. This
+  holds on every sales document with item groups (estimates, sales orders, invoices, installment invoices, sales
+  receipts, statement charges, credit memos).
+- The workbook's case, tested: 41,488.00 on ZR, less the downpayment of 5,488.00 = 36,000.00 in 12 monthly
+  amortizations of 3,000.00, with no tax on the invoice.
+- To tax the items of one group differently, use "View item details" and choose the Tax of each item. When the items
+  of a group on a document have different taxes, its edit form now opens that way, with a note, so that saving keeps
+  the tax of each item. "View by item group" is still one click away; saving there gives every item of the group the
+  Tax of the group line, and a note says so.
+- A group line sent without a Tax box at all (an import or a script) still takes the tax its items mostly have, as
+  the form proposes.
+- To correct an invoice saved before this version with the wrong tax: open it, click Edit, choose the Tax again on
+  the group line (ZR in the workbook's case) and save. Its amortizations are worked out again.
+
+2. The downpayment edited again once its payment is deleted
+- While the downpayment's Customer Payment is applied to the invoice, the edit form shows the downpayment fixed, with
+  its payment ("5,488.00, paid by PMT-00002"): it is changed in Receive Payments.
+- Once that payment is deleted or voided, or taken off the invoice in Receive Payments, the downpayment is not paid.
+  The edit form then says so in a yellow note, with the reason (for example "Its payment PMT-00012 is void."), and
+  lets it be changed again, under How:
+    Not received yet                  chosen at first, so saving changes nothing by itself: the downpayment stays on
+                                      the schedule, due on the invoice date, and what the customer pays next goes to
+                                      it first (oldest first, as all payments);
+    Received now                      a new Customer Payment with the amount, method and reference typed;
+    From a payment already received   a payment of the customer not yet applied;
+    No downpayment                    the amortizations pay the whole amount.
+  Its amount can be changed too. The amortizations are worked out again on Save.
+- The invoice page shows "Not yet received" under Less: Downpayment, and Due now includes it. The schedule page shows
+  "(not yet received)" beside it.
+- Deleting a Customer Payment now lets go of the installment invoice it paid the downpayment of. An invoice whose
+  payment was deleted before this version (as INS-00001 on the workbook) is read the same way: "Its payment was
+  deleted."
+- The stray ", ." after the downpayment (where the deleted payment's number used to be) is gone.
+- "Not received yet" is offered only on a saved invoice whose downpayment is not paid. A new installment invoice still
+  has No downpayment, Received now and From a payment already received.
+
+User's Manual
+- Customers and Receivables > Create Installment Invoices: a new part "When the downpayment's payment is deleted"
+  with two pictures; the Downpayment and Less: Downpayment rows, and Good to know, updated.
+- Customers and Receivables > Item groups on sales documents: the Tax of a group line, and View item details for
+  items taxed differently.
+
+Files
+-----
+Changed:
+  app/Installments.php                      downState(): whether the downpayment is paid, and why not; savePlan()
+                                            honours Not received yet and keeps a paid downpayment as it is
+  app/ItemGroups.php                        expand(): the Tax of the group line on every item; mixedTax(),
+                                            formMode(); the group button names its view
+  app/Txn.php                               delete(): a deleted payment lets go of the downpayment it paid
+  modules/customers/_installments.php       the Downpayment of the form and the invoice card
+  modules/customers/installments.php        "(not yet received)" on the schedule page
+  modules/txn/_common.php                   the group line's Tax passed on (and the group's own when none is sent)
+  modules/txn/page.php                      a group with items taxed differently opens item by item, with a note
+  views/manual/chapters/05-customers.html, views/manual/search.json
+  tests/coop/run.php, tests/water/e2e_http.php, tests/coop/RESULTS*.md, tests/water/RESULTS_E2E*.md
+  docs/DELIVERY_REPORT.md, docs/TEST_EVIDENCE.md, docs/FILE_CHANGE_INVENTORY.md
+Added:
+  tests/coop/cases_v81.php
+  assets/manual/img/cust_installments__down_open.jpg, assets/manual/img/cust_installments__down_view.jpg
+  docs/ADDITIONAL_MODULE_V38_CHECKLIST.md
+  UPGRADE_v81.txt

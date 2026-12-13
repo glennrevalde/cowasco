@@ -173,6 +173,46 @@ final class Installments
         return DB::row('SELECT p.*, tm.name AS terms_name FROM installment_plans p LEFT JOIN terms tm ON tm.id = p.terms_id WHERE p.txn_id = :t', ['t' => $txnId]);
     }
 
+    /**
+     * Where the downpayment of a plan stands (version 81, workbook v38). While its payment is applied to the invoice it
+     * is changed in Receive Payments, so the form shows it fixed ('locked'). Once that payment is deleted, voided or no
+     * longer applied to the invoice, or when it was never received, the downpayment is not paid: the form lets it be
+     * edited again ('why' says what happened to it).
+     * @return array{locked: bool, unpaid: bool, txn: ?array, applied: float, why: string}
+     */
+    public static function downState(?array $plan): array
+    {
+        $out = ['locked' => false, 'unpaid' => false, 'txn' => null, 'applied' => 0.0, 'why' => ''];
+        if (!$plan || Dec::cmp((string)$plan['downpayment'], '0') <= 0) {
+            return $out;
+        }
+        $out['unpaid'] = true;
+        $id = (int)($plan['downpayment_txn_id'] ?? 0);
+        $p = $id ? Txn::load($id) : null;
+        if (!$id) {
+            // never received, or its payment deleted (Txn::delete lets go of it)
+            return $out;
+        }
+        if (!$p || !in_array($p['txn_type'], Balances::CUSTOMER_CREDITS, true)) {
+            $out['why'] = 'Its payment was deleted.';
+            return $out;
+        }
+        $out['txn'] = $p;
+        if ((int)$p['is_voided'] === 1) {
+            $out['why'] = 'Its payment ' . Txn::ref($p) . ' is void.';
+            return $out;
+        }
+        $out['applied'] = r2(DB::value('SELECT COALESCE(SUM(amount + discount + withholding), 0) FROM payment_applications WHERE payment_txn_id = :p AND target_txn_id = :t',
+            ['p' => $id, 't' => (int)$plan['txn_id']]));
+        if ($out['applied'] < 0.005) {
+            $out['why'] = 'Its payment ' . Txn::ref($p) . ' is no longer applied to this invoice.';
+            return $out;
+        }
+        $out['locked'] = true;
+        $out['unpaid'] = false;
+        return $out;
+    }
+
     public static function schedule(int $txnId): array
     {
         return self::$schedules[$txnId] ??= DB::all('SELECT seq_no, due_date, amount FROM installment_schedule WHERE txn_id = :t ORDER BY seq_no', ['t' => $txnId]);
@@ -321,7 +361,8 @@ final class Installments
      * payment or credit already received applied to it.
      *
      * $in: terms_id, pay_mode, first_due, penalty_rate, penalty_grace_days,
-     *      down_how ('none' | 'receive' | 'apply'), down_amount, down_method_id, down_account_id, down_ref_no, down_payment_id
+     *      down_how ('none' | 'receive' | 'apply' | 'later': not received yet | 'keep': as it is), down_amount,
+     *      down_method_id, down_account_id, down_ref_no, down_payment_id
      */
     public static function savePlan(int $txnId, array $in, string $pageKey): array
     {
@@ -346,12 +387,20 @@ final class Installments
                 fail('The grace period of the penalty is 0 to 365 days.');
             }
 
-            // the downpayment: kept as it was once recorded; else received now or applied from a payment received
-            $down = $old ? (string)$old['downpayment'] : '0.00';
-            $downTxn = $old['downpayment_txn_id'] ?? null;
+            // the downpayment: while its payment is applied to the invoice it stays as it is (it is changed in Receive
+            // Payments). Otherwise (none yet, or its payment deleted, voided or no longer applied: version 81) it is what
+            // the form says: none, received now, applied from a payment already received, or not received yet (it stays
+            // on the schedule, due on the invoice date, and what the customer pays goes to it first)
+            $state = self::downState($old);
             $how = (string)($in['down_how'] ?? 'none');
             $made = null;
-            if (Dec::cmp($down, '0') === 0 && $how !== 'none') {
+            if ($state['locked'] || ($how === 'keep' && $old)) {
+                $down = (string)$old['downpayment'];
+                $downTxn = $state['locked'] ? (int)$old['downpayment_txn_id'] : null;
+            } elseif ($how === 'none') {
+                $down = '0.00';
+                $downTxn = null;
+            } else {
                 $amt = (string)Dec::fix((string)($in['down_amount'] ?? '0'), 2);
                 if (Dec::cmp($amt, '0') <= 0) {
                     fail('Enter the amount of the downpayment, or choose "No downpayment".');
@@ -364,6 +413,8 @@ final class Installments
                     $downTxn = $made;
                 } elseif ($how === 'apply') {
                     $downTxn = self::applyDown($t, $amt, (int)($in['down_payment_id'] ?? 0), $pageKey);
+                } elseif ($how === 'later' && $state['unpaid']) {
+                    $downTxn = null;
                 } else {
                     fail('Choose how the downpayment was received.');
                 }

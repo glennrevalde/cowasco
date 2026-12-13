@@ -28,8 +28,9 @@ function installment_card(array $t): string
     }
     $st = Installments::status($t);
     $pageKey = Installments::PAGE;
-    $downTxn = $plan['downpayment_txn_id'] ? Txn::load((int)$plan['downpayment_txn_id']) : null;
-    $down = (float)$plan['downpayment'] > 0 && $downTxn ? '<div class="small text-muted fw-normal">' . Txn::link($downTxn, Txn::ref($downTxn)) . '</div>' : '';
+    $ds = Installments::downState($plan);
+    $down = $ds['locked'] ? '<div class="small text-muted fw-normal">' . Txn::link($ds['txn'], Txn::ref($ds['txn'])) . '</div>'
+        : ($ds['unpaid'] ? '<div class="small text-danger fw-normal">Not yet received</div>' : '');
     ob_start();
     ?>
     <div class="card mb-3 ins-card"><div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -105,8 +106,14 @@ function installment_form_card(?array $t, ?array $rec, ?int $customerId, string 
     $firstDue = (string)fv('first_due', $plan, Installments::firstDue($txnDate, $mode));
     $termsId = fv('terms_id', $plan, $plan['terms_id'] ?? '');
     $credits = $customerId ? Installments::creditsFor($customerId) : [];
-    $downDone = $plan && (float)$plan['downpayment'] > 0;
-    $howOptions = ['none' => 'No downpayment', 'receive' => 'Received now'] + ($credits ? ['apply' => 'From a payment already received'] : []);
+    // the downpayment is fixed while its payment is applied to the invoice; once that payment is deleted, voided or
+    // no longer applied, it is edited here again (version 81), kept as it is unless something else is chosen
+    $down = Installments::downState($plan);
+    $downDone = $down['locked'];
+    $howOptions = ['none' => 'No downpayment', 'receive' => 'Received now'] + ($credits ? ['apply' => 'From a payment already received'] : [])
+        + ($down['unpaid'] ? ['later' => 'Not received yet'] : []);
+    $howDefault = $down['unpaid'] ? 'later' : 'none';
+    $amountDefault = $down['unpaid'] ? number_format((float)$plan['downpayment'], 2, '.', '') : '';
     $creditOptions = [];
     $creditLeft = [];
     foreach ($credits as $id => $c) {
@@ -127,22 +134,28 @@ function installment_form_card(?array $t, ?array $rec, ?int $customerId, string 
               <div class="col-12 ins-down">
                 <div class="ins-sub">Downpayment</div>
                 <?php if ($downDone): ?>
-                  <div class="small">
-                    <strong><?= money($plan['downpayment']) ?></strong>
-                    <?= $plan['downpayment_txn_id'] ? ', ' . Txn::link((int)$plan['downpayment_txn_id']) : '' ?>.
-                    It is a payment applied to this invoice: it is changed in Receive Payments.
+                  <div class="small ins-down-fixed">
+                    <strong><?= money($plan['downpayment']) ?></strong>, paid by <?= Txn::link($down['txn']) ?>.
+                    It is a payment applied to this invoice: it is changed in Receive Payments. When that payment is deleted, the downpayment is edited here again.
                   </div>
                   <input type="hidden" id="insDownFixed" value="<?= h(number_format((float)$plan['downpayment'], 2, '.', '')) ?>">
+                  <input type="hidden" name="down_how" value="keep">
                 <?php else: ?>
+                <?php if ($down['unpaid']): ?>
+                  <div class="alert alert-warning small py-2 mb-2 ins-down-open"><i class="bi bi-exclamation-triangle"></i>
+                    The downpayment of <strong><?= money($plan['downpayment']) ?></strong> is not paid. <?= h($down['why']) ?>
+                    Enter it again below, or choose "No downpayment".</div>
+                <?php endif; ?>
                 <div class="row g-2">
-                  <?= select_field('down_how', 'How', $howOptions, fv('down_how', null, 'none'), ['class' => 'col-sm-6 col-md-4', 'extra' => 'id="insDownHow"']) ?>
-                  <?= input_field('down_amount', 'Amount', fv('down_amount', null, ''), ['class' => 'col-sm-6 col-md-3', 'extra' => 'id="insDown" inputmode="decimal" autocomplete="off" data-ins-down']) ?>
+                  <?= select_field('down_how', 'How', $howOptions, fv('down_how', null, $howDefault), ['class' => 'col-sm-6 col-md-4', 'extra' => 'id="insDownHow"']) ?>
+                  <?= input_field('down_amount', 'Amount', fv('down_amount', null, $amountDefault), ['class' => 'col-sm-6 col-md-3', 'extra' => 'id="insDown" inputmode="decimal" autocomplete="off" data-ins-down']) ?>
                   <div class="col-12" data-ins-show="receive"><div class="row g-2">
                     <?= select_field('down_method_id', 'Payment method', Lookup::paymentMethods(), fv('down_method_id', null, ''), ['blank' => '', 'class' => 'col-sm-6 col-md-4']) ?>
                     <?= input_field('down_ref_no', 'Check / reference no.', fv('down_ref_no', null, ''), ['class' => 'col-sm-6 col-md-3']) ?>
                     <?= select_field('down_account_id', 'Deposit to', Accts::depositTo(), fv('down_account_id', null, Accts::get('undeposited_funds')), ['class' => 'col-sm-12 col-md-5']) ?>
                     <div class="col-12 small text-muted">Saved as a customer payment (Receive Payments), dated the invoice date, applied to this invoice.</div>
                   </div></div>
+                  <div class="col-12 small text-muted" data-ins-show="later">It stays on the schedule, due on the invoice date. What the customer pays in Receive Payments or at the Point of Sale goes to it first.</div>
                   <div class="col-12" data-ins-show="apply"><div class="row g-2">
                     <?= select_field('down_payment_id', 'Payment received', $creditOptions, fv('down_payment_id', null, ''), ['blank' => '— choose —', 'class' => 'col-md-8', 'extra' => 'id="insDownPay" data-left="' . h(json_encode((object)$creditLeft)) . '"']) ?>
                     <div class="col-12 small text-muted">A payment of this customer received through Receive Payments and not yet applied: the amount is applied to this invoice as its downpayment.</div>

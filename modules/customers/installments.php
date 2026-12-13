@@ -88,7 +88,7 @@ if ($a === 'schedule') {
     $sub = Txn::ref($t) . ', ' . $customer;
     $figs = [
         'Customer' => $customer, 'Invoice' => $t['txn_no'] . ', ' . fdate($t['txn_date']),
-        'Amount' => money($t['total']), 'Less: Downpayment' => money($plan['downpayment']),
+        'Amount' => money($t['total']), 'Less: Downpayment' => money($plan['downpayment']) . (Installments::downState($plan)['unpaid'] ? ' (not yet received)' : ''),
         'Net Amount for Installment' => money(r2((float)$t['total'] - (float)$plan['downpayment'])),
         'Terms' => ($plan['terms_name'] ?: $plan['months'] . ' Months') . ', ' . Installments::modeLabel((string)$plan['pay_mode']),
         Installments::dueLabel((string)$plan['pay_mode']) => money($plan['installment_amount']),

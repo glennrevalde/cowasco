@@ -1002,3 +1002,24 @@ Excel and PDF; the dues in Receive Payments and the POS; the aging per amortizat
 in Assess Finance Charges; `TermsList` and the Terms window (`assets/js/terms_pick.js`) beside the Terms box of
 invoices, bills and installment invoices. The User's Manual (a new section, notes, 9 pictures, the search index). See
 `UPGRADE_v80.txt`.
+
+## 57. Version 81: editing an installment invoice: the Tax of an item group line, and the downpayment once its payment is deleted (workbook v38)
+
+Asked (`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v38.xlsx` of 13 December 2026, mapped in
+`docs/ADDITIONAL_MODULE_V38_CHECKLIST.md`): when the downpayment's payment of an installment invoice is deleted, the
+downpayment should be editable and not locked; an installment invoice edited to Tax ZR (0%) was still saved with tax,
+and its amortizations included the tax.
+
+Found: the line was the item group GRP-WFH. A group line is saved as its items plus a price variance line, and each item
+kept its own tax code (VAT12); only the variance took the Tax chosen on the line, while the form showed the line's Tax on
+the whole group. The edit form showed the downpayment fixed whenever the plan had one, without looking at its payment,
+and printed ", ." where the deleted payment's number had been.
+
+Built: `ItemGroups::expand()` gives every item of a group and its variance the Tax of the group line (a line sent with no
+Tax box keeps the group's own); `ItemGroups::mixedTax()` and `formMode()` open a group whose items are taxed differently
+item by item on the edit form, with a note. `Installments::downState()` says whether the downpayment is paid by a payment
+applied to the invoice, and why not; the form then offers Not received yet (chosen at first), Received now, From a payment
+already received and No downpayment, with the amount; `savePlan()` keeps a paid downpayment and honours the choice
+otherwise; `Txn::delete()` clears the link of a deleted customer payment. The invoice card and the schedule show an unpaid
+downpayment. No database change. The User's Manual (a new part with two pictures, the Tax of a group line, the search
+index). See `UPGRADE_v81.txt`.

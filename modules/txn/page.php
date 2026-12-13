@@ -500,10 +500,16 @@ if (is_post()) {
 } else {
     $expenseLines = array_values(array_filter($lines, fn($l) => $l['line_kind'] === 'expense'));
     $lines = array_values(array_filter($lines, fn($l) => $l['line_kind'] !== 'expense'));
-    // item groups: one line per group (edited as the group), or the items in them (each edited on its own)
+    // item groups: one line per group (edited as the group), or the items in them (each edited on its own); a group
+    // whose items carry different taxes opens item by item, as the Tax of a group line goes to all its items
     if ($isSalesDoc && ItemGroups::ready() && ItemGroups::has($lines)) {
-        $lineMode = ItemGroups::viewMode();
+        $lineMode = ItemGroups::formMode($lines);
         $groupSwitch = ItemGroups::viewSwitch($lineMode);
+        if (ItemGroups::mixedTax($lines)) {
+            $groupSwitch .= '<div class="small text-muted mt-1 group-tax-note">' . ($lineMode === 'groups'
+                ? '<i class="bi bi-info-circle"></i> The items of a group here have different taxes. Saved this way, the Tax of the group line goes to every item of the group.'
+                : '<i class="bi bi-info-circle"></i> The items of a group here have different taxes, so they are shown one by one: each keeps its own Tax.') . '</div>';
+        }
         if ($lineMode === 'groups') {
             $lines = ItemGroups::collapse($lines);
         }

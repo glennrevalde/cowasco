@@ -713,6 +713,10 @@ final class Txn
             self::releaseDepreciation($id);
             DB::run('UPDATE pos_shifts SET deposit_txn_id = NULL WHERE deposit_txn_id = :id', ['id' => $id]);
             DB::run('UPDATE fixed_assets SET acquisition_txn_id = NULL WHERE acquisition_txn_id = :id', ['id' => $id]);
+            if (in_array($t['txn_type'], Balances::CUSTOMER_CREDITS, true) && Installments::ready()) {
+                // the downpayment of an installment invoice paid by it is not paid any more: it is edited on the invoice again
+                DB::run('UPDATE installment_plans SET downpayment_txn_id = NULL WHERE downpayment_txn_id = :id', ['id' => $id]);
+            }
             DB::run('DELETE FROM transactions WHERE id = :id', ['id' => $id]);
             self::recalcSources($sources);
             foreach ($targets as $tg) {

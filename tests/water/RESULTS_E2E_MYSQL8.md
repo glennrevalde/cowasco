@@ -1,10 +1,10 @@
 # Water module end-to-end acceptance tests (HTTP)
 
-- **Run:** 2026-12-13 00:32:00 (33.6 s)
+- **Run:** 2026-12-13 08:05:54 (24.7 s)
 - **Server:** http://127.0.0.1:8098
-- **Database:** coop_e2e80 (fresh install + the former water database migrated with tools/migrate_water.php)
+- **Database:** coop_e2e81 (fresh install + the former water database migrated with tools/migrate_water.php)
 - **Environment:** PHP 8.3.6, 8.0.46-0ubuntu0.24.04.5
-- **Result:** 947 passed, 0 failed, 947 checks
+- **Result:** 956 passed, 0 failed, 956 checks
 
 
 ## 0. Set-up: one login, one session, mapping checks before posting
@@ -97,13 +97,13 @@
 | the receipt and its journal entry carry the class | [1,1] | [1,1] | PASS |
 | partial collection of account A accepted, receipt issued | yes | yes | PASS |
 | the receipt has one payment document in the ledger | yes | yes | PASS |
-| payment number = official receipt number | COL-20261213-003128-902E | COL-20261213-003128-902E | PASS |
+| payment number = official receipt number | COL-20261213-080530-FABB | COL-20261213-080530-FABB | PASS |
 | payment amount | 515.20 | 515.20 | PASS |
 | payment debits the cashier's cash account | 230 | 230 | PASS |
 | invoice A open balance after the partial payment | 515.20 | 515.20 | PASS |
 | water bill A amount_paid | 515.20 | 515.20 | PASS |
 | receipt document balanced | yes | yes | PASS |
-| retry of the same request returns the same receipt | COL-20261213-003128-902E | COL-20261213-003128-902E | PASS |
+| retry of the same request returns the same receipt | COL-20261213-080530-FABB | COL-20261213-080530-FABB | PASS |
 | retry is reported as a duplicate | yes | yes | PASS |
 | retry posts no second payment | 1 | 1 | PASS |
 | two simultaneous collections of the same balance: exactly one accepted | 1 | 1 | PASS |
@@ -407,7 +407,7 @@
 | Address sub-groups: the list | yes | yes | PASS |
 | ...added | yes | yes | PASS |
 | ...the same name again is refused | yes | yes | PASS |
-| ...renamed, on the water-service account that has it | E2E Purok a822f B | E2E Purok a822f B | PASS |
+| ...renamed, on the water-service account that has it | E2E Purok ed3db B | E2E Purok ed3db B | PASS |
 | ...deleting it while an account has it is refused | yes | yes | PASS |
 | ...deleted once nothing has it | yes | yes | PASS |
 | ...a change without the security token is refused (403) | 403 | 403 | PASS |
@@ -947,7 +947,7 @@
 | Bill balances: the two balances of the accounts to record good | yes | yes | PASS |
 | ...the date of birth entered in the review: no line in red | 0 | 0 | PASS |
 | Save: the three members saved | yes | yes | PASS |
-| ...water accounts E70-93110A and E70-93110B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
+| ...water accounts E70-20345A and E70-20345B recorded with the numbers of the file, the members' (the same party), active, no rate code yet | yes | yes | PASS |
 | ...their bill balances posted to them | [640,180] | [640,180] | PASS |
 | ...no date of birth for the joint and institutional members, the regular member's as entered | [null,null,"1990-02-14"] | [null,null,"1990-02-14"] | PASS |
 | ...the savings account, time deposit and loan made with the numbers of the file | [1,1,1] | [1,1,1] | PASS |
@@ -1183,6 +1183,20 @@
 | Assess Finance Charges opens (the penalty of unpaid amortizations is assessed there) | yes | yes | PASS |
 | ...a payment of 4,000.00 applied there pays the first amortization; the second is next | yes | yes | PASS |
 | ...Receive Payments then shows the next amortization due | yes | yes | PASS |
+
+## v81 Editing an installment invoice: the Tax of an item group line on all its items (ZR saves no tax, the amortizations follow); the downpayment edited again once its payment is deleted
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| An installment invoice of the item group GRP-WFH at 41,488.00 + VAT12: 46,466.56, less 5,488.00 received, 12 of 3,414.88 (as on the workbook) | yes | yes | PASS |
+| Edit: the downpayment is fixed while its payment is applied, named with its payment (no ", .") | yes | yes | PASS |
+| Receive Payments: the downpayment payment deleted; the invoice lets go of it | yes | yes | PASS |
+| ...Edit: the downpayment can be edited again: not paid, "Not received yet" chosen with its 5,488.00, the other ways offered | yes | yes | PASS |
+| ...View: the downpayment "Not yet received", due now | yes | yes | PASS |
+| ...saved with ZR (0%): no tax, 41,488.00 less 5,488.00 = 36,000.00 in 12 of 3,000.00 | yes | yes | PASS |
+| ...every item of the group saved ZR | [2] | [2] | PASS |
+| ...Edit again: the group line shows ZR | yes | yes | PASS |
+| ...the downpayment received again (6,000.00): a new payment applied, fixed on the form again | yes | yes | PASS |
 
 ## Ledger integrity at the end
 

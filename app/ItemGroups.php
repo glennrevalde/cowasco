@@ -114,7 +114,9 @@ final class ItemGroups
     /**
      * One group line of a form, as the lines that are saved.
      * $g: the group item; $base: the line fields every line shares (site, class ...); $qty / $rate: groups and the price
-     * of one; $disc: the discount taken off the group line; $taxId: the tax code chosen on the group line;
+     * of one; $disc: the discount taken off the group line; $taxId: the tax code chosen on the group line, which every
+     * item of the group and its price variance take (version 81: the form shows the tax of the group line on the whole
+     * group, so that is what is saved; an item of the group taxed on its own is entered in "View item details");
      * $ref: which group of the document; $keep: [member ids..., 'v' => variance line id] of a saved group (its lines
      * keep their ids, so what was invoiced from them stays linked); $src: the source lines of the members (a sales order
      * or estimate the group came from), in the same order.
@@ -135,7 +137,7 @@ final class ItemGroups
                 'item_id' => (int)$m['id'], 'account_id' => null, 'description' => $m['description'] ?: $m['name'], 'unit' => $m['unit'],
                 'qty' => $q, 'rate' => $price, 'discount_kind' => 'pct', 'discount_pct' => 0, 'discount_amount' => 0, 'amount' => $amt,
                 'uom_id' => null, 'uom_factor' => 1, 'uom_qty' => $q, 'uom_rate' => $price,
-                'tax_code_id' => $m['tax_code_id'], 'tax_amount' => r2($amt * tax_rate($m['tax_code_id'] ? (int)$m['tax_code_id'] : null) / 100),
+                'tax_code_id' => $taxId, 'tax_amount' => r2($amt * tax_rate($taxId) / 100),
                 'source_line_id' => !empty($src[$k]) ? (int)$src[$k] : null,
             ]);
             unset($line['id']);
@@ -149,7 +151,7 @@ final class ItemGroups
         $amount = r2($gross - $disc);
         $variance = r2($amount - $cons);
         if (abs($variance) >= 0.005 || abs($disc) >= 0.005) {
-            $vt = $taxId ?: self::taxCode($g);
+            $vt = $taxId;
             $line = array_merge($base, $tags, [
                 'group_role' => 'variance',
                 'item_id' => null, 'account_id' => self::varianceAccount($g), 'description' => 'Price variance: ' . $g['name'], 'unit' => null,
@@ -271,11 +273,44 @@ final class ItemGroups
         return g('lines') === 'details' ? 'details' : 'groups';
     }
 
+    /**
+     * Do the items of a group on the document carry different taxes (each item's tax entered in "View item details",
+     * or a document saved before version 81)? One group line has one Tax box, so such a group is edited item by item.
+     */
+    public static function mixedTax(array $lines): bool
+    {
+        $codes = [];
+        foreach ($lines as $l) {
+            if (!empty($l['group_ref']) && !empty($l['group_item_id'])) {
+                $codes[(int)$l['group_ref']][(int)($l['tax_code_id'] ?? 0)] = true;
+            }
+        }
+        foreach ($codes as $c) {
+            if (count($c) > 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * How a form shows the lines of a saved document: as chosen with the two buttons; else by item group, unless the
+     * items of a group carry different taxes (then item by item, so saving keeps the tax of each).
+     */
+    public static function formMode(array $lines): string
+    {
+        $v = g('lines');
+        if ($v === 'details' || $v === 'groups') {
+            return $v;
+        }
+        return self::mixedTax($lines) ? 'details' : 'groups';
+    }
+
     /** The two buttons that switch between the item groups and the items in them */
     public static function viewSwitch(string $mode): string
     {
         $b = fn(string $m, string $label, string $icon) => '<a class="btn btn-sm ' . ($mode === $m ? 'btn-primary' : 'btn-outline-primary') . '" href="'
-            . h(current_url(['lines' => $m === 'groups' ? null : $m])) . '"' . ($mode === $m ? ' aria-current="true"' : '') . '><i class="bi bi-' . $icon . '"></i> ' . $label . '</a>';
+            . h(current_url(['lines' => $m])) . '"' . ($mode === $m ? ' aria-current="true"' : '') . '><i class="bi bi-' . $icon . '"></i> ' . $label . '</a>';
         return '<div class="group-view-switch"><span class="small text-muted">Item groups on this document:</span> <div class="btn-group" role="group" aria-label="Show the lines">'
             . $b('groups', 'View by item group', 'collection') . $b('details', 'View item details', 'list-ul') . '</div></div>';
     }
