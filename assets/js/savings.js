@@ -43,6 +43,38 @@
     form.addEventListener('submit', (e) => { e.preventDefault(); run(); });
   });
 
+  // ------------------------------------------------------------------ a filter beside the title (version 82)
+  // <div data-scope-select="#select" data-scope-<name>="value,value"> holding links <a data-scope="<name>">: a click
+  // puts <name> in the select, whose change reloads the rows through the search form above; a change of the select
+  // marks the link whose values hold the select's value (none when it is in neither). The links keep the search and
+  // the other filters, for Open in a new tab.
+  $$('[data-scope-select]').forEach((box) => {
+    const sel = $(box.dataset.scopeSelect);
+    if (!sel) return;
+    const links = $$('[data-scope]', box);
+    const valuesOf = (a) => (box.getAttribute('data-scope-' + a.dataset.scope) || '').split(',');
+    const mark = () => links.forEach((a) => {
+      const on = valuesOf(a).includes(sel.value);
+      a.classList.toggle('is-on', on);
+      a.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    links.forEach((a) => a.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      if (sel.value !== a.dataset.scope) {
+        sel.value = a.dataset.scope;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      mark();
+    }));
+    sel.addEventListener('change', mark);
+    document.addEventListener('sv:rows', () => links.forEach((a) => {
+      const u = new URL(window.location.href);
+      u.searchParams.set('status', a.dataset.scope);
+      a.href = u.toString();
+    }));
+  });
+
   // ------------------------------------------------------------------ selectable rows and the toolbar
   // <table data-select-grid="#toolbar"> rows <tr data-row data-id=.. data-*>; toolbar items [data-need-row] act on
   // the selected row: data-href="...{id}..." opens a page, data-modal="#id" opens a dialog whose [data-row-field="x"]

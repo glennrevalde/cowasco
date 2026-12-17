@@ -11,6 +11,49 @@ declare(strict_types=1);
  * Each is shown in a dialog of the center (fetched) or printed on its own page (print=1).
  */
 
+/**
+ * The loans a Status of the Loan Accounts Center lists, as a condition on loan_accounts l (its parameter in $p).
+ * Version 82 (workbook v39): 'closed', the Closed Loans beside the title, is the fully paid loans (paid, or paid off by
+ * a new loan); 'open', the Open Loans, those not yet fully paid. A status of a loan lists that status; any other word,
+ * every loan.
+ */
+function la_status_where(string $status, array &$p): string
+{
+    $open = "l.status IN ('" . implode("','", Loans::OPEN_STATUSES) . "')";
+    switch ($status) {
+        case 'open':
+            return " AND $open";
+        case 'closed':
+            return " AND l.status IN ('" . implode("','", Loans::PAID_STATUSES) . "')";
+        case 'due_week':
+            return " AND $open AND EXISTS (SELECT 1 FROM loan_schedule s WHERE s.loan_id = l.id AND s.is_paid = 0 AND s.due_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY))";
+        case 'matured':
+            return " AND $open AND l.due_date < CURDATE()";
+    }
+    if (isset(Loans::LOAN_STATUSES[$status])) {
+        $p['st'] = $status;
+        return ' AND l.status = :st';
+    }
+    return '';
+}
+
+/** The Statuses of the Filter panel under Open Loans and under Closed Loans, beside the title (version 82) */
+function la_scope_statuses(): array
+{
+    return ['open' => ['open', 'due_week', 'matured', 'current', 'past_due', 'restructured'], 'closed' => array_merge(['closed'], Loans::PAID_STATUSES)];
+}
+
+/** Which of the two beside the title a Status is under: 'open', 'closed', or '' (written off, cancelled, every loan) */
+function la_scope(string $status): string
+{
+    foreach (la_scope_statuses() as $scope => $list) {
+        if (in_array($status, $list, true)) {
+            return $scope;
+        }
+    }
+    return '';
+}
+
 /** The heading of the forms: the account no., the member and loan name, the due date and the term */
 function la_form_head(array $loan, string $right = ''): string
 {

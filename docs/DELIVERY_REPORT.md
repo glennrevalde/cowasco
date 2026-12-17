@@ -1023,3 +1023,24 @@ already received and No downpayment, with the amount; `savePlan()` keeps a paid 
 otherwise; `Txn::delete()` clears the link of a deleted customer payment. The invoice card and the schedule show an unpaid
 downpayment. No database change. The User's Manual (a new part with two pictures, the Tax of a group line, the search
 index). See `UPGRADE_v81.txt`.
+
+## 58. Version 82: Open Loans and Closed Loans beside the title of the Loan Accounts Center (workbook v39)
+
+Asked (`ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v39.xlsx` of 17 December 2026, mapped in
+`docs/ADDITIONAL_MODULE_V39_CHECKLIST.md`): a filter beside the title of the Loan Accounts Center with Open Loans (not
+yet fully paid loans) and Closed Loans (fully paid loans, whose ledger the user can still view).
+
+Found: the page listed the open loans (current, past due, restructured); a fully paid loan was reachable only through
+the toolbar's Filter > Status > Fully paid.
+
+Built: "Filter:" with Open Loans and Closed Loans beside the title (a page may now put a control beside its title,
+`title_after` of `layout_start()`; on a phone it sits under the title). Closed Loans is the fully paid loans,
+`Loans::PAID_STATUSES` (paid, and renewed: paid off by a new loan), each with the date it closed. `la_status_where()`,
+`la_scope_statuses()` and `la_scope()` in `modules/coop/_loan_ledgers.php` say which loans each Status lists and which
+button it is under; the Status box of the Filter panel is grouped the same way (open, closed, other). The buttons set
+the Status box, so the grid reloads as the search does and keeps the other filters (`assets/js/savings.js`). The
+Ledger, Internal Ledger and View Schedule of a closed loan open from the toolbar as before; Collection stays greyed; the
+loan's Loans button goes back to the Closed Loans. Print and Export to Excel follow the filter; the Excel file has a
+Closed on column. No database change. The User's Manual (a new part with two pictures, the page's two pictures taken
+again, the search index). One end-to-end check of version 55 that failed when the due date fell on the 29th to the 31st
+now works the months out as the program does. See `UPGRADE_v82.txt`.

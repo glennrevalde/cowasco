@@ -1,0 +1,93 @@
+G-SMaRT Integrated Cooperative System - version 82 (2026-12-17)
+=================================================================
+
+The request of ADDITIONAL_MODULE_FOR_WATER_COOP_SYSTEMS_v39.xlsx (the file of 17 December 2026), drawn on the Loan
+Accounts Center of cowasco.g-smart.net (p=loan.accounts):
+  - "Claude, please put a filter : > Open Loans > Closed Loans" with a box "Filter:" beside the title of the page;
+  - beside Open Loans: "Not yet fully paid loans";
+  - beside Closed Loans: "Fully Paid Loans (The user can still view the Ledger of the member".
+
+This package holds only the files changed or added since version 81. Copy the folder over your installation, keeping
+the folder structure. config/config.php is not included and is never changed. Works on MySQL 5.5 and MySQL 8 as before.
+
+Version 81 must be in place first.
+
+What to run on the database
+---------------------------
+Nothing. There is no database update in this version. Press Ctrl+F5 once in the browser.
+
+What changed
+------------
+1. Filter beside the title of the Loan Accounts Center
+- "Filter:" with two buttons, Open Loans and Closed Loans, beside the title "Loan Accounts Center".
+    Open Loans     (chosen when the page opens) the loans not yet fully paid: current, past due and restructured,
+                   the same loans the page listed before
+    Closed Loans   the fully paid loans: paid in full (Fully paid), and paid off by a new loan on a renewal or a
+                   restructuring (Renewed)
+- A click changes the grid at once, without reloading the page, and keeps the search and the other filters
+  (loan, officer, branch). The address in the browser follows, so Refresh and Back show the same list.
+- A closed loan shows the date it was closed beside its status in the Account No. column, for example
+  "Fully paid 12/07/2026" or "Renewed 12/10/2026".
+- A closed loan's Ledger, Internal Ledger and View Schedule open from the toolbar exactly as for an open loan (the
+  dialog, Passbook View / View All, Print). Collection stays greyed: nothing is left to collect. The Internal Ledger
+  adds no interest or penalty to a closed loan.
+- Double-clicking a closed loan opens it, as before; its "Loans" button now goes back to the Closed Loans.
+- On a phone the two buttons sit under the title and share its width.
+
+2. The Status box of the Filter panel (the toolbar's Filter button)
+- Its choices are now in three groups:
+    Open loans (not yet fully paid)   All open loans, Due in 7 days, Matured unpaid, Current, Past due, Restructured
+    Closed loans (fully paid)         All closed loans, Fully paid, Renewed
+    Other                             Written off, Cancelled, Every loan
+- Choosing one marks Open Loans or Closed Loans beside the title. Written off, cancelled and every loan are neither
+  open nor fully paid, so neither button is marked for them. The panel opens by itself while one of its boxes
+  narrows the list (as before for anything other than the open loans).
+
+3. Print and Export to Excel
+- Both follow the filter. Their heading names it, for example "Closed loans (fully paid)".
+- The Excel file has a new column, Closed on: the date a closed loan was fully paid, renewed or written off.
+
+On cowasco.g-smart.net's data (the copy of 11 December), Open Loans lists the 623 loans of the workbook's picture
+and Closed Loans 11: 7 fully paid and 4 renewed. The 5 cancelled loans are under Other > Cancelled.
+
+A choice you may want to change: Closed Loans is the fully paid loans, as the workbook says. A written-off loan is
+closed but not paid, so it is not among them; it is under Filter > Status > Written off. Say so if you want the
+written-off loans among the Closed Loans too.
+
+The page bar on a laptop
+- With the menu open, a 1366-pixel-wide screen has no room for the title, the filter and the five buttons on one
+  row: the buttons go to a second row under them, as every page bar does when it is full. From 1440 pixels wide
+  everything is on one row.
+
+Tests
+- One end-to-end check of version 55 (the installments of an uploaded balance) failed when the due date fell on the
+  29th to the 31st: the test worked out the next months with PHP's "+1 month", which runs into the following month
+  (29 January + 1 month = 1 March in 2027), while the program correctly keeps the installment on the last day of a
+  shorter month (28 February). Only the test was wrong; it now works the dates out the way the program does.
+
+User's Manual
+- Cooperative Management > Loan Accounts Center: a new part "Open Loans and Closed Loans" with two pictures (the
+  Closed Loans, and the filter on a phone); the grid, the Filter and Export rows of the toolbar; the two pictures of
+  the page taken again with the filter.
+
+Files
+-----
+Changed:
+  app/Loans.php                             PAID_STATUSES: the fully paid loans (paid, renewed)
+  modules/coop/_loan_ledgers.php            la_status_where(), la_scope_statuses(), la_scope(): the loans of each
+                                            Status, and which button beside the title it is under
+  modules/coop/loan_accounts.php            the Filter beside the title; Closed Loans; the Status box in three groups;
+                                            the date a loan closed; print and Excel follow the filter (Closed on);
+                                            the Loans button of a closed loan goes back to the Closed Loans
+  views/layout.php                          a page may put a control beside its title (title_after)
+  assets/css/app.css                        the filter beside the title, at every width
+  assets/js/savings.js                      the filter's buttons and the Status box kept in step; the grid reloaded
+  views/manual/chapters/13-cooperative.html, views/manual/search.json
+  assets/manual/img/loan_accounts__main.jpg, assets/manual/img/loan_accounts__export.jpg (taken again)
+  tests/coop/run.php, tests/water/e2e_http.php, tests/coop/RESULTS*.md, tests/water/RESULTS_E2E*.md
+  docs/DELIVERY_REPORT.md, docs/TEST_EVIDENCE.md, docs/FILE_CHANGE_INVENTORY.md
+Added:
+  tests/coop/cases_v82.php
+  assets/manual/img/loan_accounts__closed.jpg, assets/manual/img/loan_accounts__closed_phone.jpg
+  docs/ADDITIONAL_MODULE_V39_CHECKLIST.md
+  UPGRADE_v82.txt

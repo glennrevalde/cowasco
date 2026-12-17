@@ -1497,7 +1497,13 @@ Checks::eq('...account A, not enrolled in the plan: its recurring balance on an 
 Checks::eq('...account F, enrolled: on its active subscription', 'active',
     (string)$q("SELECT s.status FROM recurring_bills b JOIN recurring_subscriptions s ON s.subscription_id = b.subscription_id JOIN water_balance_upload_lines l ON l.bill_id = b.bill_id AND l.billing_type = 'recurring'
                  WHERE l.upload_id = :u AND l.water_account_id = :a", ['u' => $v55Upload, 'a' => $F]));
-Checks::eq('...account B: three monthly installments of 300.00 from the due date', [[$v55Due, '300.00'], [date('Y-m-d', strtotime($v55Due . ' +1 month')), '300.00'], [date('Y-m-d', strtotime($v55Due . ' +2 months')), '300.00']],
+// each installment on the due date's day of its month, or the month's last day when it is shorter (a due date on the
+// 29th to the 31st: strtotime('+1 month') would run into the next month)
+$v55Month = function (string $d, int $n): string {
+    $first = date('Y-m-01', strtotime(substr($d, 0, 7) . '-01 +' . $n . ' month'));
+    return substr($first, 0, 8) . sprintf('%02d', min((int)substr($d, 8, 2), (int)date('t', strtotime($first))));
+};
+Checks::eq('...account B: three monthly installments of 300.00 from the due date', [[$v55Due, '300.00'], [$v55Month($v55Due, 1), '300.00'], [$v55Month($v55Due, 2), '300.00']],
     array_map(fn($s) => [$s['due_date'], $s['amount']], DB::all('SELECT s.* FROM installment_schedules s JOIN water_balance_upload_lines l ON l.bill_id = s.installment_id AND l.billing_type = \'installment\' WHERE l.upload_id = :u ORDER BY s.due_date', ['u' => $v55Upload])));
 $admin->get('water/views/bill_balance_upload.php?upload=' . $v55Upload);
 Checks::true('the upload listed with its lines, the bill each made and what is still unpaid', $admin->status === 200 && str_contains($admin->body, (string)$v55U['upload_no']) && str_contains($admin->body, 'Unpaid now')
@@ -3668,6 +3674,89 @@ if (!empty($ins81)) {
     Checks::true('...the downpayment received again (6,000.00): a new payment applied, fixed on the form again', (int)$p81b['downpayment_txn_id'] > 0 && (int)$p81b['downpayment_txn_id'] !== $dp81
         && Dec::cmp((string)$p81b['downpayment'], '6000') === 0 && abs($openOf($iid81) - 35488) < 0.005);
 }
+
+// ======================================================================================== v82
+Checks::section('v82 Loan Accounts Center: the Filter beside the title, Open Loans (not yet fully paid) and Closed Loans (fully paid, their ledgers still opened)');
+$la82 = 'index.php?p=loan.accounts';
+$count82 = fn(array $st) => (int)$q("SELECT COUNT(*) FROM loan_accounts WHERE status IN ('" . implode("','", $st) . "')");
+$foot82 = fn(string $b) => preg_match('/<div class="sv-grid-foot"><span>([\d,]+) loan\(s\)/', $b, $m82) ? (int)str_replace(',', '', $m82[1]) : -1;
+$rowsOf82 = fn(string $b) => preg_match_all('/<tr data-row [^>]*data-id="(\d+)"[^>]*data-open="(yes|no)"/', $b, $m82) ? array_combine(array_map('intval', $m82[1]), $m82[2]) : [];
+$on82 = fn(string $b) => preg_match_all('/<a class="la-scope-btn( is-on)?" role="radio" aria-checked="(true|false)" data-scope="(\w+)"/', $b, $m82, PREG_SET_ORDER) ? array_map(fn($x) => [$x[3], $x[1] !== '' && $x[2] === 'true'], $m82) : [];
+$admin->get($la82);
+Checks::true('beside the title: "Filter:" with Open Loans and Closed Loans, Open Loans chosen', $admin->status === 200
+    && (bool)preg_match('/<div class="page-title-group"><h1>Loan Accounts Center<\/h1><div class="la-scope no-print"[^>]*><span class="la-scope-label"[^>]*>Filter:<\/span><div class="la-scope-set" role="radiogroup"/', $admin->body)
+    && $on82($admin->body) === [['open', true], ['closed', false]] && !$bad64($admin->body), substr(strip_tags($admin->body), 0, 300));
+Checks::true('...the Status box of the Filter panel in three groups: Open loans (not yet fully paid), Closed loans (fully paid), Other', (bool)preg_match('/<select class="form-select form-select-sm" name="status" id="laStatus" data-no-combo>\s*<optgroup label="Open loans \(not yet fully paid\)"><option value="open" selected>All open loans<\/option><option value="due_week">.*?<\/optgroup>\s*<optgroup label="Closed loans \(fully paid\)"><option value="closed">All closed loans<\/option><option value="paid">Fully paid<\/option><option value="renewed">Renewed \(paid by a new loan\)<\/option><\/optgroup>\s*<optgroup label="Other"><option value="written_off">Written off<\/option><option value="cancelled">Cancelled<\/option><option value="all">Every loan<\/option><\/optgroup>/s', $admin->body)
+    && str_contains($admin->body, 'class="collapse w-100 " id="laFilter"'));
+$open82 = $count82(Loans::OPEN_STATUSES);
+Checks::eq('...Open Loans lists the loans not yet fully paid, every one of them', [$open82, $open82, 'yes'], [$foot82($admin->body), count($rowsOf82($admin->body)), implode(',', array_unique($rowsOf82($admin->body)))]);
+// a loan paid off at the counter: closed (Fully paid, the date)
+$l82 = $row("SELECT * FROM loan_accounts WHERE status IN ('current','past_due') ORDER BY id DESC LIMIT 1");
+$shift82 = Settings::get('coop_or_require_shift', '');
+Settings::set('coop_or_require_shift', '0');
+try {
+    $rc82 = Teller::receipt((int)$l82['member_id'], $today, [['kind' => 'loan', 'loan_id' => (int)$l82['id'], 'payoff' => true, 'amount' => '0']], ['mode' => 'cash'], [], 'loan.collection');
+} finally {
+    Settings::set('coop_or_require_shift', $shift82);
+}
+$l82b = $row('SELECT * FROM loan_accounts WHERE id = :l', ['l' => $l82['id']]);
+Checks::true('a loan paid off at the counter (' . $l82['loan_no'] . '): Fully paid, closed today, nothing left', $l82b['status'] === 'paid' && $l82b['closed_on'] === $today
+    && Dec::isZero((string)$l82b['principal_balance']) && Dec::isZero((string)$l82b['interest_balance']) && $txnBalanced((int)$rc82['txn_id']), json_encode($l82b));
+$admin->get($la82);
+Checks::true('...no longer among the Open Loans', !isset($rowsOf82($admin->body)[(int)$l82['id']]) && $foot82($admin->body) === $open82 - 1);
+$admin->get($la82 . '&status=closed');
+$closed82 = $count82(Loans::PAID_STATUSES);
+$r82 = $rowsOf82($admin->body);
+Checks::true('Closed Loans: chosen beside the title, the Filter panel closed, the fully paid loans only (' . $closed82 . ')', $admin->status === 200 && $on82($admin->body) === [['open', false], ['closed', true]]
+    && str_contains($admin->body, 'class="collapse w-100 " id="laFilter"') && $foot82($admin->body) === $closed82 && count($r82) === $closed82 && array_values(array_unique($r82)) === ['no'] && !$bad64($admin->body),
+    json_encode([$foot82($admin->body), $closed82, $r82]));
+Checks::true('...the loan paid off among them: "Fully paid" and the date it was closed, Current Balance 0.00', isset($r82[(int)$l82['id']])
+    && (bool)preg_match('/data-id="' . (int)$l82['id'] . '".*?' . preg_quote(h($l82['loan_no']), '/') . '.*?Fully paid<\/span> <span class="text-muted">' . preg_quote(fdate($today), '/') . '<\/span>.*?<td class="num fw-semibold">0\.00<\/td>/s', $admin->body));
+Checks::true('...no loan still open among them, none cancelled or written off', !array_intersect(array_keys($r82), array_map('intval', DB::column("SELECT id FROM loan_accounts WHERE status NOT IN ('paid','renewed')"))));
+Checks::true('...the toolbar: Collection only for an open loan; Ledger, Internal Ledger and View Schedule for any', (bool)preg_match('/data-when="open:yes"[^>]*>[^<]*<i class="bi bi-cash-stack"><\/i> Collection/', $admin->body)
+    && (bool)preg_match('/<button type="button" class="sv-tool" data-need-row data-modal="#laLedger"/', $admin->body) && (bool)preg_match('/data-need-row data-modal="#laInternal"/', $admin->body));
+$admin->get($la82 . '&status=closed&q=' . rawurlencode($l82['loan_no']) . '&partial=1', ['X-Requested-With: fetch']);
+Checks::true('...searched as you type (the rows only): the loan found', $admin->status === 200 && isset($rowsOf82($admin->body)[(int)$l82['id']]) && !str_contains($admin->body, '<html') && $foot82($admin->body) === 1);
+// its ledgers, as the toolbar opens them
+$admin->get($la82 . '&a=ledger&id=' . (int)$l82['id'], ['X-Requested-With: fetch']);
+$led82 = $admin->body;
+$admin->get($la82 . '&a=internal&id=' . (int)$l82['id'] . '&asof=' . $today, ['X-Requested-With: fetch']);
+$int82 = $admin->body;
+$admin->get($la82 . '&a=schedule&id=' . (int)$l82['id'], ['X-Requested-With: fetch']);
+$sch82 = $admin->body;
+Checks::true('Ledger of the closed loan: the Loan Ledger Form, the payoff, the principal balance 0.00', str_contains($led82, h($l82['loan_no'])) && str_contains($led82, 'Prin. Balance') && str_contains($led82, 'Principal balance <strong>0.00</strong>') && !$bad64($led82), substr(strip_tags($led82), 0, 300));
+Checks::true('...Internal Ledger: nothing computed after the payoff, balances 0.00; View Schedule: every amortization', str_contains($int82, h($l82['loan_no'])) && !str_contains($int82, 'is-computed') && !$bad64($int82)
+    && str_contains($sch82, h($l82['loan_no'])) && !$bad64($sch82), substr(strip_tags($int82), 0, 300));
+$admin->get($la82 . '&a=ledger&id=' . (int)$l82['id'] . '&print=1');
+Checks::true('...printed', $admin->status === 200 && str_contains($admin->body, 'Loan Ledger') && str_contains($admin->body, 'window.print()') && !$bad64($admin->body));
+$admin->get($la82 . '&id=' . (int)$l82['id']);
+Checks::true('the loan opened: its Loans button goes back to the Closed Loans', $admin->status === 200 && (bool)preg_match('/href="[^"]*index\.php\?p=loan\.accounts&amp;status=closed"[^>]*>(?:<i[^>]*><\/i>\s*)?Loans</', $admin->body) && !$bad64($admin->body),
+    preg_match('/<a[^>]*>(?:<i[^>]*><\/i>\s*)?Loans<\/a>/', $admin->body, $mm82) ? $mm82[0] : '');
+// print and Export to Excel follow the filter
+$admin->get($la82 . '&status=closed&a=print');
+Checks::true('Print of the Closed Loans: "Closed loans (fully paid)", the loan listed', $admin->status === 200 && str_contains($admin->body, 'Closed loans (fully paid)') && str_contains($admin->body, h($l82['loan_no'])) && !str_contains($admin->body, 'la-scope') && !$bad64($admin->body));
+$admin->get($la82 . '&status=closed&a=export');
+$x82 = tempnam(sys_get_temp_dir(), 'x82');
+file_put_contents($x82, $admin->body);
+$z82 = new ZipArchive();
+$xs82 = $z82->open($x82) === true ? (string)$z82->getFromName('xl/sharedStrings.xml') . (string)$z82->getFromName('xl/worksheets/sheet1.xml') : '';
+$z82->close();
+@unlink($x82);
+Checks::true('Export to Excel of the Closed Loans: the filter named, a Closed on column, the loan with the date it was closed', str_starts_with($admin->body, 'PK') && str_contains($xs82, 'Closed loans (fully paid)')
+    && str_contains($xs82, 'Closed on') && str_contains($xs82, $l82['loan_no']) && str_contains($xs82, fdate($today)), substr($xs82, 0, 200));
+// the Status box: under Open Loans, under Closed Loans, or neither
+$scopes82 = [];
+foreach (['past_due', 'matured', 'renewed', 'paid', 'written_off', 'cancelled', 'all'] as $st82) {
+    $admin->get($la82 . '&status=' . $st82);
+    $on = array_column(array_filter($on82($admin->body), fn($x) => $x[1]), 0);
+    $scopes82[$st82] = ($on[0] ?? '-') . (str_contains($admin->body, 'class="collapse w-100 show" id="laFilter"') ? '+panel' : '');
+}
+Checks::eq('the Status box: Past due and Matured under Open Loans, Renewed and Fully paid under Closed Loans, the others under neither (the Filter panel open for each)',
+    ['past_due' => 'open+panel', 'matured' => 'open+panel', 'renewed' => 'closed+panel', 'paid' => 'closed+panel', 'written_off' => '-+panel', 'cancelled' => '-+panel', 'all' => '-+panel'], $scopes82);
+$admin->get($la82 . '&status=all');
+Checks::eq('...Every loan: open, closed, written off and cancelled', (int)$q('SELECT COUNT(*) FROM loan_accounts'), $foot82($admin->body));
+$admin->get($la82 . '&status=closed&q=' . rawurlencode('no such member 82'));
+Checks::true('...a search finding nothing says so', str_contains($admin->body, 'No loan matches.'));
 
 // ======================================================================================== final ledger integrity
 Checks::section('Ledger integrity at the end');

@@ -266,7 +266,11 @@ function layout_start(string $title, array $opt = []): void
     <?php endforeach; ?>
     <?php if (empty($opt['no_title'])): ?>
     <div class="page-bar">
+      <?php if (!empty($opt['title_after'])): // v82: a control beside the title (the Open / Closed Loans filter) ?>
+      <div class="page-title-group"><h1><?= h($title) ?></h1><?= $opt['title_after'] ?></div>
+      <?php else: ?>
       <h1><?= h($title) ?></h1>
+      <?php endif; ?>
       <div class="page-actions no-print"><?= $opt['actions'] ?? '' ?><?= $user && empty($opt['no_help']) ? Manual::helpButton(Manual::forPage($current, is_string($_GET['a'] ?? null) ? $_GET['a'] : '')) : '' ?></div>
     </div>
     <?php endif; ?>

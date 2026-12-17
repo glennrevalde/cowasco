@@ -132,16 +132,14 @@ if (!$loan) {
     [$bf, $bp] = Coop::branchFilter('l.branch_id');
     $where = '1 = 1' . $bf;
     $p = $bp;
-    if ($status === 'open') {
-        $where .= " AND l.status IN ('current','past_due','restructured')";
-    } elseif ($status === 'due_week') {
-        $where .= " AND l.status IN ('current','past_due','restructured') AND EXISTS (SELECT 1 FROM loan_schedule s WHERE s.loan_id = l.id AND s.is_paid = 0 AND s.due_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY))";
-    } elseif ($status === 'matured') {
-        $where .= " AND l.status IN ('current','past_due','restructured') AND l.due_date < CURDATE()";
-    } elseif (isset(Loans::LOAN_STATUSES[$status])) {
-        $where .= ' AND l.status = :st';
-        $p['st'] = $status;
-    }
+    // version 82 (workbook v39): the Filter beside the title shows the Open Loans (not yet fully paid: current, past
+    // due, restructured) or the Closed Loans (fully paid: paid, or paid off by a new loan), whose ledgers are still
+    // opened from the toolbar. The Status box of the Filter panel narrows either one; written off, cancelled and every
+    // loan are there too.
+    ['open' => $openSubs, 'closed' => $closedSubs] = la_scope_statuses();
+    $scope = la_scope($status);
+    $statusWords = ['open' => 'Open loans (not yet fully paid)', 'due_week' => 'Due in 7 days', 'matured' => 'Matured, unpaid', 'closed' => 'Closed loans (fully paid)', 'all' => 'Every loan'];
+    $where .= la_status_where($status, $p);
     if ($q !== '') {
         // every word of the member's name, or the loan no., the member no. or the PN no.
         $words = array_slice(array_values(array_filter(preg_split('/[\s,]+/u', $q) ?: [], fn($w) => $w !== '')), 0, 5);
@@ -170,11 +168,10 @@ if (!$loan) {
     if (g('a') === 'export') {
         Access::require($pageKey, 'print');
         $xs = DB::all("SELECT l.loan_no, l.pn_no, l.status, l.release_date, l.due_date, l.principal, l.principal_balance, l.interest_balance, l.penalty_balance, l.rate, l.term, l.term_unit,
-                              l.mode_of_payment, l.last_payment_date, m.full_name, m.member_no, pr.name AS product_name, b.name AS branch_name, u.full_name AS officer
+                              l.mode_of_payment, l.last_payment_date, l.closed_on, m.full_name, m.member_no, pr.name AS product_name, b.name AS branch_name, u.full_name AS officer
                          FROM loan_accounts l JOIN members m ON m.id = l.member_id JOIN loan_products pr ON pr.id = l.product_id
                          LEFT JOIN coop_branches b ON b.id = l.branch_id LEFT JOIN users u ON u.id = l.officer_id
                         WHERE $where ORDER BY pr.sort_order, pr.name, l.loan_no", $p);
-        $statusWords = ['open' => 'Open loans (current, past due, restructured)', 'due_week' => 'Due in 7 days', 'matured' => 'Matured, unpaid', 'all' => 'Every loan'];
         $filters = [$statusWords[$status] ?? (Loans::LOAN_STATUSES[$status] ?? $status)];
         if ($product) {
             $filters[] = 'Loan: ' . (Loans::productOptions(false)[$product] ?? $product);
@@ -189,7 +186,7 @@ if (!$loan) {
             $filters[] = 'Search: ' . $q;
         }
         $head = ['Account No.', 'PN No.', 'Member No.', 'Member name', 'Loan Name', 'Status', 'Branch', 'Officer', 'Release Date', 'Due Date', 'Rate %', 'Term', 'Mode of payment',
-            'Last payment', 'Principal Loan', 'Principal Balance', 'Interest Balance', 'Penalty Balance', 'Current Balance'];
+            'Last payment', 'Closed on', 'Principal Loan', 'Principal Balance', 'Interest Balance', 'Penalty Balance', 'Current Balance'];
         $sheet = [[Coop::coopName() . ': Loan Accounts'], ['As of ' . fdate(today()) . '. ' . implode('; ', $filters) . '.'], [], $head];
         $sum = ['p' => '0', 'pb' => '0', 'ib' => '0', 'pn' => '0'];
         $date = fn($d) => $d ? fdate((string)$d) : '';
@@ -197,18 +194,18 @@ if (!$loan) {
             $cur = Dec::add($r['principal_balance'], $r['interest_balance'], 2);
             $sheet[] = [$r['loan_no'], (string)$r['pn_no'], $r['member_no'], $r['full_name'], $r['product_name'], Loans::LOAN_STATUSES[$r['status']] ?? $r['status'], (string)$r['branch_name'], (string)$r['officer'],
                 $date($r['release_date']), $date($r['due_date']), (float)$r['rate'], rtrim(rtrim(Dec::fix($r['term'], 2), '0'), '.') . ' ' . $r['term_unit'], Coop::modeLabel((string)$r['mode_of_payment']),
-                $date($r['last_payment_date']), (float)$r['principal'], (float)$r['principal_balance'], (float)$r['interest_balance'], (float)$r['penalty_balance'], (float)$cur];
+                $date($r['last_payment_date']), $date($r['closed_on']), (float)$r['principal'], (float)$r['principal_balance'], (float)$r['interest_balance'], (float)$r['penalty_balance'], (float)$cur];
             $sum['p'] = Dec::add($sum['p'], $r['principal'], 2);
             $sum['pb'] = Dec::add($sum['pb'], $r['principal_balance'], 2);
             $sum['ib'] = Dec::add($sum['ib'], $r['interest_balance'], 2);
             $sum['pn'] = Dec::add($sum['pn'], $r['penalty_balance'], 2);
         }
-        $sheet[] = ['Total: ' . number_format(count($xs)) . ' loan(s)', '', '', '', '', '', '', '', '', '', null, '', '', '', (float)$sum['p'], (float)$sum['pb'], (float)$sum['ib'], (float)$sum['pn'], (float)Dec::add($sum['pb'], $sum['ib'], 2)];
+        $sheet[] = ['Total: ' . number_format(count($xs)) . ' loan(s)', '', '', '', '', '', '', '', '', '', null, '', '', '', '', (float)$sum['p'], (float)$sum['pb'], (float)$sum['ib'], (float)$sum['pn'], (float)Dec::add($sum['pb'], $sum['ib'], 2)];
         Audit::log('export', 'loan', 'list', null, 'Loan Accounts Center: ' . count($xs) . ' loan(s)', ['page_key' => $pageKey, 'reason' => implode('; ', $filters)]);
-        (new Xlsx())->sheet('Loan Accounts', $sheet, [0, 3, count($sheet) - 1], [14, 15, 16, 17, 18], [0, 1, 2])->download('loan_accounts_' . date('Ymd'));
+        (new Xlsx())->sheet('Loan Accounts', $sheet, [0, 3, count($sheet) - 1], [15, 16, 17, 18, 19], [0, 1, 2])->download('loan_accounts_' . date('Ymd'));
     }
     $limit = 1000;
-    $rows = DB::all("SELECT l.id, l.loan_no, l.pn_no, l.status, l.release_date, l.due_date, l.principal, l.principal_balance, l.interest_balance, l.penalty_balance, l.release_mode,
+    $rows = DB::all("SELECT l.id, l.loan_no, l.pn_no, l.status, l.closed_on, l.release_date, l.due_date, l.principal, l.principal_balance, l.interest_balance, l.penalty_balance, l.release_mode,
                             m.full_name, m.member_no, pr.name AS product_name, pr.passbook_type_id,
                             (SELECT COUNT(*) FROM loan_txns x WHERE x.loan_id = l.id AND x.pb_printed = 0 AND x.is_voided = 0 AND x.kind IN ('" . implode("','", Passbook::LOAN_KINDS) . "')) AS unprinted
                        FROM loan_accounts l JOIN members m ON m.id = l.member_id JOIN loan_products pr ON pr.id = l.product_id
@@ -217,7 +214,9 @@ if (!$loan) {
                            COALESCE(SUM(CASE WHEN l.status = 'past_due' THEN 1 ELSE 0 END),0) AS pd
                       FROM loan_accounts l JOIN members m ON m.id = l.member_id JOIN loan_products pr ON pr.id = l.product_id WHERE $where", $p);
     $today = today();
-    $grid = function () use ($rows, $tot, $limit, $today) { ?>
+    $plain = $q === '' && !$product && !$officer && !$branch;
+    $emptyText = $plain && $status === 'open' ? 'No open loan.' : ($plain && $status === 'closed' ? 'No closed loan yet: a loan is listed here once it is fully paid.' : 'No loan matches.');
+    $grid = function () use ($rows, $tot, $limit, $today, $emptyText) { ?>
       <div class="sv-grid-wrap"><table class="table sv-grid la-grid" data-select-grid="#laBar" data-context-menu="#laMenu" aria-label="Loan accounts"><thead><tr>
         <th>Account No.</th><th>Member name</th><th class="d-none d-md-table-cell">Loan Name</th><th class="d-none d-lg-table-cell">Release Date</th><th class="d-none d-sm-table-cell">Due Date</th>
         <th class="num d-none d-lg-table-cell">Principal Loan</th><th class="num d-none d-md-table-cell">Principal Balance</th><th class="num d-none d-md-table-cell">Interest Balance</th><th class="num">Current Balance</th>
@@ -225,7 +224,7 @@ if (!$loan) {
       <?php foreach ($rows as $r): $open = in_array($r['status'], Loans::OPEN_STATUSES, true); $late = $open && $r['due_date'] < $today; ?>
         <tr data-row tabindex="0" class="<?= $open ? '' : 'is-closed' ?>" data-id="<?= (int)$r['id'] ?>" data-no="<?= h($r['loan_no']) ?>" data-open="<?= $open ? 'yes' : 'no' ?>"
             data-pb="<?= (int)$r['passbook_type_id'] ? 'yes' : 'no' ?>" data-unprinted="<?= (int)$r['unprinted'] > 0 ? 'yes' : 'no' ?>" data-title="<?= h($r['loan_no'] . '  ' . $r['full_name'] . '  ' . $r['product_name']) ?>">
-          <td class="fw-semibold"><?= h($r['loan_no']) ?><div class="small fw-normal d-md-none"><?= h($r['product_name']) ?></div><?= $r['status'] !== 'current' ? '<div class="small fw-normal">' . coop_status($r['status']) . '</div>' : '' ?></td>
+          <td class="fw-semibold"><?= h($r['loan_no']) ?><div class="small fw-normal d-md-none"><?= h($r['product_name']) ?></div><?= $r['status'] !== 'current' ? '<div class="small fw-normal">' . coop_status($r['status']) . (!$open && $r['closed_on'] ? ' <span class="text-muted">' . h(fdate($r['closed_on'])) . '</span>' : '') . '</div>' : '' ?></td>
           <td class="wrap"><?= h($r['full_name']) ?><div class="small text-muted"><?= h($r['member_no']) ?></div></td>
           <td class="d-none d-md-table-cell"><?= h($r['product_name']) ?></td>
           <td class="d-none d-lg-table-cell"><?= h(fdate($r['release_date'])) ?></td>
@@ -234,7 +233,7 @@ if (!$loan) {
           <td class="num fw-semibold"><?= cm(Dec::add($r['principal_balance'], $r['interest_balance'], 2)) ?></td>
           <td class="text-end"><button type="button" class="sv-more" data-row-menu aria-label="Actions for <?= h($r['loan_no']) ?>" title="Actions (or right-click the row)"><i class="bi bi-three-dots-vertical"></i></button></td></tr>
       <?php endforeach; ?>
-      <?php if (!$rows): ?><tr><td colspan="10" class="text-muted text-center py-5">No loan matches.</td></tr><?php endif; ?>
+      <?php if (!$rows): ?><tr><td colspan="10" class="text-muted text-center py-5"><?= h($emptyText) ?></td></tr><?php endif; ?>
       </tbody></table></div>
       <div class="sv-grid-foot"><span><?= number_format((int)$tot['n']) ?> loan(s)<?= (int)$tot['pd'] ? ', ' . (int)$tot['pd'] . ' past due' : '' ?><?= (int)$tot['n'] > $limit ? '; the first ' . number_format($limit) . ' shown: type more of the name' : '' ?></span>
         <span class="sv-totals"><span>Principal loans <strong><?= cm($tot['p']) ?></strong></span><span>Principal balance <strong><?= cm($tot['pb']) ?></strong></span><span>Interest balance <strong><?= cm($tot['ib']) ?></strong></span><span>Current balance <strong><?= cm(Dec::add($tot['pb'], $tot['ib'], 2)) ?></strong></span></span></div>
@@ -247,19 +246,24 @@ if (!$loan) {
         Access::require($pageKey, 'print');
         Audit::log('print', 'loan', 'list', null, 'Loan Accounts Center', ['page_key' => $pageKey]);
         layout_start('Loan Accounts', ['bare' => true]);
-        echo '<div class="doc coop-doc la-print">' . coop_print_head('LOAN ACCOUNTS', '', today(), ['Status' => ['open' => 'Open loans', 'due_week' => 'Due in 7 days', 'matured' => 'Matured, unpaid', 'all' => 'Every loan'][$status] ?? (Loans::LOAN_STATUSES[$status] ?? $status)]);
+        echo '<div class="doc coop-doc la-print">' . coop_print_head('LOAN ACCOUNTS', '', today(), ['Status' => $statusWords[$status] ?? (Loans::LOAN_STATUSES[$status] ?? $status)]);
         $grid();
         echo '</div><script>window.addEventListener("load", function () { window.print(); });</script>';
         layout_end();
         exit;
     }
     $officers = DB::pairs('SELECT DISTINCT u.id, u.full_name FROM loan_accounts l JOIN users u ON u.id = l.officer_id ORDER BY u.full_name');
-    $filterOn = $status !== 'open' || $product || $officer || $branch;
+    $filterOn = !in_array($status, ['open', 'closed'], true) || $product || $officer || $branch;
     $canCollect = Access::can('loan.collection', 'create');
     $canPb = Access::can('sav.passbook', 'print');
     $canExport = Access::can($pageKey, 'print');
     $exportBtn = $canExport ? '<a class="btn btn-sm btn-outline-success" data-export-link href="' . h(current_url(['a' => 'export'])) . '" title="Every loan the search and the filters find, as an Excel file"><i class="bi bi-file-earmark-excel"></i> Export to Excel</a> ' : '';
-    coop_layout('Loan Accounts Center', ['js' => ['js/savings.js'], 'actions' => $exportBtn . (Access::can($pageKey, 'create') ? btn_link(url($pageKey, ['a' => 'import']), 'Import Loans', 'btn-outline-primary', 'filetype-csv') . ' ' : '')
+    $scopeLink = fn(string $s, string $label, string $hint) => '<a class="la-scope-btn' . ($scope === $s ? ' is-on' : '') . '" role="radio" aria-checked="' . ($scope === $s ? 'true' : 'false') . '" data-scope="' . $s . '"'
+        . ' href="' . h(current_url(['status' => $s, 'partial' => null, 'a' => null])) . '" title="' . h($hint) . '">' . h($label) . '</a>';
+    $titleFilter = '<div class="la-scope no-print" data-scope-select="#laStatus" data-scope-open="' . h(implode(',', $openSubs)) . '" data-scope-closed="' . h(implode(',', $closedSubs)) . '">'
+        . '<span class="la-scope-label" id="laScopeL">Filter:</span><div class="la-scope-set" role="radiogroup" aria-labelledby="laScopeL">'
+        . $scopeLink('open', 'Open Loans', 'Not yet fully paid') . $scopeLink('closed', 'Closed Loans', 'Fully paid: their ledgers are still opened from the toolbar') . '</div></div>';
+    coop_layout('Loan Accounts Center', ['js' => ['js/savings.js'], 'title_after' => $titleFilter, 'actions' => $exportBtn . (Access::can($pageKey, 'create') ? btn_link(url($pageKey, ['a' => 'import']), 'Import Loans', 'btn-outline-primary', 'filetype-csv') . ' ' : '')
         . page_link('loan.applications', [], 'Applications', 'btn-outline-secondary', 'inbox') . ' ' . page_link('loan.release', [], 'Release', 'btn-outline-secondary', 'cash-coin')]);
     ?>
     <form class="sv-toolbar" id="laBar" role="search" data-live-search data-live-target="#laRows" action="<?= h(url($pageKey)) ?>">
@@ -280,14 +284,18 @@ if (!$loan) {
         <div class="sv-search"><i class="bi bi-search"></i><input type="search" class="form-control form-control-sm" name="q" value="<?= h($q) ?>" placeholder="Search: member name, account no., member or PN no." autocomplete="off" aria-label="Search"></div>
       </div>
       <div class="collapse w-100 <?= $filterOn ? 'show' : '' ?>" id="laFilter"><div class="row g-2 pt-2 px-1">
-        <?= select_field('status', 'Status', ['open' => 'Open (current, past due, restructured)', 'due_week' => 'Due in 7 days', 'matured' => 'Matured, unpaid'] + Loans::LOAN_STATUSES + ['all' => 'Every loan'], $status, ['class' => 'col-6 col-md-3', 'extra' => 'data-no-combo']) ?>
+        <div class="col-6 col-md-3"><label class="form-label" for="laStatus">Status</label><select class="form-select form-select-sm" name="status" id="laStatus" data-no-combo>
+          <optgroup label="Open loans (not yet fully paid)"><?= options(['open' => 'All open loans', 'due_week' => 'Due in 7 days', 'matured' => 'Matured, unpaid', 'current' => Loans::LOAN_STATUSES['current'], 'past_due' => Loans::LOAN_STATUSES['past_due'], 'restructured' => Loans::LOAN_STATUSES['restructured']], $status) ?></optgroup>
+          <optgroup label="Closed loans (fully paid)"><?= options(['closed' => 'All closed loans'] + array_intersect_key(Loans::LOAN_STATUSES, array_flip(Loans::PAID_STATUSES)), $status) ?></optgroup>
+          <optgroup label="Other"><?= options(['written_off' => Loans::LOAN_STATUSES['written_off'], 'cancelled' => Loans::LOAN_STATUSES['cancelled'], 'all' => 'Every loan'], $status) ?></optgroup>
+        </select></div>
         <?= select_field('product', 'Loan', Loans::productOptions(false), $product, ['class' => 'col-6 col-md-3', 'blank' => 'All loans', 'extra' => 'data-no-combo']) ?>
         <?= select_field('officer', 'Officer', $officers, $officer, ['class' => 'col-6 col-md-3', 'blank' => 'All officers', 'extra' => 'data-no-combo']) ?>
         <?= select_field('branch', 'Branch', Coop::branchOptions(), $branch, ['class' => 'col-6 col-md-3', 'blank' => 'All branches', 'extra' => 'data-no-combo']) ?>
       </div></div>
     </form>
     <div id="laRows"><?php $grid(); ?></div>
-    <p class="small text-muted mt-2 mb-0">Click a loan and use the toolbar, double-click it to open the loan, or right-click it (on a phone: the <i class="bi bi-three-dots-vertical"></i> button or a long press) for its actions. Current Balance is the principal balance plus the interest balance.</p>
+    <p class="small text-muted mt-2 mb-0">Click a loan and use the toolbar, double-click it to open the loan, or right-click it (on a phone: the <i class="bi bi-three-dots-vertical"></i> button or a long press) for its actions. Current Balance is the principal balance plus the interest balance. <strong>Filter</strong> beside the title shows the Open Loans (not yet fully paid) or the Closed Loans (fully paid); a closed loan's Ledger, Internal Ledger and schedule open from the toolbar the same way.</p>
 
     <div class="sv-menu" id="laMenu" role="menu" hidden>
       <div class="sv-menu-title" data-menu-title></div>
@@ -366,7 +374,8 @@ if ($app) {
 if ($more) {
     $actions[] = '<div class="btn-group"><button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">More</button><ul class="dropdown-menu dropdown-menu-end">' . implode('', $more) . '</ul></div>';
 }
-$actions[] = btn_link(url($pageKey), 'Loans', 'btn-outline-secondary', 'arrow-left');
+// back to the list that holds the loan (version 82): the Open Loans, the Closed Loans, or its own status
+$actions[] = btn_link(url($pageKey, $open ? [] : ['status' => in_array($loan['status'], Loans::PAID_STATUSES, true) ? 'closed' : $loan['status']]), 'Loans', 'btn-outline-secondary', 'arrow-left');
 coop_layout('Loan ' . $loan['loan_no'], ['actions' => implode(' ', $actions)]);
 $aging = $open ? Loans::aging($loan, $asOf, 'par') : null;
 ?>

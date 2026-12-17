@@ -5493,12 +5493,12 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 <li>Collecting, Error Correct and Delete need the Create right on Loan Collection; printing needs its Print right, and the passbook the Print right on Passbook Printing.</li>
 </ul>
 <h2 id="pg-loan-accounts">Loan Accounts Center<a class="man-hash" href="#pg-loan-accounts" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h2>
-<p>The Loan Accounts Center is laid out like the Loan Accounts Center of the cooperative's former program: a toolbar over the grid of the released loans. From the selected loan you collect a payment, open its <strong>Loan Ledger Form</strong> (printable, in the passbook format), its <strong>Internal Ledger</strong> (with the additional interest and penalty it has earned when it is past due), its amortization schedule and its passbook. Double-click a loan to open it: its summary, schedule, ledger, penalty computation, co-makers and collateral, and the notices and documents printed.</p>
+<p>The Loan Accounts Center is laid out like the Loan Accounts Center of the cooperative's former program: a toolbar over the grid of the released loans, with a <strong>Filter</strong> beside the title for the <strong>Open Loans</strong> (not yet fully paid) or the <strong>Closed Loans</strong> (fully paid). From the selected loan you collect a payment, open its <strong>Loan Ledger Form</strong> (printable, in the passbook format), its <strong>Internal Ledger</strong> (with the additional interest and penalty it has earned when it is past due), its amortization schedule and its passbook. Double-click a loan to open it: its summary, schedule, ledger, penalty computation, co-makers and collateral, and the notices and documents printed.</p>
 <p><strong>Where to find it:</strong> Loans &gt; Loan Accounts Center. A loan number on <a href="#pg-loan-release">Loan Release</a> or <a href="#pg-loan-collection">Loan Collection</a>, and <strong>Loan account</strong> on a released application, open that loan. <strong>Import Loans</strong> on its title bar brings the loans of the former system in from a CSV file (<a href="#s-loan-accounts-import">Importing loans</a>).</p>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_accounts__main.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_accounts__main.jpg" alt="The Loan Accounts Center with the open loans of the sample cooperative; the past-due loan 01-6-0000007 is selected; Export to Excel and Import Loans on the title bar, Export in the toolbar" width="1094" height="944" loading="lazy" decoding="async"></a><figcaption>The Loan Accounts Center with the open loans of the sample cooperative, grouped by loan</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_accounts__main.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_accounts__main.jpg" alt="The Loan Accounts Center with the open loans of the sample cooperative: Filter beside the title with Open Loans chosen; the past-due loan 01-6-0000007 is selected; Export to Excel and Import Loans on the title bar, Export in the toolbar" width="1094" height="651" loading="lazy" decoding="async"></a><figcaption>The Loan Accounts Center with the Open Loans of the sample cooperative, grouped by loan</figcaption></figure>
 <p>When the page opens, the program brings the status of every open loan up to date (Current or Past due by its schedule).</p>
 <h4 id="s-loan-accounts-list">The grid<a class="man-hash" href="#s-loan-accounts-list" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
-<p>The open loans (current, past due and restructured), grouped by loan product and then by account number:</p>
+<p>The loans of the <a href="#s-loan-accounts-filter">Filter beside the title</a> (the <strong>Open Loans</strong> when the page opens: current, past due and restructured), grouped by loan product and then by account number:</p>
 <div class="table-responsive man-table"><table class="table table-sm">
 <thead>
 <tr>
@@ -5509,7 +5509,7 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 <tbody>
 <tr>
 <td>Account No.</td>
-<td>The loan number, with the status under it when the loan is not current (for example Past due, in red).</td>
+<td>The loan number, with the status under it when the loan is not current (for example Past due, in red). A closed loan shows the date it was closed beside its status, for example <strong>Fully paid</strong> 03/01/2026.</td>
 </tr>
 <tr>
 <td>Member name, Loan Name</td>
@@ -5534,6 +5534,22 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 </tbody>
 </table></div>
 <p>The footer gives the number of loans (and how many are past due) and the totals of the principal loans, principal balances, interest balances and current balances. On a phone the grid keeps the account number, the member and the current balance.</p>
+<h4 id="s-loan-accounts-filter">Open Loans and Closed Loans<a class="man-hash" href="#s-loan-accounts-filter" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
+<p><strong>Filter</strong>, beside the title, chooses which loans the grid lists:</p>
+<ul>
+<li><strong>Open Loans</strong> (chosen when the page opens): the loans not yet fully paid, that is current, past due and restructured.</li>
+<li><strong>Closed Loans</strong>: the fully paid loans. These are the loans paid in full (<strong>Fully paid</strong>) and the loans paid off by a new loan on a renewal or a restructuring (<strong>Renewed</strong>), each with the date it was closed.</li>
+</ul>
+<p>A click changes the grid at once, and keeps the search and the other filters. A closed loan stays on file with all its entries. Click it, then <strong>Ledger</strong>, <strong>Internal Ledger</strong> or <strong>View Schedule</strong> to see its ledger, exactly as for an open loan, and print it from there. <strong>Collection</strong> stays greyed, since nothing is left to collect. Double-click the loan to open it; its <strong>Loans</strong> button brings you back to the Closed Loans.</p>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_accounts__closed.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_accounts__closed.jpg" alt="The Loan Accounts Center with Closed Loans chosen beside the title: the two fully paid loans of the sample cooperative with the date each was closed; the first is selected, Ledger, Internal Ledger and View Schedule are on and Collection is greyed" width="1094" height="540" loading="lazy" decoding="async"></a><figcaption>Closed Loans: the fully paid loans, with the date each was closed; their ledgers open from the toolbar</figcaption></figure>
+<p>The <strong>Status</strong> box under <strong>Filter</strong> in the toolbar narrows the list further, in three groups. Choosing one of them marks Open Loans or Closed Loans beside the title.</p>
+<ul>
+<li><strong>Open loans (not yet fully paid):</strong> All open loans, Due in 7 days, Matured, unpaid, Current, Past due and Restructured.</li>
+<li><strong>Closed loans (fully paid):</strong> All closed loans, Fully paid and Renewed.</li>
+<li><strong>Other:</strong> Written off, Cancelled and Every loan. These are neither open nor fully paid, so neither button is marked.</li>
+</ul>
+<p><strong>Print</strong> and <strong>Export to Excel</strong> follow the filter. Their heading says which loans they list, for example "Closed loans (fully paid)". On a phone, the two buttons sit under the title and share its width.</p>
+<figure class="man-fig man-fig-narrow"><a class="man-zoom" href="assets/manual/img/loan_accounts__closed_phone.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_accounts__closed_phone.jpg" alt="The title bar of the Loan Accounts Center on a phone: Filter with Open Loans and Closed Loans under the title, Closed Loans chosen" width="390" height="221" loading="lazy" decoding="async"></a><figcaption>On a phone, Filter sits under the title</figcaption></figure>
 <h4 id="s-loan-accounts-toolbar">The toolbar<a class="man-hash" href="#s-loan-accounts-toolbar" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <p>Click a loan, then a button. The buttons that need a loan stay greyed until one is selected. A right-click on a loan (on a phone the <i class="bi bi-three-dots-vertical"></i> button or a long press) opens the same actions with <strong>Open the loan</strong>, <strong>Documents</strong> and <strong>Loan Release Form</strong>.</p>
 <div class="table-responsive man-table"><table class="table table-sm">
@@ -5570,7 +5586,7 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 </tr>
 <tr>
 <td>Filter</td>
-<td><strong>Status</strong> (<strong>Open (current, past due, restructured)</strong>, <strong>Due in 7 days</strong>, <strong>Matured, unpaid</strong>, one status such as <strong>Fully paid</strong> or <strong>Written off</strong>, or <strong>Every loan</strong>), <strong>Loan</strong> (the product), <strong>Officer</strong> and <strong>Branch</strong>.</td>
+<td><strong>Status</strong> (in three groups: the open loans, the closed loans and the others; see <a href="#s-loan-accounts-filter">Open Loans and Closed Loans</a>), <strong>Loan</strong> (the product), <strong>Officer</strong> and <strong>Branch</strong>. The panel opens by itself while one of them narrows the list.</td>
 </tr>
 <tr>
 <td>Print</td>
@@ -5578,7 +5594,7 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 </tr>
 <tr>
 <td>Export (and Export to Excel at the top)</td>
-<td>An Excel file of every loan the search and the filters find (all of them, not only the first 1,000 the grid shows): <strong>Account No.</strong>, <strong>PN No.</strong>, <strong>Member No.</strong>, <strong>Member name</strong>, <strong>Loan Name</strong>, <strong>Status</strong>, <strong>Branch</strong>, <strong>Officer</strong>, <strong>Release Date</strong>, <strong>Due Date</strong>, <strong>Rate %</strong>, <strong>Term</strong>, <strong>Mode of payment</strong>, <strong>Last payment</strong>, <strong>Principal Loan</strong>, <strong>Principal Balance</strong>, <strong>Interest Balance</strong>, <strong>Penalty Balance</strong> and <strong>Current Balance</strong>, with a total line. The heading of the sheet says the date and the filters. It takes the Print/Export right on the page and is written in the audit trail.</td>
+<td>An Excel file of every loan the search and the filters find (all of them, not only the first 1,000 the grid shows): <strong>Account No.</strong>, <strong>PN No.</strong>, <strong>Member No.</strong>, <strong>Member name</strong>, <strong>Loan Name</strong>, <strong>Status</strong>, <strong>Branch</strong>, <strong>Officer</strong>, <strong>Release Date</strong>, <strong>Due Date</strong>, <strong>Rate %</strong>, <strong>Term</strong>, <strong>Mode of payment</strong>, <strong>Last payment</strong>, <strong>Closed on</strong> (the date a closed loan was fully paid, renewed or written off), <strong>Principal Loan</strong>, <strong>Principal Balance</strong>, <strong>Interest Balance</strong>, <strong>Penalty Balance</strong> and <strong>Current Balance</strong>, with a total line. The heading of the sheet says the date and the filters. It takes the Print/Export right on the page and is written in the audit trail.</td>
 </tr>
 <tr>
 <td>Search</td>
@@ -5586,7 +5602,7 @@ For a member who has resigned, been terminated or died, a fourth mode, <strong>S
 </tr>
 </tbody>
 </table></div>
-<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_accounts__export.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_accounts__export.jpg" alt="The title bar of the Loan Accounts Center with Export to Excel beside Import Loans, and the toolbar with Export beside Print" width="1054" height="158" loading="lazy" decoding="async"></a><figcaption>Export to Excel, at the top and in the toolbar</figcaption></figure>
+<figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_accounts__export.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_accounts__export.jpg" alt="The title bar of the Loan Accounts Center with Filter beside the title and Export to Excel beside Import Loans, and the toolbar with Export beside Print" width="1086" height="216" loading="lazy" decoding="async"></a><figcaption>Export to Excel, at the top and in the toolbar</figcaption></figure>
 <h4 id="s-loan-accounts-ledgerform">Loan Ledger Form<a class="man-hash" href="#s-loan-accounts-ledgerform" aria-label="Link to this section"><i class="bi bi-link-45deg"></i></a></h4>
 <figure class="man-fig"><a class="man-zoom" href="assets/manual/img/loan_accounts__ledger.jpg" title="Click to enlarge"><img src="assets/manual/img/loan_accounts__ledger.jpg" alt="The Loan Ledger Form of loan 01-6-0000007 in the passbook view" width="1140" height="522" loading="lazy" decoding="async"></a><figcaption>The Loan Ledger Form of loan 01-6-0000007 in the passbook view</figcaption></figure>
 <p>The account number, the <strong>Member Name</strong>, the <strong>Loan Name</strong>, the <strong>Due Date</strong> and the <strong>Loan Term</strong>, over the ledger in the format of the loan passbook: <strong>Date</strong>, <strong>Reference No</strong> (the promissory note number for the release, the OR number of a payment, EC and the number for an error correction), <strong>Release</strong>, <strong>Prin. Payments</strong>, <strong>Prin. Balance</strong>, <strong>Int. Payments</strong> and <strong>Fines/Surc.</strong> (the penalties paid), with the <strong>Totals</strong>. An error correction is negative, as in the passbook.</p>

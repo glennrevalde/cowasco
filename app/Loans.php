@@ -31,6 +31,8 @@ final class Loans
     public const LOAN_STATUSES = ['current' => 'Current', 'past_due' => 'Past due', 'restructured' => 'Restructured', 'paid' => 'Fully paid', 'renewed' => 'Renewed (paid by a new loan)',
         'written_off' => 'Written off', 'cancelled' => 'Cancelled'];
     public const OPEN_STATUSES = ['current', 'past_due', 'restructured'];
+    /** The fully paid loans, the Closed Loans of the Loan Accounts Center (version 82): paid, or paid off by a new loan */
+    public const PAID_STATUSES = ['paid', 'renewed'];
 
     private static array $products = [];
 
